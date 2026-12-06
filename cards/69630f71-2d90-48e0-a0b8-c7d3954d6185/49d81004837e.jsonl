@@ -3,3 +3,10 @@
 {"v":1,"hlc":"1796596810976.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Toucher un bouton d agent quand la zone de saisie est ouverte demande deux taps","status":"backlog"},"ts":1796596808427}}
 {"v":1,"hlc":"1796596810977.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"56191420-f6e9-412c-881a-1d68379435a5"}}
 {"v":1,"hlc":"1796596810968.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796596821045.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/toucher-un-bouton-d-agent-quand-la-zone-de-saisi"}}
+{"v":1,"hlc":"1796596821045.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796596821045.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796596813394}}
+{"v":1,"hlc":"1796596821045.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.template","payload":{"templateId":"5e3b234d-683c-437d-a829-a57c2229d397","name":"Bug fix","key":"fix","kind":"claude","args":["--model","sonnet"],"model":"sonnet"},"ts":1796596813651}}
+{"v":1,"hlc":"1796596821045.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796596821045.0005.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796596818587}}
+{"v":1,"hlc":"1796596821045.0006.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":3754},"ts":1796596818981}}
