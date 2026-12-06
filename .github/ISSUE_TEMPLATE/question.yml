@@ -1,0 +1,14 @@
+name: Question
+description: Ask for help (please use Discussions instead if you can)
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions are best asked in [GitHub Discussions](https://github.com/Xhelliom/herdwise/discussions), where the answer helps the next person too.
+        Check the [troubleshooting page](https://github.com/Xhelliom/herdwise/blob/main/docs/usage/12-troubleshooting.md) first.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations: {required: true}

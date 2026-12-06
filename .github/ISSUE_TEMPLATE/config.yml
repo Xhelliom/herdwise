@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Xhelliom/collie-board/security/advisories/new
+    about: Please don't open a public issue. See SECURITY.md in the repository for how to report it privately.
+  - name: Question or help
+    url: https://github.com/Xhelliom/herdwise/discussions
+    about: Ask in GitHub Discussions.

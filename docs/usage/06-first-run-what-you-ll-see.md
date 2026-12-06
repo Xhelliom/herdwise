@@ -87,6 +87,19 @@ On the phone: your agents are listed, and the footer build stamp (`v0.71.0 · e8
 `scripts/herdwise-ctl.sh version`. If the page loads but stays empty, that's the same-origin gate —
 see [Troubleshooting](12-troubleshooting.md).
 
+## Start your first orchestrator
+
+With the app open: **Add a project** (type a repo name or path), open it, then on its **Project** tab
+tap **Start the orchestrator** and tell it what you want to plan. It prepares phases and cards;
+it launches nothing without you. Details: [getting started](guide/01-getting-started.md).
+
+## If nothing answers
+
+1. `scripts/herdwise-ctl.sh status` — no `✓`? Read `scripts/herdwise-ctl.sh logs`.
+2. Is Herdr itself running? `herdr plugin list` must not fail with `Os { NotFound }`.
+3. Phone shows a blank page or a connection error: is Tailscale connected on the phone, on the same tailnet?
+4. Still stuck: [Troubleshooting](12-troubleshooting.md), then ask in GitHub Discussions or open an issue with your versions.
+
 ## Surviving reboots
 
 A `systemd --user` service only runs while you have a login session. On a host that should serve
