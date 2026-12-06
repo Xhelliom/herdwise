@@ -1,7 +1,7 @@
-name: Demo (GitHub Pages)
+name: Site and demo (GitHub Pages)
 
-# The playable demo — the web app with its /api answered in the browser (web/src/demo/) — published
-# at https://<owner>.github.io/herdwise/demo/. Its own build (web/vite.demo.config.ts); the app's is
+# The landing page (docs/site/index.html, with the media and fonts it shows) at the root, and the playable demo — the web app with its /api answered in the browser (web/src/demo/) — published
+# under it at https://<owner>.github.io/herdwise/demo/. Its own build (web/vite.demo.config.ts); the app's is
 # untouched. Needs Pages set to "GitHub Actions" in the repository settings, once.
 on:
   push:
@@ -26,7 +26,11 @@ jobs:
       # Pages has no SPA fallback but serves the site's 404.html for any missing path: make it the
       # demo, so a deep link or a reload still opens the app (its asset URLs are absolute).
       - name: Lay out the site
-        run: mkdir site && cp -r web/dist-demo site/demo && cp site/demo/index.html site/404.html
+        run: |
+          mkdir -p site/media site/fonts && cp -r web/dist-demo site/demo && cp site/demo/index.html site/404.html
+          cp docs/site/index.html site/
+          cp docs/media/*.png docs/media/*.svg docs/media/demo.mp4 site/media/
+          cp web/public/fonts/*.woff2 site/fonts/
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -40,7 +44,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}demo/
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
