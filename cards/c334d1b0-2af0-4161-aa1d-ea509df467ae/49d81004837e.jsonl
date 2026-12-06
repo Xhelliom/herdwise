@@ -2,3 +2,4 @@
 {"v":1,"hlc":"1796580240261.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"5e3b234d-683c-437d-a829-a57c2229d397"}}
 {"v":1,"hlc":"1796580240261.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Retour arrière : la garde « avant le renommage » doit viser ≤ 0.398.2, plus tout 0.x","status":"backlog"},"ts":1796580239711}}
 {"v":1,"hlc":"1796580240261.0003.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"4d3c2659-76ea-4d21-89e9-f5411724eb3b"}}
+{"v":1,"hlc":"1796580246716.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
