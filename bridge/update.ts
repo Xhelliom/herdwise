@@ -48,6 +48,10 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+/** The last Collie Board release: anything up to it predates the rename (the 1.0 was kept for the public announcement, so 0.x no longer means "before"). Twin: LAST_COLLIE_BOARD in herdwise-ctl.sh. */
+export const LAST_COLLIE_BOARD = "0.398.2";
+export const beforeRename = (version: string): boolean => compareSemver(version.replace(/^v/, ""), LAST_COLLIE_BOARD) <= 0;
+
 /** The newest release among `tags`, as a dotted `X.Y.Z` (leading `v` stripped to match
  *  package.json's `version`), or null if none parse as a strict release tag. */
 export function latestReleaseTag(tags: string[]): string | null {

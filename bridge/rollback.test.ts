@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { handleRollback, handleUpdate, parseInvoke, parseLogOutcome, previousRelease, type RollbackDeps } from "./rollback.ts";
+import { beforeRename } from "./update.ts";
 
 const URL_ = "http://127.0.0.1/api/update/rollback";
 const tags = ["v1.256.0", "v1.255.0", "v1.254.3", "v1.257.0", "v1.0.0-rc", "latest"];
@@ -26,6 +27,15 @@ describe("previousRelease", () => {
   it("is the newest release strictly older than the running one", () => {
     expect(previousRelease(tags, "1.256.0")).toBe("1.255.0");
     expect(previousRelease(tags, "1.254.3")).toBeNull();
+  });
+});
+
+describe("beforeRename", () => {
+  it("is semver, not a prefix: 0.398.2 refused, 0.399.0 and 1.0.0 allowed", () => {
+    expect(beforeRename("0.398.2")).toBe(true);
+    expect(beforeRename("0.9.0")).toBe(true);
+    expect(beforeRename("0.399.0")).toBe(false);
+    expect(beforeRename("1.0.0")).toBe(false);
   });
 });
 

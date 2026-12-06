@@ -19,6 +19,7 @@ import {
   tasklistImage,
   waitForPort,
 } from "./ctl.ts";
+import { beforeRename } from "../bridge/update.ts";
 
 // ctl.ts is the argv every Herdr action runs on every platform (ADR 0050). On Linux/macOS it must be
 // a transparent hand-off to herdwise-ctl.sh; on Windows it must say the same things the shell
@@ -316,6 +317,14 @@ describe("isReleaseTag", () => {
   it("takes only the vX.Y.Z a rollback leaves, never a ref git would read as an option", () => {
     expect(isReleaseTag("v0.270.1")).toBe(true);
     for (const bad of ["0.270.1", "v1.0.0-rc", "--upload-pack=x", "v1.0.0\nrm", ""]) expect(isReleaseTag(bad)).toBe(false);
+  });
+});
+
+describe("rollback target before the rename", () => {
+  it("refuses v0.398.2, allows v0.399.0 and v1.0.0", () => {
+    expect(beforeRename("v0.398.2")).toBe(true);
+    expect(beforeRename("v0.399.0")).toBe(false);
+    expect(beforeRename("v1.0.0")).toBe(false);
   });
 });
 

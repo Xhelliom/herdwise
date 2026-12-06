@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { PANE_HEADER } from "./board-routes.ts";
 import { summarizeGate } from "./gate.ts";
 import { readUpdateProgress, type UpdateProgress } from "./update-progress.ts";
-import { compareSemver, githubTagsFetcher, parseSemverTag, resolveUpdateRepo } from "./update.ts";
+import { beforeRename, compareSemver, githubTagsFetcher, parseSemverTag, resolveUpdateRepo } from "./update.ts";
 
 // Herdr answers to the manifest's id as soon as the pull rewrote it; an older Herdr that caches the
 // manifest may still only know the old one (ADR 0076).
@@ -21,8 +21,6 @@ const WATCH_EVERY_MS = 2_000;
 const updateAction = (plugin: string) => ["herdr", "plugin", "action", "invoke", process.platform === "win32" ? "update" : "update-bash", "--plugin", plugin];
 const logList = (plugin: string) => ["herdr", "plugin", "log", "list", "--plugin", plugin, "--limit", "10"];
 
-/** The first Herdwise release is 1.0.0: an app rolled back to a Collie Board one (0.x) would find no herdwise-ctl.sh to finish with. */
-export const beforeRename = (version: string): boolean => version.startsWith("0.");
 
 /** The log id herdr gives an invoked action, or the reason it refused it. Pure. */
 export function parseInvoke(stdout: string): { logId: string } | { error: string } {

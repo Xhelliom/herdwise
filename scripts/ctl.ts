@@ -24,7 +24,7 @@ import { connect } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { adoptLegacyEnv } from "../bridge/legacy-names.ts";
-import { resolveUpdateRepo } from "../bridge/update.ts";
+import { beforeRename, resolveUpdateRepo } from "../bridge/update.ts";
 import { migrate } from "./migrate-herdwise.ts";
 
 export const PLUGIN_ID = "herdr.herdwise";
@@ -542,7 +542,7 @@ async function updateCheckout(c: Ctx): Promise<number> {
       console.error(`error: ignoring a malformed rollback target '${target}'`);
       return 1;
     }
-    if (target.startsWith("v0.")) {
+    if (beforeRename(target)) {
       console.error(`error: ${target} predates the rename to Herdwise — go back by hand: ${join(c.configDir, "MIGRATED-FROM-COLLIE-BOARD.md")}`);
       return 1;
     }
