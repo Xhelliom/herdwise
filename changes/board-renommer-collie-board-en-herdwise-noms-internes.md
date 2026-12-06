@@ -1,4 +1,4 @@
-bump: major
+bump: minor
 
 ### Changed
 - Collie Board is now Herdwise: app, docs, plugin id `herdr.herdwise`, systemd unit `herdwise`, skill and MCP server `herdwise`
