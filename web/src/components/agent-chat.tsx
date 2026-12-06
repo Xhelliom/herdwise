@@ -732,7 +732,14 @@ export function AgentChat({
   return (
     // ABOVE_TAB_BAR: the mobile tab bar shows on this screen too — the composer, the column's in-flow
     // bottom edge, sits on top of it instead of under it.
-    <div className={`flex min-h-0 w-full min-w-0 max-w-[100dvw] flex-1 flex-col overflow-x-hidden lg:max-w-none lg:flex-row ${ABOVE_TAB_BAR}`}>
+    <div
+      className={`flex min-h-0 w-full min-w-0 max-w-[100dvw] flex-1 flex-col overflow-x-hidden lg:max-w-none lg:flex-row ${ABOVE_TAB_BAR}`}
+      // A button tapped while the composer has focus must not take it: the blur folds the composer, the layout
+      // moves, and the click lands on nothing (a second tap was needed). One guard for every button of the thread.
+      onMouseDown={(e) => {
+        if (e.target instanceof Element && e.currentTarget.contains(e.target) && e.target.closest("button")) e.preventDefault();
+      }}
+    >
       {/* 2xl-only, 296px: the Agents page's list, compact — the same one the pane switcher shows
           (redesign §5 "three panes"). The full nav sidebar (248px) stays on this screen, so below
           `2xl` this column would starve the mirror — there the toolbar's pane menu and the composer's
