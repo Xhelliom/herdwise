@@ -61,6 +61,17 @@ describe("install.sh", () => {
     expect(readFileSync(join(w.cfg, ".env"), "utf8").match(/HERDWISE_SKIP_SERVE=1/g)?.length).toBe(1);
   });
 
+  it("local trial on a fresh config dir creates the .env, before setup, without duplicating it", () => {
+    const w = world(["herdr", "git", "bun"]);
+    rmSync(w.cfg, { recursive: true });
+    const first = w.run("--local");
+    expect(first.code).toBe(0);
+    expect(readFileSync(join(w.cfg, ".env"), "utf8")).toContain("HERDWISE_SKIP_SERVE=1");
+    expect(first.calls.indexOf("config-dir")).toBeLessThan(first.calls.indexOf("invoke setup"));
+    w.run("--local");
+    expect(readFileSync(join(w.cfg, ".env"), "utf8").match(/HERDWISE_SKIP_SERVE=1/g)?.length).toBe(1);
+  });
+
   it("without a terminal and without --yes, starts nothing and says how", () => {
     const w = world(["herdr", "git", "bun"]);
     const r = w.run("--local");

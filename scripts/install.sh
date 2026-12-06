@@ -89,20 +89,21 @@ else
   herdr plugin install "$REPO"
 fi
 
-say; say "Setup…"
-herdr plugin action invoke setup --plugin "$PLUGIN_ID"
-
 if [ "$MODE" = local ]; then
-  # Nothing to weaken: the bridge binds 127.0.0.1 by default and SKIP_SERVE publishes nothing at all.
+  # Before setup, so no tailscale serve mapping is ever made. Nothing to weaken: the bridge binds
+  # 127.0.0.1 by default and SKIP_SERVE publishes nothing. Never overwrites an existing .env.
   cfg="$(herdr plugin config-dir "$PLUGIN_ID" 2>/dev/null || true)"
-  if [ -n "$cfg" ] && [ -f "$cfg/.env" ]; then
-    if grep -q '^HERDWISE_SKIP_SERVE=1' "$cfg/.env"; then say "  ✓ local trial mode already set"
+  if [ -n "$cfg" ] && mkdir -p "$cfg"; then
+    if grep -q '^HERDWISE_SKIP_SERVE=1' "$cfg/.env" 2>/dev/null; then say "  ✓ local trial mode already set"
     else printf '\n# Local trial (scripts/install.sh --local): no tailnet front door. Delete to publish on Tailscale.\nHERDWISE_SKIP_SERVE=1\n' >>"$cfg/.env"
       say "  ✓ local trial mode: HERDWISE_SKIP_SERVE=1 written to $cfg/.env (bridge on 127.0.0.1 only)"; fi
   else
-    say "! could not find the plugin config; add HERDWISE_SKIP_SERVE=1 to its .env by hand before 'start'" >&2
+    say "✗ could not find the plugin config dir; refusing to go on, setup could publish on Tailscale" >&2; exit 1
   fi
 fi
+
+say; say "Setup…"
+herdr plugin action invoke setup --plugin "$PLUGIN_ID"
 
 # herdr-app panel: an optional symlink into herdr-app's mods, then its own check. Skipped quietly if
 # the plugin checkout can't be located.
