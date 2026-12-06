@@ -93,6 +93,28 @@ describe("handleUpdate", () => {
     expect(existsSync(join(d.configDir, "update-target"))).toBe(false);
   });
 
+  it("?main=1 leaves main's green sha as the target; a refused update takes it back", async () => {
+    const sha = "a".repeat(40);
+    const MAIN = () => new Request("http://127.0.0.1/api/update/apply?main=1", { method: "POST" });
+    const d = deps();
+    expect((await handleUpdate(MAIN(), d, sha)).status).toBe(202);
+    expect(readFileSync(join(d.configDir, "update-target"), "utf8")).toBe(`${sha}\n`);
+    const f = deps({ invoke: async () => "boom" });
+    expect((await handleUpdate(MAIN(), f, sha)).status).toBe(502);
+    expect(existsSync(join(f.configDir, "update-target"))).toBe(false);
+    // no sha known → the plain update, no target
+    const n = deps();
+    await handleUpdate(MAIN(), n, null);
+    expect(existsSync(join(n.configDir, "update-target"))).toBe(false);
+  });
+
+  it("refuses an agent pane even for ?main=1", async () => {
+    const d = deps();
+    const pane = new Request("http://127.0.0.1/api/update/apply?main=1", { method: "POST", headers: { "x-herdwise-pane": "w1:p1" } });
+    expect((await handleUpdate(pane, d, "a".repeat(40))).status).toBe(403);
+    expect(d.invoked).toBe(0);
+  });
+
   it("is POST only, and refuses an agent pane", async () => {
     const d = deps();
     expect((await handleUpdate(new Request("http://127.0.0.1/api/update/apply"), d)).status).toBe(405);

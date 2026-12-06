@@ -338,6 +338,22 @@ update_checkout() {
   if [ -f "$target_file" ]; then
     target="$(tr -d '[:space:]' <"$target_file")"
     rm -f "$target_file"
+    # A full sha is "main's newest green commit" (Settings → Updates → Update now), not a rollback.
+    if [[ "$target" =~ ^[0-9a-f]{40}$ ]]; then
+      echo "updating Herdwise to ${target:0:8} (main's newest green commit)…"
+      if [ "$(git -C "$PLUGIN_ROOT" rev-parse --is-shallow-repository)" = true ]; then
+        git -C "$PLUGIN_ROOT" fetch --depth 1 origin "$target"
+      else
+        git -C "$PLUGIN_ROOT" fetch origin "$target"
+      fi
+      if is_managed_checkout; then
+        git -C "$PLUGIN_ROOT" checkout -q --detach --force FETCH_HEAD
+      else
+        git -C "$PLUGIN_ROOT" merge --ff-only FETCH_HEAD
+      fi
+      echo "→ now at $(git -C "$PLUGIN_ROOT" log -1 --format='%h %s')"
+      return
+    fi
     if ! [[ "$target" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
       echo "error: ignoring a malformed rollback target '${target}'" >&2
       return 1

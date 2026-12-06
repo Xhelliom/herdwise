@@ -57,6 +57,8 @@ import { StateEngine, type EngineSnapshot } from "./state-engine.ts";
 import {
   bridgeStampSync,
   githubTagsFetcher,
+  githubMainFetcher,
+  localHead,
   resolveUpdateRepo,
   UpdateMonitor,
   UpdateStateStore,
@@ -166,6 +168,7 @@ const updateMonitor = new UpdateMonitor({
   current: currentVersion,
   startupStamp: bridgeStampSync(bridgeDir, rootDir),
   fetchTags: updateRepo ? githubTagsFetcher(updateRepo) : async () => [],
+  fetchMain: updateRepo ? githubMainFetcher(updateRepo, () => localHead(rootDir)) : undefined,
   bridgeStamp: () => bridgeStampSync(bridgeDir, rootDir),
   store: updateStore,
   now: Date.now,

@@ -505,9 +505,9 @@ export function rollBack(): Promise<{ target: string }> {
   return req<{ target: string }>("/api/update/rollback", { method: "POST" }, UPDATE_WAIT_MS);
 }
 
-/** Update plugin, UI and bridge to the newest release through the update action; the bridge restarts on it. */
-export function applyUpdate(): Promise<{ started: true }> {
-  return req<{ started: true }>("/api/update/apply", { method: "POST" }, UPDATE_WAIT_MS);
+/** Update plugin, UI and bridge to the newest release (`main`: to main's newest green commit, released or not) through the update action; the bridge restarts on it. */
+export function applyUpdate(main = false): Promise<{ started: true }> {
+  return req<{ started: true }>(main ? "/api/update/apply?main=1" : "/api/update/apply", { method: "POST" }, UPDATE_WAIT_MS);
 }
 
 /**

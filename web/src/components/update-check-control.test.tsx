@@ -135,13 +135,36 @@ describe("UpdateCheckControl", () => {
     expect(screen.queryByText(/up to date/i)).toBeNull();
   });
 
+  describe("update to main's latest verified code", () => {
+    it("is there with no release published, says how far main is ahead, and asks for main", async () => {
+      let url = "";
+      server.use(http.post("/api/update/apply", ({ request }) => ((url = request.url), HttpResponse.error())));
+      const user = userEvent.setup();
+      renderControl({ ...upToDate, main: { sha: "a".repeat(40), behind: 3 } });
+      expect(await screen.findByText(/3 commits ahead on main/i)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /latest verified code/i }));
+      await waitFor(() => expect(url).toContain("/api/update/apply?main=1"));
+    });
+
+    it("says only 'new on main' when the count isn't known, and is disabled once level with main", async () => {
+      const { unmount } = renderControl({ ...upToDate, main: { sha: "a".repeat(40), behind: null } });
+      expect(await screen.findByText(/new on main/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /latest verified code/i })).toBeEnabled();
+      unmount();
+      renderControl({ ...upToDate, main: { sha: "a".repeat(40), behind: 0 } });
+      expect(await screen.findByRole("button", { name: /latest verified code/i })).toBeDisabled();
+      expect(screen.queryByText(/on main/i)).toBeNull();
+      expect(screen.getByText(/up to date/i)).toBeInTheDocument();
+    });
+  });
+
   describe("the update button", () => {
     const newer: UpdateInfo = { ...upToDate, latest: "0.12.0", releaseAvailable: true };
 
     it("is offered only when a newer release exists", async () => {
       renderControl(upToDate);
       await screen.findByText(/running v0\.11\.0/i);
-      expect(screen.queryByRole("button", { name: /update to/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: /update to \d/i })).toBeNull();
     });
 
     it("says the update is under way while the bridge restarts under the request", async () => {
