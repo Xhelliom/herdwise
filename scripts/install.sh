@@ -67,7 +67,7 @@ fi
 
 if [ "$missing" = 1 ]; then say; say "Install what is marked ✗ above, then run this command again." >&2; exit 1; fi
 
-[ -n "$MODE" ] || { [ "$tailnet_ok" = 1 ] && MODE=tailnet || MODE=local; }
+if [ -z "$MODE" ]; then if [ "$tailnet_ok" = 1 ]; then MODE=tailnet; else MODE=local; fi; fi
 if [ "$MODE" = tailnet ] && [ "$tailnet_ok" = 0 ]; then
   say "! --tailnet needs a connected Tailscale (tailscale up)" >&2; exit 1
 fi
@@ -114,7 +114,8 @@ if have herdr-app; then
     if [ "$(readlink "$mods/herdwise" 2>/dev/null)" = "$root/herdr-app-mod" ] || [ "$(readlink "$mods/collie" 2>/dev/null)" = "$root/herdr-app-mod" ]; then
       say; say "  ✓ herdr-app panel already installed"
     elif [ ! -e "$mods/herdwise" ] && ask "Install the Herdwise panel for herdr-app?"; then
-      mkdir -p "$mods" && ln -s "$root/herdr-app-mod" "$mods/herdwise" && herdr-app check "$mods/herdwise" || say "! panel not installed — see herdr-app-mod/README.md"
+      if mkdir -p "$mods" && ln -s "$root/herdr-app-mod" "$mods/herdwise" && herdr-app check "$mods/herdwise"; then :
+      else say "! panel not installed — see herdr-app-mod/README.md"; fi
     fi
   fi
 fi
