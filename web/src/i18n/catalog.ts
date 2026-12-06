@@ -22,7 +22,8 @@ import { peers } from "./messages/peers";
 import { people } from "./messages/people";
 import { goal } from "./messages/goal";
 import { about } from "./messages/about";
+import { demo } from "./messages/demo";
 
 // One file per area, so two people (or agents) never edit the same one. Adding an area is one line here.
-export const CATALOG = { ...common, ...board, ...card, ...project, ...prs, ...recette, ...docs, ...sheets, ...orchestrator, ...help, ...languageMessages, ...templates, ...flows, ...home, ...settings, ...gallery, ...history, ...spaces, ...pane, ...shell, ...peers, ...people, ...goal, ...about };
+export const CATALOG = { ...common, ...board, ...card, ...project, ...prs, ...recette, ...docs, ...sheets, ...orchestrator, ...help, ...languageMessages, ...templates, ...flows, ...home, ...settings, ...gallery, ...history, ...spaces, ...pane, ...shell, ...peers, ...people, ...goal, ...about, ...demo };
 export type MessageKey = keyof typeof CATALOG;

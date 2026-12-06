@@ -103,7 +103,7 @@ export function BootSplash() {
       {/* Rest = the static app icon, muted (grayscale + dimmed) to read asleep — NOT a gallop
           rest-frame, whose full-stretch mid-stride pose looks frozen mid-run. The "Not connected"
           copy below carries the accessible meaning, so the icon is decorative. */}
-      <img src="/favicon.svg" alt="" className="size-16 opacity-40 grayscale" />
+      <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-16 opacity-40 grayscale" />
       <p className="font-medium text-foreground">{t("boot.notConnected")}</p>
       <p className="max-w-xs text-sm text-muted-foreground">
         {t("boot.unreachable")}

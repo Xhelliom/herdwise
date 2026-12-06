@@ -92,7 +92,7 @@ export function NavMark({ gallop, lost, size }: { gallop: boolean; lost: boolean
         <HerdwiseMark size={px} small={size <= 32} />
       ) : (
         <img
-          src="/favicon.svg"
+          src={`${import.meta.env.BASE_URL}favicon.svg`}
           alt=""
           className={cn("size-full", lost && "opacity-40 grayscale")}
         />
