@@ -76,3 +76,82 @@
 - **Refonte des notifications** — validated 2026-12-05, 6 steps
 - **Revue avant publication** — validated 2026-12-05, 4 steps
 - **Prêt à montrer** — validated 2026-12-06, 22 steps
+
+## Phase 71 — Faire connaître Herdwise
+
+Public : développeurs qui font déjà tourner plusieurs agents de code (Claude Code, Codex), Herdr d abord. Pouvoir essayer sans installer (démo jouable), installer en une commande, une page de présentation sur xhelliom.github.io/herdwise, un premier lancement accueillant, puis les textes d annonce (communauté Herdr → r/ClaudeAI → Show HN, relais X/Bluesky) publiés par l opérateur. 1.0 le jour du premier message, après le détachement du fork par le support GitHub.
+
+### Lot — Connaître · démo jouable (launched)
+
+- **Démo jouable dans le navigateur, sur GitHub Pages** — working
+
+  Un visiteur doit pouvoir manipuler Herdwise sans rien installer. La carte de la vidéo de démo a déjà monté l app web avec de fausses données crédibles (docs/media/demo-src/, MSW comme les tests de web/). En faire une démo jouable : un build statique de web/ où toutes les requêtes à /api sont servies dans le navigateur par MSW (service worker) à partir de ces fixtures — board, cartes, phases, lots, roadmap, orchestrateur, discussion, notifications. Les actions qui écrivent marchent en mémoire (créer une carte, la déplacer, commenter) et sont perdues au rechargement ; ce qui ne peut pas être simulé (terminal réel, appel vocal en direct, mise à jour) affiche « Disponible dans l app installée » avec le lien d installation. Un bandeau discret dit « Démo — données inventées ». Aucune requête réseau sortante, aucune donnée réelle ni nom de l opérateur.\n\nPublication : un workflow .github/workflows/pages.yml (actions épinglées par SHA, permissions minimales) qui construit la démo et la publie sous /herdwise/demo/ (base de Vite réglée en conséquence), sans toucher au build normal de l app. L activation de GitHub Pages est un réglage du dépôt : la lister dans la PR comme geste de l opérateur. Tests : la démo démarre et affiche le board avec les fixtures (Vitest). Fragment changes/ bump minor.
+
+  - [ ] la démo se construit à part et ne change rien au build normal
+  - [ ] tout le parcours principal marche dans le navigateur sans serveur
+  - [ ] bandeau « démo » et renvoi vers l installation pour ce qui ne se simule pas
+  - [ ] workflow Pages épinglé, geste de l opérateur listé dans la PR
+
+### Lot — Connaître · installer en une commande (planned)
+
+- **Installer sur une machine vierge et corriger ce qui casse** — backlog
+  - after: Installer Herdwise en une commande
+
+  Après la carte « Installer Herdwise en une commande » : dérouler l installation de zéro dans un conteneur vierge (Debian ou Ubuntu récent, utilisateur non root, sans Bun ni Herdwise ; Herdr installé par sa procédure officielle), en suivant UNIQUEMENT le README et la commande d installation, comme un nouveau venu. Noter chaque accroc (message obscur, étape manquante, erreur), corriger dans le dépôt ce qui est à nous, et documenter ce qui est à Herdr. Ajouter ce parcours en CI si c est faisable en moins de 10 minutes (workflow manuel ou hebdomadaire), sinon un script scripts/test-fresh-install.sh. Publier sur la carte le journal du parcours. Fragment changes/ bump patch si du code change.
+
+  - [ ] installation complète réussie dans un conteneur vierge en suivant le README seul
+  - [ ] chaque accroc corrigé ou documenté
+  - [ ] parcours rejouable (CI ou script)
+- **Installer Herdwise en une commande** — backlog
+
+  Aujourd hui il faut Herdr, Bun, git et Tailscale avant de voir quoi que ce soit (docs/usage/ et README). Écrire un script d installation (scripts/install.sh, servi en brut depuis GitHub, à lancer par curl … | sh) qui : vérifie chaque prérequis et dit clairement ce qui manque et comment l obtenir ; installe Bun s il manque (installeur officiel) ; installe le plugin (herdr plugin install Xhelliom/herdwise) et lance setup ; propose un mode « essai en local » sans Tailscale (bridge sur le loopback seulement, ouvert dans le navigateur de la machine — vérifier que la configuration existante le permet sans affaiblir la sécurité par défaut, sinon le dire). Idempotent, sans sudo sauf si indispensable (et alors annoncé), pas de télémétrie. Mettre la commande en tête de la section installation du README et dans docs/usage/. Tests du script (shellcheck en CI, et un test qui le lance avec des prérequis simulés). Fragment changes/ bump minor.
+  
+  Ajout de l'opérateur (06/12) : si herdr-app est installé, proposer aussi d'installer le panneau Herdwise de herdr-app (herdr-app-mod/, aujourd'hui un lien symbolique manuel décrit dans son README : ~/.config/herdr-app/mods/…, puis herdr-app check). Facultatif, demandé à l'utilisateur, idempotent.
+  
+  Ajout (06/12) : une action Herdr « Open Herdwise » dans herdr-plugin.toml (id open, même forme que les autres : bun scripts/ctl.ts open, sur toutes les plateformes, ADR 0050) qui ouvre l'adresse de l'app dans le navigateur par défaut (xdg-open, open, start) — l'adresse tailnet si elle est publiée, sinon http://127.0.0.1:<port>. Le script d'installation la propose à la fin. Test de ctl.ts pour le choix de l'adresse et de la commande par plateforme.
+
+  - [ ] une commande installe Herdwise sur une machine qui a déjà Herdr
+  - [ ] chaque prérequis manquant est nommé avec la marche à suivre
+  - [ ] mode essai en local sans Tailscale, sécurité par défaut intacte
+  - [ ] README et docs/usage/ donnent la commande
+
+### Lot — Connaître · premier lancement (planned)
+
+- **Modèles d issues et guide du premier lancement** — backlog
+
+  Pour accueillir les premiers visiteurs : modèles d issues GitHub en anglais (.github/ISSUE_TEMPLATE/ : bug avec version, OS, version de Herdr et étapes ; idée ; question renvoyant aux Discussions) et config.yml qui pointe vers SECURITY.md pour les failles. Un guide court docs/usage/ « First run — what you should see » (anglais) : ce qu on voit après l installation, comment ouvrir l app sur le téléphone, démarrer un orchestrateur, et que faire si ça ne répond pas. L activation des Discussions GitHub est un réglage du dépôt : la lister dans la PR comme geste de l opérateur. Pas de fragment changes/ si seul du Markdown/YAML bouge.
+
+  - [ ] trois modèles d issues et config.yml
+  - [ ] guide du premier lancement en anglais, lié depuis le README
+  - [ ] geste de l opérateur listé dans la PR
+- **Premier lancement : accueil dans le tiroir de l aide et premiers pas** — backlog
+
+  Idée de l opérateur du 06/12, pour la phase « Faire connaître Herdwise » (lot « accueillir les premiers visiteurs »). Sur une installation neuve (base sans projet ni carte), ouvrir UNE fois le tiroir de l agent d aide (web/src/components/help-control.tsx, bridge/help-agent.ts, ADR 0066) avec un message d accueil — sans démarrer l agent : il consomme le quota de l utilisateur, son démarrage reste le geste de l opérateur (bouton « Démarrer l aide » existant). Dans le tiroir, une courte liste de premiers pas qui se cochent d elles-mêmes à partir de l état lu (pas d état stocké en plus si on peut le lire) : ajouter un projet, ouvrir l app sur le téléphone (un appareil vu par le tailnet), démarrer l orchestrateur d un projet. Une fois fermé, le tiroir ne se rouvre plus seul (préférence de l appareil) ; l aide reste accessible comme aujourd hui. Libellés FR et EN. Tests. Fragment changes/ bump minor.
+
+  - [ ] base neuve : le tiroir de l aide s ouvre une fois avec l accueil, sans démarrer l agent
+  - [ ] les premiers pas se cochent selon l état réel
+  - [ ] fermé, il ne revient pas seul
+  - [ ] cd web && bun run test passe
+
+### Lot — Connaître · page de présentation (planned)
+
+- **Page de présentation Herdwise sur GitHub Pages** — backlog
+  - after: Démo jouable dans le navigateur, sur GitHub Pages
+
+  Une page d accueil à la racine de xhelliom.github.io/herdwise/ (la démo jouable est sous /herdwise/demo/, publiée par .github/workflows/pages.yml de la carte « Démo jouable » — étendre ce workflow, ne pas en créer un second). Contenu, en anglais : la mascotte kelpie et le nom, l accroche du README, la vidéo de démo (docs/media/demo.mp4/webp), les sept fonctions phares avec leurs captures (docs/media/demo-*.png), un gros bouton « Try the demo », la commande d installation (carte « Installer Herdwise en une commande ») avec un bouton copier, les liens GitHub, sécurité et licence, et la phrase honnête sur la façon dont le projet est construit. Charger frontend-design et design-taste-frontend : une vraie direction, pas un gabarit ; clair et sombre ; parfait sur téléphone ; page statique légère, sans traqueur ni police externe. Publier sur la carte des captures téléphone et bureau. Fragment changes/ seulement si l app change.
+
+  - [ ] page en ligne à la racine de Pages, démo et commande d installation accessibles en un clic
+  - [ ] clair et sombre, parfaite à 390 px
+  - [ ] aucun traqueur, aucune ressource externe
+  - [ ] captures publiées
+
+### Lot — Connaître · textes d annonce (planned)
+
+- **Textes de l annonce Herdwise** — backlog
+  - after: Page de présentation Herdwise sur GitHub Pages
+
+  Rédiger les brouillons d annonce, en anglais, publiés comme livrables sur la carte (publish_file, Markdown) — RIEN dans le dépôt, l opérateur relit et publie lui-même. Ordre décidé : 1) message pour la communauté Herdr (le plus proche, demande de retours) ; 2) post r/ClaudeAI quelques jours après ; 3) Show HN (titre « Show HN: Herdwise – … », premier commentaire de l auteur : pourquoi, comment, ce qui reste à faire) ; 4) fils X et Bluesky courts avec la vidéo ; 5) un billet « Built by agents piloted by this board » : environ 680 PR faites par des agents, comment l orchestrateur, les lots, les ADR, les tests et la revue gardent le cap, les chiffres honnêtes (coût en tokens, ce qui a raté). Ton direct, sans superlatifs, qui anticipe les critiques de docs/dev/revue-publication-2026-12.md (sécurité, qualité, code généré). Lire README, SECURITY.md et la page de présentation pour rester exact. Aucune adresse e-mail ni donnée personnelle.
+
+  - [ ] cinq brouillons publiés sur la carte
+  - [ ] exacts par rapport au README et à SECURITY.md
+  - [ ] rien dans le dépôt
