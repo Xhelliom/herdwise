@@ -2,3 +2,4 @@
 {"v":1,"hlc":"1796596914485.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"0971bbc3-7bd3-4786-9c53-ba347970f9d4"}}
 {"v":1,"hlc":"1796596914485.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"« Ce qui t attend » : ouvrir la phase à valider pour voir ce qu elle contient","status":"backlog"},"ts":1796596914046}}
 {"v":1,"hlc":"1796596914486.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"af2a6bd0-606f-4c55-8b22-0dd7254ef797"}}
+{"v":1,"hlc":"1796596916156.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
