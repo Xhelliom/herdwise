@@ -38,6 +38,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * True when a loader's failure is its run being superseded: an AbortError AND the router's own signal
+ * aborted. A bare AbortError (some WebViews abort a timed-out fetch that way) is an outage, not a
+ * supersede: rethrown, it would become a route error and replace the whole app with RootError.
+ */
+export function isSuperseded(e: unknown, request?: Request): boolean {
+  return (e as { name?: unknown } | null)?.name === "AbortError" && request?.signal.aborted === true;
+}
+
 /** True when an API request failed with the given HTTP status. */
 export function isApiErrorStatus(error: unknown, status: number): boolean {
   return error instanceof ApiError && error.status === status;

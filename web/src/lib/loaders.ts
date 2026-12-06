@@ -21,6 +21,7 @@ import {
   fetchPaneArtifacts,
   fetchSnapshot,
   isApiErrorStatus,
+  isSuperseded,
 } from "@/lib/api";
 import { isLostLatched } from "@/lib/connection-health";
 import { navCached, urlKey } from "@/lib/nav-cache";
@@ -41,18 +42,6 @@ import type {
   UpdateInfo,
   WorkspaceView,
 } from "@/lib/types";
-
-// A superseded revalidation is aborted via the loader's request.signal; that surfaces as an
-// AbortError we must RETHROW so React Router discards the stale run — swallowing it into the
-// stale-data/error-banner path would flash a spurious "reconnecting…" on every fast poll.
-function isAbortError(e: unknown): boolean {
-  return (
-    typeof e === "object" &&
-    e !== null &&
-    "name" in e &&
-    (e as { name?: unknown }).name === "AbortError"
-  );
-}
 
 // The root route's id, paired with rootLoader. Children read its data via
 // `useRouteLoaderData(ROOT_ROUTE_ID)`; keeping it a constant means a rename is a single edit, not a
@@ -263,7 +252,7 @@ async function loadHome(session: string | undefined, request?: Request): Promise
     rememberAuthError(session, false);
     return toHomeData(snap, session, false);
   } catch (e) {
-    if (isAbortError(e)) throw e; // superseded revalidation — let React Router drop it
+    if (isSuperseded(e, request)) throw e; // superseded revalidation — let React Router drop it
     rememberAuthError(session, isAuthError(e));
     // Keep the last good herd on screen, flagged so the ConnectionBanner can say "reconnecting…".
     return staleHome(session);
@@ -417,7 +406,7 @@ async function loadPane(paneId: string, session: string | undefined, lines: numb
       authError: false,
     };
   } catch (e) {
-    if (isAbortError(e)) throw e; // superseded revalidation — let React Router drop it
+    if (isSuperseded(e, request)) throw e; // superseded revalidation — let React Router drop it
     rememberAuthError(session, isAuthError(e));
     // 404 = this pane is gone for good. Distinguished from a failure because the difference is what
     // the user is told: "we're reconnecting" (wrong, and it never resolves) vs "this pane closed".
@@ -490,7 +479,7 @@ export async function historyLoader({
       fileTruncated: res.fileTruncated,
     };
   } catch (e) {
-    if (isAbortError(e)) throw e; // superseded — let React Router drop it
+    if (isSuperseded(e, request)) throw e; // superseded — let React Router drop it
     return { ...base, unavailable: "error" };
   }
 }
