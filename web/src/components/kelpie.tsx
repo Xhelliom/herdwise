@@ -25,5 +25,5 @@ export function KelpieIcon({ className }: { className?: string }) {
 /** The orchestrator's face where it speaks: the detailed head (docs/media/herdwise-mascot-head.svg,
  *  served from public/). Decorative — its name is always written beside it. Size from `className`. */
 export function KelpieAvatar({ className }: { className?: string }) {
-  return <img src="/herdwise-mascot-head.svg" alt="" draggable={false} className={cn("shrink-0 select-none", className)} />;
+  return <img src={`${import.meta.env.BASE_URL}herdwise-mascot-head.svg`} alt="" draggable={false} className={cn("shrink-0 select-none", className)} />;
 }

@@ -138,7 +138,10 @@ export const router = createBrowserRouter([
       },
     ],
   },
-], { dataStrategy: tickDataStrategy }); // a poll tick's revalidation answers from what it fetched first (lib/tick.ts)
+], {
+  dataStrategy: tickDataStrategy, // a poll tick's revalidation answers from what it fetched first (lib/tick.ts)
+  basename: import.meta.env.BASE_URL, // "/" for the app; the demo's own path on GitHub Pages (vite.demo.config.ts)
+});
 
 // A screen already seen renders from its last data, then refreshes; a touched project or card link
 // starts loading before the tap lands (lib/nav-cache.ts).

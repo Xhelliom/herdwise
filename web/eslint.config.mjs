@@ -21,7 +21,7 @@ const noNetworkApi = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist/**", "dist-staging/**", "coverage/**"] },
+  { ignores: ["dist/**", "dist-staging/**", "dist-demo/**", "coverage/**"] },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   tseslint.configs.recommended,
   {

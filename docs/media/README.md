@@ -14,7 +14,7 @@ the herd. Pine `#14342E` · wool `#F3EFE4` · ink `#0D182B` · red `#D9602B` · 
 | `social-preview.png` | 1280×640 GitHub social preview — uploaded by hand in the repository settings. |
 | `demo.mp4` · `demo.webp` | The README demo: 29 s film with music, and its silent animated copy GitHub shows inline. |
 | `demo-1-orchestrator.png` … `demo-7-multi-machine.png` | One still per feature, taken from the film. |
-| `demo-src/` | Source of the film — its own `package.json`, outside the app's build and tests. |
+| `demo-src/` | Source of the film and of the playable demo's fixtures — its own `package.json`, outside the app's build and tests. |
 
 Regenerate the rasters in `web/public/` after editing a source (`rsvg-convert`, ImageMagick):
 
@@ -42,7 +42,11 @@ cd docs/media/demo-src && bun install
 REPO=$D/git/tidewatch node seed.mjs   # the invented project: roadmap, phases, lots, cards
 node capture.mjs                      # the real UI, shot by shot, into shots/
 node render.mjs                       # montage.html frame by frame → ../demo.mp4, ../demo.webp, the stills
+node record.mjs                       # the playable demo's fixtures → web/src/demo/fixtures.json
 ```
+
+`record.mjs` drives the same UI and keeps every `/api` answer it reads, as the playable demo's
+fixtures (`web/src/demo/`, built by `web/vite.demo.config.ts`, published by `.github/workflows/pages.yml`).
 
 `mocks.mjs` supplies only what a bridge without a herd cannot know: live agents, the orchestrator's
 conversation, a GPT Live call (the call screen is real, its transport is faked) and the paired
