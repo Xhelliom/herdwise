@@ -30,7 +30,7 @@ describe("HelpMenu", () => {
     it("opens once on a fresh install, ticks the steps from the state, never starts the agent", async () => {
       render(<HelpMenu />);
       expect(await screen.findByText(/bienvenue|welcome/i)).toBeTruthy();
-      const boxes = screen.getAllByRole("checkbox");
+      const boxes = await screen.findAllByRole("checkbox"); // steps come from a 2nd async read, after the welcome text
       expect(boxes.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
       expect(startHelp).not.toHaveBeenCalled();
     });
