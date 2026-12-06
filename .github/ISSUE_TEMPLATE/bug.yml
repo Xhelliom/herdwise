@@ -1,0 +1,44 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Herdwise version
+      description: Output of `scripts/herdwise-ctl.sh version`, or the footer build stamp in the app.
+      placeholder: 0.398.2+abc1234
+    validations: {required: true}
+  - type: input
+    id: herdr
+    attributes:
+      label: Herdr version
+      description: Output of `herdr --version`.
+      placeholder: herdr 0.9.5
+    validations: {required: true}
+  - type: input
+    id: os
+    attributes:
+      label: OS (host and phone)
+      placeholder: Arch Linux (host), iOS 19 Safari (phone)
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations: {required: true}
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: "`journalctl --user -u herdwise -n 50`. Remove anything private."
+      render: shell
