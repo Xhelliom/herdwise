@@ -6,7 +6,7 @@
 // `useRevalidator` tick re-runs every active loader (see hooks/use-polling.ts). There is no
 // board-specific poll loop.
 
-import { fetchHistory, isApiErrorStatus } from "./api";
+import { fetchHistory, isApiErrorStatus, isSuperseded } from "./api";
 import { navCached, urlKey } from "./nav-cache";
 import type { TranscriptEntry } from "./types";
 import { fetchFacts, type CardFacts } from "./project-facts";
@@ -40,12 +40,6 @@ import {
   type Phase,
   type Roadmap,
 } from "./board";
-
-function isAbortError(e: unknown): boolean {
-  return (
-    typeof e === "object" && e !== null && "name" in e && (e as { name?: unknown }).name === "AbortError"
-  );
-}
 
 function isAuthError(e: unknown): boolean {
   return isApiErrorStatus(e, 401) || isApiErrorStatus(e, 403);
@@ -103,7 +97,7 @@ async function loadBoard(request: Request | undefined, withFacts: boolean, summa
     lastBoard[view] = data;
     return data;
   } catch (e) {
-    if (isAbortError(e)) throw e;
+    if (isSuperseded(e, request)) throw e;
     const last = lastBoard[view];
     return { cards: last?.cards ?? [], counts: last?.counts, error: true, authError: isAuthError(e) };
   }
@@ -137,7 +131,7 @@ async function loadCard(cardId: string, request: Request | undefined): Promise<C
     lastDetail.set(cardId, detail);
     return { cardId, detail, error: false, authError: false };
   } catch (e) {
-    if (isAbortError(e)) throw e;
+    if (isSuperseded(e, request)) throw e;
     return {
       cardId,
       detail: lastDetail.get(cardId) ?? null,
@@ -215,9 +209,9 @@ async function settledRead<T>(name: string, key: string, load: () => Promise<T>)
     const value = await load();
     settled.set(name, { key, value });
     return value;
-  } catch (e) {
-    if (isAbortError(e)) throw e;
-    return null; // not kept: the next tick asks again
+  } catch {
+    // Whatever the cause, nothing is kept; a superseded run is discarded by the router anyway.
+    return null; // the next tick asks again
   }
 }
 
@@ -316,7 +310,7 @@ export async function prDetailLoader({ params, request }: { params: { number?: s
   try {
     return { repo, number, detail: await fetchPrDetail(repo, number, request.signal), error: null };
   } catch (e) {
-    if (isAbortError(e)) throw e;
+    if (isSuperseded(e, request)) throw e;
     return { repo, number, detail: null, error: boardErrorMessage(e) };
   }
 }
