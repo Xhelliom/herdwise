@@ -342,8 +342,9 @@ update_checkout() {
       echo "error: ignoring a malformed rollback target '${target}'" >&2
       return 1
     fi
-    # A Collie Board release (v0.x) has no herdwise-ctl.sh to run after the checkout: go back by hand.
-    if [[ "$target" =~ ^v0\. ]]; then
+    # A Collie Board release (<= LAST_COLLIE_BOARD, twin of bridge/update.ts) has no herdwise-ctl.sh to run after the checkout: go back by hand.
+    local LAST_COLLIE_BOARD="0.398.2" t="${target#v}"
+    if [ "$(printf '%s\n%s\n' "$t" "$LAST_COLLIE_BOARD" | sort -V | tail -1)" = "$LAST_COLLIE_BOARD" ]; then
       echo "error: ${target} predates the rename to Herdwise — go back by hand: ${CONFIG_DIR}/MIGRATED-FROM-COLLIE-BOARD.md" >&2
       return 1
     fi

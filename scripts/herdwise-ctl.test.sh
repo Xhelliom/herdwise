@@ -635,6 +635,24 @@ test_update_rolls_back_to_the_target_tag() {
   assert_eq "$(cat "${root}/VERSION")" "v2"
 }
 
+# A rollback target at or before the last Collie Board release (0.398.2) is refused; 0.399.0 is not.
+test_update_refuses_a_rollback_before_the_rename() {
+  setup_case update-rollback-rename
+  stage_origin
+  local root="${CASE_DIR}/managed"; mkdir -p "$root" "$CONFIG_DIR"
+  git_q -C "$root" init -q
+  local v out
+  for v in v0.398.2 v0.9.0; do
+    echo "$v" > "${CONFIG_DIR}/update-target"
+    set +e; out="$(run_update_checkout "$root")"; local rc=$?; set -e
+    [ "$rc" -ne 0 ] || fail "rollback to $v should be refused"
+    assert_contains "$out" "MIGRATED-FROM-COLLIE-BOARD.md"
+  done
+  echo "v0.399.0" > "${CONFIG_DIR}/update-target"
+  set +e; out="$(run_update_checkout "$root" 2>&1)"; set -e
+  case "$out" in *MIGRATED-FROM-COLLIE-BOARD*) fail "v0.399.0 must not be refused as pre-rename";; esac
+}
+
 # A checkout that isn't a git repo at all (a copied tree) must fail with the reinstall command, not a
 # raw git error about a missing origin.
 test_update_reports_a_non_git_checkout() {
@@ -699,6 +717,7 @@ test_setup_never_rewrites_existing_config
 test_update_advances_a_herdr_managed_checkout
 test_update_fast_forwards_a_linked_clone
 test_update_rolls_back_to_the_target_tag
+test_update_refuses_a_rollback_before_the_rename
 test_update_reports_a_non_git_checkout
 test_registry_refresh_skips_a_managed_checkout
 
