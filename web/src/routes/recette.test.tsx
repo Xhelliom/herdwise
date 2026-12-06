@@ -21,7 +21,7 @@ const entry = (over: Partial<RecetteEntry> = {}): RecetteEntry => ({
   state: "todo",
   followUpDone: false,
   shots: ["dev.png", "chip.png"],
-  deliveredAt: Date.now() - 60_000,
+  deliveredAt: new Date().setHours(0, 0, 1, 0), // always "today", even a minute past midnight
   phase: "Phase 1",
   lot: "Lot A",
   steps: [
