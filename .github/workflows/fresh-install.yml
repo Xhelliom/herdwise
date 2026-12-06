@@ -1,0 +1,32 @@
+name: Fresh install
+
+# The newcomer's path replayed in a blank Debian container (scripts/test-fresh-install.sh): Herdr's own
+# installer, then the README one-liner. Weekly, because Herdr/Bun ship on their own schedule; by hand
+# when the installer changes.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
+  pull_request:
+    paths:
+      - scripts/install.sh
+      - scripts/test-fresh-install.sh
+      - scripts/herdwise-ctl.sh
+      - herdr-plugin.toml
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Shellcheck
+        run: shellcheck scripts/install.sh scripts/test-fresh-install.sh
+      - name: Install in a blank container
+        # The commit under test (a PR's head, not the merge ref the checkout sits on).
+        env:
+          HERDWISE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: scripts/test-fresh-install.sh

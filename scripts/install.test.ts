@@ -21,6 +21,9 @@ case "$1 $2" in
   "plugin list") [ -f ${home}/installed ] && echo "- herdr.herdwise (Herdwise) enabled [local:${home}/plugin]" ;;
   "plugin install") touch ${home}/installed ;;
   "plugin config-dir") echo ${cfg} ;;
+  "plugin action") echo '{"result":{"log":{"log_id":"plugin-log-1"}}}' ;;
+  "plugin log") if [ -f ${home}/failing ]; then echo '{"result":{"logs":[{"action_id":"x","log_id":"plugin-log-1","status":"failed","stderr":"boom"}]}}'
+     else echo '{"result":{"logs":[{"action_id":"x","log_id":"plugin-log-1","status":"succeeded"}]}}'; fi ;;
 esac`);
     else if (s === "tailscale-down") stub("tailscale", `echo "tailscale $*" >> ${calls}; exit 1`);
     else stub(s, `echo "${s} $*" >> ${calls}`);
@@ -48,7 +51,7 @@ describe("install.sh", () => {
     writeFileSync(join(w.cfg, ".env"), "HERDWISE_PORT=8788\n");
     const first = w.run("--local", "--yes");
     expect(first.code).toBe(0);
-    expect(first.calls).toContain("herdr plugin install Xhelliom/herdwise");
+    expect(first.calls).toContain("herdr plugin install --yes Xhelliom/herdwise");
     expect(first.calls).toContain("herdr plugin action invoke setup --plugin herdr.herdwise");
     expect(first.calls).toContain("herdr plugin action invoke start --plugin herdr.herdwise");
     expect(first.calls).toContain("herdr plugin action invoke open --plugin herdr.herdwise");
@@ -64,20 +67,31 @@ describe("install.sh", () => {
   it("local trial on a fresh config dir creates the .env, before setup, without duplicating it", () => {
     const w = world(["herdr", "git", "bun"]);
     rmSync(w.cfg, { recursive: true });
-    const first = w.run("--local");
+    const first = w.run("--local", "--yes");
     expect(first.code).toBe(0);
     expect(readFileSync(join(w.cfg, ".env"), "utf8")).toContain("HERDWISE_SKIP_SERVE=1");
     expect(first.calls.indexOf("config-dir")).toBeLessThan(first.calls.indexOf("invoke setup"));
-    w.run("--local");
+    w.run("--local", "--yes");
     expect(readFileSync(join(w.cfg, ".env"), "utf8").match(/HERDWISE_SKIP_SERVE=1/g)?.length).toBe(1);
   });
 
   it("without a terminal and without --yes, starts nothing and says how", () => {
     const w = world(["herdr", "git", "bun"]);
+    writeFileSync(join(w.home, "installed"), "");
     const r = w.run("--local");
     expect(r.code).toBe(0);
     expect(r.calls).not.toContain("invoke start");
     expect(r.out).toContain("herdr plugin action invoke start --plugin herdr.herdwise");
+  });
+
+  it("a failed plugin action stops the install and prints its log", () => {
+    const w = world(["herdr", "git", "bun"]);
+    writeFileSync(join(w.home, "failing"), "");
+    const r = w.run("--local", "--yes");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("action 'setup' failed");
+    expect(r.out).toContain("boom");
+    expect(r.calls).not.toContain("invoke start");
   });
 
   it("offers the herdr-app panel once, as a symlink, then reports it installed", () => {

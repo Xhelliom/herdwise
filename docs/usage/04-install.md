@@ -20,6 +20,17 @@ its Herdwise panel; at the end it offers to start Herdwise and open it
 (`herdr plugin action invoke open --plugin herdr.herdwise` does that any time: the tailnet address if
 published, else `http://127.0.0.1:<port>`).
 
+Replayed from a blank Debian container by `scripts/test-fresh-install.sh` (CI: *Fresh install*, weekly). What it
+taught, in case your box is just as blank:
+
+- `curl`, `git` and `unzip` first — Bun's installer needs `unzip`; the installer says so.
+- Herdr's server must be **running** (`herdr`, or `herdr server` headless) — `setup` needs its socket.
+- Herdr's own installer drops `herdr` in `~/.local/bin`, often off your `PATH` (it prints the line to add).
+- Plugin actions run in the background: the installer waits for each one and prints its log on failure.
+  A `start` that fails with *No such file or directory* means the Herdr server can't see `bun`: restart it
+  from a shell where `~/.bun/bin` is on the `PATH`.
+- On a headless box `open` finds no browser — expected; open the printed URL yourself.
+
 **The short version** — from a checkout, one bootstrap then one start:
 
 ```bash
