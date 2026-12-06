@@ -124,18 +124,18 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] trois modèles d issues et config.yml
   - [x] guide du premier lancement en anglais, lié depuis le README
   - [x] geste de l opérateur listé dans la PR
-- **Premier lancement : accueil dans le tiroir de l aide et premiers pas** — review
+- **Premier lancement : accueil dans le tiroir de l aide et premiers pas** — done
 
   Idée de l opérateur du 06/12, pour la phase « Faire connaître Herdwise » (lot « accueillir les premiers visiteurs »). Sur une installation neuve (base sans projet ni carte), ouvrir UNE fois le tiroir de l agent d aide (web/src/components/help-control.tsx, bridge/help-agent.ts, ADR 0066) avec un message d accueil — sans démarrer l agent : il consomme le quota de l utilisateur, son démarrage reste le geste de l opérateur (bouton « Démarrer l aide » existant). Dans le tiroir, une courte liste de premiers pas qui se cochent d elles-mêmes à partir de l état lu (pas d état stocké en plus si on peut le lire) : ajouter un projet, ouvrir l app sur le téléphone (un appareil vu par le tailnet), démarrer l orchestrateur d un projet. Une fois fermé, le tiroir ne se rouvre plus seul (préférence de l appareil) ; l aide reste accessible comme aujourd hui. Libellés FR et EN. Tests. Fragment changes/ bump minor.
 
-  - [ ] base neuve : le tiroir de l aide s ouvre une fois avec l accueil, sans démarrer l agent
-  - [ ] les premiers pas se cochent selon l état réel
-  - [ ] fermé, il ne revient pas seul
-  - [ ] cd web && bun run test passe
+  - [x] base neuve : le tiroir de l aide s ouvre une fois avec l accueil, sans démarrer l agent
+  - [x] les premiers pas se cochent selon l état réel
+  - [x] fermé, il ne revient pas seul
+  - [x] cd web && bun run test passe
 
-### Lot — Connaître · page de présentation (planned)
+### Lot — Connaître · page de présentation (launched)
 
-- **Page de présentation Herdwise sur GitHub Pages** — backlog
+- **Page de présentation Herdwise sur GitHub Pages** — working
   - after: Démo jouable dans le navigateur, sur GitHub Pages
 
   Une page d accueil à la racine de xhelliom.github.io/herdwise/ (la démo jouable est sous /herdwise/demo/, publiée par .github/workflows/pages.yml de la carte « Démo jouable » — étendre ce workflow, ne pas en créer un second). Contenu, en anglais : la mascotte kelpie et le nom, l accroche du README, la vidéo de démo (docs/media/demo.mp4/webp), les sept fonctions phares avec leurs captures (docs/media/demo-*.png), un gros bouton « Try the demo », la commande d installation (carte « Installer Herdwise en une commande ») avec un bouton copier, les liens GitHub, sécurité et licence, et la phrase honnête sur la façon dont le projet est construit. Charger frontend-design et design-taste-frontend : une vraie direction, pas un gabarit ; clair et sombre ; parfait sur téléphone ; page statique légère, sans traqueur ni police externe. Publier sur la carte des captures téléphone et bureau. Fragment changes/ seulement si l app change.
