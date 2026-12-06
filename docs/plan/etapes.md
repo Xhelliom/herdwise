@@ -94,7 +94,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · installer en une commande (launched)
 
-- **Installer sur une machine vierge et corriger ce qui casse** — backlog
+- **Installer sur une machine vierge et corriger ce qui casse** — review
   - after: Installer Herdwise en une commande
 
   Après la carte « Installer Herdwise en une commande » : dérouler l installation de zéro dans un conteneur vierge (Debian ou Ubuntu récent, utilisateur non root, sans Bun ni Herdwise ; Herdr installé par sa procédure officielle), en suivant UNIQUEMENT le README et la commande d installation, comme un nouveau venu. Noter chaque accroc (message obscur, étape manquante, erreur), corriger dans le dépôt ce qui est à nous, et documenter ce qui est à Herdr. Ajouter ce parcours en CI si c est faisable en moins de 10 minutes (workflow manuel ou hebdomadaire), sinon un script scripts/test-fresh-install.sh. Publier sur la carte le journal du parcours. Fragment changes/ bump patch si du code change.
@@ -102,7 +102,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] installation complète réussie dans un conteneur vierge en suivant le README seul
   - [ ] chaque accroc corrigé ou documenté
   - [ ] parcours rejouable (CI ou script)
-- **Installer Herdwise en une commande** — working
+- **Installer Herdwise en une commande** — done
 
   Aujourd hui il faut Herdr, Bun, git et Tailscale avant de voir quoi que ce soit (docs/usage/ et README). Écrire un script d installation (scripts/install.sh, servi en brut depuis GitHub, à lancer par curl … | sh) qui : vérifie chaque prérequis et dit clairement ce qui manque et comment l obtenir ; installe Bun s il manque (installeur officiel) ; installe le plugin (herdr plugin install Xhelliom/herdwise) et lance setup ; propose un mode « essai en local » sans Tailscale (bridge sur le loopback seulement, ouvert dans le navigateur de la machine — vérifier que la configuration existante le permet sans affaiblir la sécurité par défaut, sinon le dire). Idempotent, sans sudo sauf si indispensable (et alors annoncé), pas de télémétrie. Mettre la commande en tête de la section installation du README et dans docs/usage/. Tests du script (shellcheck en CI, et un test qui le lance avec des prérequis simulés). Fragment changes/ bump minor.
   
@@ -110,10 +110,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Ajout (06/12) : une action Herdr « Open Herdwise » dans herdr-plugin.toml (id open, même forme que les autres : bun scripts/ctl.ts open, sur toutes les plateformes, ADR 0050) qui ouvre l'adresse de l'app dans le navigateur par défaut (xdg-open, open, start) — l'adresse tailnet si elle est publiée, sinon http://127.0.0.1:<port>. Le script d'installation la propose à la fin. Test de ctl.ts pour le choix de l'adresse et de la commande par plateforme.
 
-  - [ ] une commande installe Herdwise sur une machine qui a déjà Herdr
-  - [ ] chaque prérequis manquant est nommé avec la marche à suivre
-  - [ ] mode essai en local sans Tailscale, sécurité par défaut intacte
-  - [ ] README et docs/usage/ donnent la commande
+  - [x] une commande installe Herdwise sur une machine qui a déjà Herdr
+  - [x] chaque prérequis manquant est nommé avec la marche à suivre
+  - [x] mode essai en local sans Tailscale, sécurité par défaut intacte
+  - [x] README et docs/usage/ donnent la commande
 
 ### Lot — Connaître · premier lancement (launched)
 
@@ -135,23 +135,23 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · page de présentation (launched)
 
-- **Page de présentation Herdwise sur GitHub Pages** — working
+- **Page de présentation Herdwise sur GitHub Pages** — done
   - after: Démo jouable dans le navigateur, sur GitHub Pages
 
   Une page d accueil à la racine de xhelliom.github.io/herdwise/ (la démo jouable est sous /herdwise/demo/, publiée par .github/workflows/pages.yml de la carte « Démo jouable » — étendre ce workflow, ne pas en créer un second). Contenu, en anglais : la mascotte kelpie et le nom, l accroche du README, la vidéo de démo (docs/media/demo.mp4/webp), les sept fonctions phares avec leurs captures (docs/media/demo-*.png), un gros bouton « Try the demo », la commande d installation (carte « Installer Herdwise en une commande ») avec un bouton copier, les liens GitHub, sécurité et licence, et la phrase honnête sur la façon dont le projet est construit. Charger frontend-design et design-taste-frontend : une vraie direction, pas un gabarit ; clair et sombre ; parfait sur téléphone ; page statique légère, sans traqueur ni police externe. Publier sur la carte des captures téléphone et bureau. Fragment changes/ seulement si l app change.
 
-  - [ ] page en ligne à la racine de Pages, démo et commande d installation accessibles en un clic
-  - [ ] clair et sombre, parfaite à 390 px
-  - [ ] aucun traqueur, aucune ressource externe
-  - [ ] captures publiées
+  - [x] page en ligne à la racine de Pages, démo et commande d installation accessibles en un clic
+  - [x] clair et sombre, parfaite à 390 px
+  - [x] aucun traqueur, aucune ressource externe
+  - [x] captures publiées
 
-### Lot — Connaître · textes d annonce (planned)
+### Lot — Connaître · textes d annonce (launched)
 
-- **Textes de l annonce Herdwise** — backlog
+- **Textes de l annonce Herdwise** — done
   - after: Page de présentation Herdwise sur GitHub Pages
 
   Rédiger les brouillons d annonce, en anglais, publiés comme livrables sur la carte (publish_file, Markdown) — RIEN dans le dépôt, l opérateur relit et publie lui-même. Ordre décidé : 1) message pour la communauté Herdr (le plus proche, demande de retours) ; 2) post r/ClaudeAI quelques jours après ; 3) Show HN (titre « Show HN: Herdwise – … », premier commentaire de l auteur : pourquoi, comment, ce qui reste à faire) ; 4) fils X et Bluesky courts avec la vidéo ; 5) un billet « Built by agents piloted by this board » : environ 680 PR faites par des agents, comment l orchestrateur, les lots, les ADR, les tests et la revue gardent le cap, les chiffres honnêtes (coût en tokens, ce qui a raté). Ton direct, sans superlatifs, qui anticipe les critiques de docs/dev/revue-publication-2026-12.md (sécurité, qualité, code généré). Lire README, SECURITY.md et la page de présentation pour rester exact. Aucune adresse e-mail ni donnée personnelle.
 
-  - [ ] cinq brouillons publiés sur la carte
-  - [ ] exacts par rapport au README et à SECURITY.md
-  - [ ] rien dans le dépôt
+  - [x] cinq brouillons publiés sur la carte
+  - [x] exacts par rapport au README et à SECURITY.md
+  - [x] rien dans le dépôt
