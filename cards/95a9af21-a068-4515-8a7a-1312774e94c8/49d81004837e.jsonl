@@ -29,3 +29,4 @@
 {"v":1,"hlc":"1796584882759.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.pr_merged","payload":{"url":"https://github.com/Xhelliom/herdwise/pull/701"},"ts":1796584882573}}
 {"v":1,"hlc":"1796584882759.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"done"}}
 {"v":1,"hlc":"1796584882759.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"review","to":"done","reason":"manual"},"ts":1796584882629}}
+{"v":1,"hlc":"1796584913926.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.cleaned_up","payload":{"branch":"board/page-de-presentation-herdwise-sur-github-pages","stat":"docs/site/index.html | +262 -0\nscripts/site.test.ts | +58 -0\n.github/workflows/pages.yml | +9 -5\n3 files changed, 329 insertions(+), 5 deletions(-)"},"ts":1796584907758}}
