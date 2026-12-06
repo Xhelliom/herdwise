@@ -94,14 +94,14 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · installer en une commande (launched)
 
-- **Installer sur une machine vierge et corriger ce qui casse** — review
+- **Installer sur une machine vierge et corriger ce qui casse** — done
   - after: Installer Herdwise en une commande
 
   Après la carte « Installer Herdwise en une commande » : dérouler l installation de zéro dans un conteneur vierge (Debian ou Ubuntu récent, utilisateur non root, sans Bun ni Herdwise ; Herdr installé par sa procédure officielle), en suivant UNIQUEMENT le README et la commande d installation, comme un nouveau venu. Noter chaque accroc (message obscur, étape manquante, erreur), corriger dans le dépôt ce qui est à nous, et documenter ce qui est à Herdr. Ajouter ce parcours en CI si c est faisable en moins de 10 minutes (workflow manuel ou hebdomadaire), sinon un script scripts/test-fresh-install.sh. Publier sur la carte le journal du parcours. Fragment changes/ bump patch si du code change.
 
-  - [ ] installation complète réussie dans un conteneur vierge en suivant le README seul
-  - [ ] chaque accroc corrigé ou documenté
-  - [ ] parcours rejouable (CI ou script)
+  - [x] installation complète réussie dans un conteneur vierge en suivant le README seul
+  - [x] chaque accroc corrigé ou documenté
+  - [x] parcours rejouable (CI ou script)
 - **Installer Herdwise en une commande** — done
 
   Aujourd hui il faut Herdr, Bun, git et Tailscale avant de voir quoi que ce soit (docs/usage/ et README). Écrire un script d installation (scripts/install.sh, servi en brut depuis GitHub, à lancer par curl … | sh) qui : vérifie chaque prérequis et dit clairement ce qui manque et comment l obtenir ; installe Bun s il manque (installeur officiel) ; installe le plugin (herdr plugin install Xhelliom/herdwise) et lance setup ; propose un mode « essai en local » sans Tailscale (bridge sur le loopback seulement, ouvert dans le navigateur de la machine — vérifier que la configuration existante le permet sans affaiblir la sécurité par défaut, sinon le dire). Idempotent, sans sudo sauf si indispensable (et alors annoncé), pas de télémétrie. Mettre la commande en tête de la section installation du README et dans docs/usage/. Tests du script (shellcheck en CI, et un test qui le lance avec des prérequis simulés). Fragment changes/ bump minor.

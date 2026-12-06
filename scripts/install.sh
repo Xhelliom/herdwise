@@ -7,6 +7,7 @@
 #   --local     "try it here": no Tailscale, bridge on the loopback only, opened in this machine's browser
 #   --tailnet   force the tailnet setup (default when Tailscale is connected)
 #   --yes       answer yes to every question (start, open, herdr-app panel)
+# HERDWISE_REF=<branch|tag|sha> installs that ref instead of the default branch (the CI test uses it).
 # POSIX sh on purpose: it is piped into `sh`.
 set -eu
 
@@ -19,7 +20,7 @@ for a in "$@"; do
     --local) MODE=local ;;
     --tailnet) MODE=tailnet ;;
     --yes|-y) YES=1 ;;
-    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $a (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -34,6 +35,27 @@ ask() {
   printf '%s [y/N] ' "$1" >/dev/tty
   read -r reply </dev/tty || return 1
   case "$reply" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
+}
+
+# Herdr runs plugin actions in the background: `invoke` prints JSON and returns at once. Wait for the
+# run's log entry to finish and say what happened, so the next step never races the previous one.
+run_action() {
+  out="$(herdr plugin action invoke "$1" --plugin "$PLUGIN_ID")" || { say "$out" >&2; exit 1; }
+  id="$(printf '%s' "$out" | sed -n 's/.*"log_id":"\([^"]*\)".*/\1/p' | head -1)"
+  n=0
+  while [ "$n" -lt 180 ]; do
+    entry="$(herdr plugin log list 2>/dev/null | sed 's/},{/}\n{/g' | grep "\"log_id\":\"$id\"" || true)"
+    case "$entry" in *'"status":"running"'*) ;; *) break ;; esac
+    n=$((n + 1)); sleep 1
+  done
+  case "$entry" in
+    *'"status":"failed"'*)
+      say "✗ action '$1' failed:" >&2; printf '%s\n' "$entry" | sed 's/\\n/\n/g' >&2
+      case "$entry" in *"No such file or directory"*) say "  hint: Herdr cannot find bun — restart the Herdr server from a shell where bun is on the PATH (herdr server stop)" >&2 ;; esac
+      say "  (full logs: herdr plugin log list)" >&2; [ "${2:-}" = soft ] || exit 1 ;;
+    *'"status":"running"'*) say "! action '$1' still running after 3 min — check: herdr plugin log list" >&2 ;;
+    *) say "  ✓ $1" ;;
+  esac
 }
 
 say "Herdwise installer"
@@ -52,7 +74,8 @@ else
 fi
 
 if have bun || [ -x "${BUN_INSTALL:-$HOME/.bun}/bin/bun" ]; then say "  ✓ bun"; else
-  if have curl; then say "  - bun        not found — will be installed with Bun's official installer (https://bun.sh/install)"
+  if have curl && ! have unzip; then say "  ✗ bun        not found, and its installer needs unzip — install unzip with your package manager"; missing=1
+  elif have curl; then say "  - bun        not found — will be installed with Bun's official installer (https://bun.sh/install)"
   else say "  ✗ bun        not found, and curl is missing to fetch its installer — install curl, or Bun from https://bun.sh"; missing=1; fi
 fi
 
@@ -86,7 +109,10 @@ say; say "Installing the plugin…"
 if herdr plugin list 2>/dev/null | grep -q "$PLUGIN_ID"; then
   say "  ✓ $PLUGIN_ID already installed (update it later with: herdr plugin action invoke update --plugin $PLUGIN_ID)"
 else
-  herdr plugin install "$REPO"
+  # herdr confirms a remote plugin on stdin; under `curl | sh` stdin is this script, so ask on the terminal.
+  if [ "$YES" = 1 ]; then herdr plugin install --yes ${HERDWISE_REF:+--ref "$HERDWISE_REF"} "$REPO"
+  elif [ -r /dev/tty ]; then herdr plugin install ${HERDWISE_REF:+--ref "$HERDWISE_REF"} "$REPO" </dev/tty
+  else say "✗ no terminal to confirm the plugin install — re-run with --yes (sh -s -- --yes)" >&2; exit 1; fi
 fi
 
 if [ "$MODE" = local ]; then
@@ -103,7 +129,7 @@ if [ "$MODE" = local ]; then
 fi
 
 say; say "Setup…"
-herdr plugin action invoke setup --plugin "$PLUGIN_ID"
+run_action setup
 
 # herdr-app panel: an optional symlink into herdr-app's mods, then its own check. Skipped quietly if
 # the plugin checkout can't be located.
@@ -122,8 +148,8 @@ fi
 
 say
 if ask "Start Herdwise and open it in your browser now?"; then
-  herdr plugin action invoke start --plugin "$PLUGIN_ID"
-  herdr plugin action invoke open --plugin "$PLUGIN_ID"
+  run_action start
+  run_action open soft  # no browser (headless box) is not a failed install
 else
   say "Ready. Start it: herdr plugin action invoke start --plugin $PLUGIN_ID"
   say "Then open it:   herdr plugin action invoke open --plugin $PLUGIN_ID"
