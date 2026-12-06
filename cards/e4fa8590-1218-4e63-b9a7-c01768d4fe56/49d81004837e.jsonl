@@ -31,3 +31,4 @@
 {"v":1,"hlc":"1796597853582.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.pr_merged","payload":{"url":"https://github.com/Xhelliom/herdwise/pull/707"},"ts":1796597853219}}
 {"v":1,"hlc":"1796597853582.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"done"}}
 {"v":1,"hlc":"1796597853582.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"review","to":"done","reason":"manual"},"ts":1796597853254}}
+{"v":1,"hlc":"1796597876553.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.cleaned_up","payload":{"branch":"board/peaufiner-la-demo-conversations-recette-notifica","stat":"web/src/demo/extra.ts | +171 -0\nweb/src/demo/handlers.ts | +49 -1\nweb/src/demo/demo.test.tsx | +43 -0\n3 files changed, 263 insertions(+), 1 deletions(-)"},"ts":1796597868089}}
