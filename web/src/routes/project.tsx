@@ -19,6 +19,7 @@ import { ProjectOpen } from "@/components/project-open";
 import { MigrateAllHc } from "@/components/migrate-hc-button";
 import { MachineSwitcher } from "@/components/machine-switcher";
 import { DeliverableLinks, recentDeliverables } from "@/components/card-deliverables";
+import { PhaseSheet } from "@/components/phase-sheet";
 import { PhaseTemplate } from "@/components/phase-template";
 import { LotAction, PhaseLots, lotState } from "@/components/project-lots";
 import { MENU_ITEM, MoreActions } from "@/components/project-more";
@@ -187,6 +188,7 @@ export function ProjectRoute() {
   }, [params, setParams]);
   // Validating a phase (ADR 0025): the section being validated, or the "seal the finished steps" sheet.
   const [validating, setValidating] = useState<ProjectPhase | null>(null);
+  const [viewing, setViewing] = useState<ProjectPhase | null>(null);
   // The "validate the finished steps" sheet: all of them, or one old dictation's (cardIds + its title).
   const [sealing, setSealing] = useState<{ count: number; cardIds?: string[]; name?: string } | null>(null);
   // What is unfolded: a phase's settings, the phases opened below, the roadmap, the history, the rest.
@@ -610,6 +612,9 @@ export function ProjectRoute() {
                               .join(" · ")}
                           </span>
                         </button>
+                        <Button variant="outline" className={ACT} onClick={() => setViewing(p)}>
+                          {t("project.phaseView")}
+                        </Button>
                         <Button variant="success" className={ACT} onClick={() => setValidating(p)}>
                           {t("project.validate")}
                         </Button>
@@ -837,6 +842,7 @@ export function ProjectRoute() {
         </aside>
         )}
       </div>
+      {viewing && <PhaseSheet section={viewing} repo={repo} onClose={() => setViewing(null)} onValidate={() => (setViewing(null), setValidating(viewing))} />}
       {validating && (
         <ValidateSheet
           section={validating}
