@@ -147,6 +147,25 @@ EOF
   echo "  setup: derives the security config from tailscale"
 }
 
+# Fresh-install finding: with no tailscale and an existing .env (the installer's --local writes one),
+# `setup` died on an unbound variable under `set -u`.
+test_setup_without_tailscale_and_with_an_env() {
+  setup_case setup-no-tailscale
+  cat > "${BIN_DIR}/herdr" <<'EOF2'
+#!/bin/sh
+[ "$1" = plugin ] && [ "$2" = list ] && { echo "herdr.herdwise"; exit 0; }
+[ "$1" = plugin ] && [ "$2" = config-dir ] && { echo "$HERDR_PLUGIN_CONFIG_DIR"; exit 0; }
+exit 0
+EOF2
+  chmod +x "${BIN_DIR}/herdr"
+  mkdir -p "${HOME_DIR}/.config/herdr"
+  python3 -c "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])" "${HOME_DIR}/.config/herdr/herdr.sock"
+  echo "HERDWISE_SKIP_SERVE=1" > "${CONFIG_DIR}/.env"
+  out="$(run_ctl setup 2>&1)" || fail "setup exited non-zero: $out"
+  assert_contains "$out" "HERDWISE_TRUSTED_USER is unset"
+  echo "  setup: survives no tailscale + an existing .env"
+}
+
 test_setup_falls_back_to_http_without_a_cert() {
   setup_case setup-nocert
   cat > "${BIN_DIR}/tailscale" <<'EOF'
@@ -711,6 +730,7 @@ test_serve_failure_does_not_abort_start
 
 test_bun_resolves_outside_path
 test_setup_writes_the_security_config
+test_setup_without_tailscale_and_with_an_env
 test_setup_falls_back_to_http_without_a_cert
 test_setup_never_rewrites_existing_config
 

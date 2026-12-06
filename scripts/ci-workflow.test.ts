@@ -6,10 +6,11 @@ import { join } from "node:path";
 const read = (path: string) => readFileSync(join(import.meta.dir, "..", path), "utf8");
 const ci = read(".github/workflows/ci.yml");
 const release = read(".github/workflows/release.yml");
+const fresh = read(".github/workflows/fresh-install.yml");
 
 describe("CI workflows", () => {
   test("every action is pinned to a full SHA, with its version in a comment", () => {
-    const uses = [ci, release].flatMap((yml) => yml.match(/\buses:.*/g) ?? []);
+    const uses = [ci, release, fresh].flatMap((yml) => yml.match(/\buses:.*/g) ?? []);
     expect(uses.length).toBeGreaterThan(0);
     for (const line of uses) expect(line).toMatch(/^uses: [\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
   });
@@ -25,6 +26,13 @@ describe("CI workflows", () => {
     expect(ci).toContain("cd web && bun run test --coverage");
     expect(ci).toMatch(/run: bun audit --prod$/m);
     expect(ci).toContain("cd web && bun audit --prod");
+  });
+
+  test("fresh-install.yml replays the install in a container, within 10 minutes, on the commit under test", () => {
+    expect(fresh).toContain("scripts/test-fresh-install.sh");
+    expect(fresh).toContain("timeout-minutes: 10");
+    expect(fresh).toContain("HERDWISE_REF");
+    expect(fresh).toMatch(/^permissions:\n  contents: read\n/m);
   });
 
   test("release.yml cuts once a day and on demand, never on each merge", () => {

@@ -843,7 +843,7 @@ cmd_setup() {
   if [ -S "$SOCKET" ]; then echo "  ✓ herdr socket $SOCKET"
   else echo "  ✗ herdr socket $SOCKET missing — start herdr first"; problems=1; fi
 
-  local login dnsname https
+  local login="" dnsname="" https=""
   if command -v tailscale >/dev/null; then
     login="$(tailnet_login)"; dnsname="$(self_dnsname)"; https="$(tailnet_has_https)"
     if [ -n "$dnsname" ]; then echo "  ✓ tailscale    ${dnsname} (${login:-unknown user})"
