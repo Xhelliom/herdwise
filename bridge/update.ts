@@ -2,7 +2,8 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { Config } from "./config.ts";
-import type { UpdateStatus } from "./types.ts";
+import { runGit } from "./git.ts";
+import type { UpdateMain, UpdateStatus } from "./types.ts";
 
 // Update-availability signal, surfaced on the (access-gated) /api/snapshot as `update`. Two
 // independent questions the running plugin can answer about itself:
@@ -171,6 +172,56 @@ export function resolveUpdateRepo(
   return githubRepoOf(originUrlOf(read(join(gitDir, "config")) ?? ""));
 }
 
+/** The newest commit of `commits` (newest first) with a successful CI run — the one the daily release
+ *  cuts too (scripts/release-commit.ts), so a user is never handed a main still being tested or red. Pure. */
+export function greenCommit(commits: string[], runs: { headSha: string; conclusion: string | null }[]): string | null {
+  return commits.find((c) => runs.some((r) => r.headSha === c && r.conclusion === "success")) ?? null;
+}
+
+/** What GitHub's compare of `head...green` says, as a commit count behind: 0 when the machine is on it or past it,
+ *  null when it can't be told (a local commit GitHub doesn't know, a diverged history). Pure. */
+export function behindOf(compare: { status?: unknown; ahead_by?: unknown } | null): number | null {
+  if (!compare) return null;
+  if (compare.status === "identical" || compare.status === "behind") return 0;
+  return compare.status === "ahead" && typeof compare.ahead_by === "number" ? compare.ahead_by : null;
+}
+
+/** Anonymous GitHub read of main's newest green commit and how far the checkout at `head` is behind it.
+ *  Throws on a failed request (the caller keeps its previous answer); null when no commit has a green CI. */
+export function githubMainFetcher(repo: string, head: () => Promise<string>): () => Promise<UpdateMain | null> {
+  const api = `https://api.github.com/repos/${repo}`;
+  const get = async (path: string): Promise<unknown> => {
+    const res = await fetch(`${api}${path}`, {
+      headers: { accept: "application/vnd.github+json", "user-agent": "collie-update-check" },
+      signal: AbortSignal.timeout(TAGS_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`github ${path}: HTTP ${res.status}`);
+    return res.json();
+  };
+  return async () => {
+    const [commits, runs] = await Promise.all([
+      get("/commits?sha=main&per_page=30") as Promise<{ sha: string }[]>,
+      get("/actions/workflows/ci.yml/runs?branch=main&per_page=50") as Promise<{ workflow_runs?: { head_sha: string; conclusion: string | null }[] }>,
+    ]);
+    const sha = greenCommit(
+      commits.map((c) => c.sha),
+      (runs.workflow_runs ?? []).map((r) => ({ headSha: r.head_sha, conclusion: r.conclusion })),
+    );
+    if (!sha) return null;
+    const local = await head();
+    if (local === sha) return { sha, behind: 0 };
+    // A head GitHub doesn't know (a local commit) answers 404: the count is then simply not known.
+    const compare = /^[0-9a-f]{40}$/.test(local) ? await get(`/compare/${local}...${sha}`).catch(() => null) : null;
+    return { sha, behind: behindOf(compare as { status?: unknown; ahead_by?: unknown } | null) };
+  };
+}
+
+/** The checkout's HEAD sha, or "" when git can't say. */
+export async function localHead(rootDir: string): Promise<string> {
+  const r = await runGit(["rev-parse", "HEAD"], rootDir).catch(() => null);
+  return r?.ok ? r.stdout.trim() : "";
+}
+
 function readOrUndefined(path: string): string | undefined {
   try {
     return readFileSync(path, "utf8");
@@ -249,6 +300,8 @@ export interface UpdateMonitorDeps {
   startupStamp: string;
   /** Fetch the upstream release tag names (throws on failure — the monitor is fail-soft). */
   fetchTags: () => Promise<string[]>;
+  /** Main's newest green commit and the machine's lag behind it (see {@link githubMainFetcher}); absent = not read. */
+  fetchMain?: () => Promise<UpdateMain | null>;
   /** Recompute the on-disk bridge source stamp for the staleness check. */
   bridgeStamp: () => string;
   store: UpdateStore;
@@ -262,6 +315,7 @@ export interface UpdateMonitorDeps {
 export class UpdateMonitor {
   private latest: string | null = null;
   private checkedAt: number | null = null;
+  private main: UpdateMain | null = null;
   private staleAt = Number.NEGATIVE_INFINITY;
   private staleValue = false;
   private inFlight: Promise<void> | null = null;
@@ -288,6 +342,8 @@ export class UpdateMonitor {
    * so a crash mid-send leaves an under-delivered nag rather than a duplicate.
    */
   private async runCheck(): Promise<void> {
+    // Fail-soft and independent of the tags: a failed read keeps the last answer.
+    await this.deps.fetchMain?.().then((m) => (this.main = m), () => {});
     let tags: string[];
     try {
       tags = await this.deps.fetchTags();
@@ -326,6 +382,7 @@ export class UpdateMonitor {
       latestUrl: this.latest ? githubReleaseUrl(this.deps.repo, this.latest) : null,
       releaseAvailable: this.latest !== null && compareSemver(this.latest, current) > 0,
       bridgeStale: this.bridgeStale(),
+      main: this.main,
       checkedAt: this.checkedAt,
     };
   }

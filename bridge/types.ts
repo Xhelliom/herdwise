@@ -218,7 +218,15 @@ export interface SnapshotResponse {
  * newer upstream RELEASE (`releaseAvailable` + `latest`) and a rebuilt-but-not-restarted bridge
  * PROCESS (`bridgeStale`) surface here; the client shows one banner, `bridgeStale` taking precedence.
  */
+/** Main's newest commit with a green CI, and how many commits the machine is behind it (0 = up to date, null = not countable). */
+export interface UpdateMain {
+  sha: string;
+  behind: number | null;
+}
+
 export interface UpdateStatus {
+  /** Newest green commit of main — what "Update now" lands on, released or not. Null = unknown. */
+  main?: UpdateMain | null;
   /** The running bridge/plugin version, captured at process start. */
   current: string;
   /** Newest upstream release (dotted `X.Y.Z`, no leading `v`), or null if unknown/none yet. */

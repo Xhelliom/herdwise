@@ -172,12 +172,17 @@ export async function handleRollback(req: Request, current: string, deps: Rollba
 }
 
 /** POST: update to the newest release — no target, the operator's gesture only. */
-export async function handleUpdate(req: Request, deps: RollbackDeps = defaultDeps): Promise<Response> {
+export async function handleUpdate(req: Request, deps: RollbackDeps = defaultDeps, mainSha: string | null = null): Promise<Response> {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
   if (req.headers.get(PANE_HEADER)?.trim())
     return new Response("updating is the operator's gesture — an agent pane may not", { status: 403 });
   // A target left by a rollback that never ran would turn this update into a rollback.
-  if (deps.configDir) await rm(join(deps.configDir, "update-target"), { force: true });
+  const target = deps.configDir ? join(deps.configDir, "update-target") : "";
+  if (target) await rm(target, { force: true });
+  // `?main=1` — land on main's newest green commit, released or not; the ctl reads the sha the same way it reads a tag.
+  const toMain = new URL(req.url).searchParams.get("main") === "1" && mainSha && target;
+  if (toMain) await writeFile(target, `${mainSha}\n`, { mode: 0o600 });
   const error = await deps.invoke();
+  if (error && toMain) await rm(target, { force: true });
   return error ? failed(error) : Response.json({ started: true }, { status: 202 });
 }

@@ -12,7 +12,7 @@ import { panePath } from "@/lib/nav";
 // to the update action, which runs outside its unit; once the new build is served, lib/self-update.ts
 // reloads the page onto it. Until then the button says it's under way, over the update's steps; a
 // failure shows its reason, and offers an agent to fix it in this machine's checkout.
-export function ApplyUpdateControl({ latest }: { latest: string }) {
+export function ApplyUpdateControl({ latest, main = false, disabled = false }: { latest?: string; main?: boolean; disabled?: boolean }) {
   const t = useT();
   const [state, setState] = useState<"idle" | "updating" | "failed">("idle");
   const [reason, setReason] = useState("");
@@ -32,7 +32,7 @@ export function ApplyUpdateControl({ latest }: { latest: string }) {
     setState("updating");
     setRow(undefined);
     try {
-      await applyUpdate();
+      await applyUpdate(main);
     } catch (e) {
       if (!isUpdateRefusal(e)) return; // the restart dropped the request: still under way
       setReason(e.message);
@@ -42,9 +42,13 @@ export function ApplyUpdateControl({ latest }: { latest: string }) {
 
   return (
     <>
-      <Button size="sm" disabled={updating} onClick={go}>
+      <Button size="sm" variant={main ? "outline" : "default"} disabled={updating || disabled} onClick={go}>
         {updating ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-        {updating ? t("settings.updates.applying", { version: latest }) : t("settings.updates.apply", { version: latest })}
+        {main
+          ? t(updating ? "settings.updates.applyingMain" : "settings.updates.applyMain")
+          : updating
+            ? t("settings.updates.applying", { version: latest ?? "" })
+            : t("settings.updates.apply", { version: latest ?? "" })}
       </Button>
       {row && (updating || stopped) && (
         <div className="w-full">

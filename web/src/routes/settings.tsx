@@ -4,6 +4,7 @@ import { Link, useRouteLoaderData } from "react-router";
 
 import { AboutControl } from "@/components/about-control";
 import { AppHeader } from "@/components/app-header";
+import { ABOVE_TAB_BAR } from "@/components/app-nav";
 import { AutoHandoffControl } from "@/components/auto-handoff";
 import { BackupControl } from "@/components/backup-control";
 import { DictationControl } from "@/components/dictation-control";
@@ -74,7 +75,7 @@ export function SettingsRoute() {
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-screen-sm lg:max-w-none flex-1 flex-col">
+    <div className={cn("mx-auto flex min-h-0 w-full max-w-screen-sm lg:max-w-none flex-1 flex-col", ABOVE_TAB_BAR)}>
       <AppHeader title={t("settings.title")} />
 
       {/* The screen's one h1 — the header already says "Settings", but as a SectionLabel span. Kept

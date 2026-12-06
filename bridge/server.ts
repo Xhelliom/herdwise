@@ -718,7 +718,7 @@ export function startServer(opts: {
       if (pathname === "/api/update/apply") {
         const denied = guard(req, cfg, "write");
         if (denied) return denied;
-        return handleUpdate(req);
+        return handleUpdate(req, undefined, updateMonitor.status().main?.sha ?? null);
       }
 
       // ── Static PWA (with SPA fallback) ───────────────────────────────────

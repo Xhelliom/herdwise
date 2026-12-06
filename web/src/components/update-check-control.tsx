@@ -84,6 +84,13 @@ export function UpdateCheckControl() {
           <span className="text-xs text-muted-foreground">{t("settings.updates.upToDate")}</span>
         )}
         {update?.releaseAvailable && update.latest && <ApplyUpdateControl latest={update.latest} />}
+        {/* Not a release: main's newest green commit, for whoever wants it before the daily cut. */}
+        {update && <ApplyUpdateControl main disabled={update.main?.behind === 0} />}
+        {update?.main && update.main.behind !== 0 && (
+          <span className="text-xs text-muted-foreground">
+            {update.main.behind === null ? t("settings.updates.mainNew") : update.main.behind === 1 ? t("settings.updates.mainBehind1") : t("settings.updates.mainBehind", { n: update.main.behind })}
+          </span>
+        )}
         <RollbackControl />
       </div>
     </Card>

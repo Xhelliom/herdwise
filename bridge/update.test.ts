@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  behindOf,
   compareSemver,
+  greenCommit,
   githubRepoOf,
   originUrlOf,
   resolveUpdateRepo,
@@ -245,5 +247,55 @@ describe("resolveUpdateRepo", () => {
 
   it("is off with no checkout", () => {
     expect(resolveUpdateRepo({}, "/p", () => undefined)).toBe("");
+  });
+});
+
+describe("greenCommit / behindOf", () => {
+  it("takes the newest commit with a green run, skipping a red or still-running head", () => {
+    const runs = [
+      { headSha: "c3", conclusion: null },
+      { headSha: "c2", conclusion: "failure" },
+      { headSha: "c1", conclusion: "success" },
+    ];
+    expect(greenCommit(["c3", "c2", "c1"], runs)).toBe("c1");
+    expect(greenCommit(["c3", "c2"], runs)).toBeNull();
+  });
+
+  it("counts the lag from a GitHub compare, 0 when level or past, null when it can't be told", () => {
+    expect(behindOf({ status: "ahead", ahead_by: 4 })).toBe(4);
+    expect(behindOf({ status: "identical" })).toBe(0);
+    expect(behindOf({ status: "behind", ahead_by: 0 })).toBe(0);
+    expect(behindOf({ status: "diverged", ahead_by: 2 })).toBeNull();
+    expect(behindOf(null)).toBeNull();
+  });
+});
+
+describe("UpdateMonitor main", () => {
+  const mk = (fetchMain: UpdateMonitorDeps["fetchMain"]) =>
+    new UpdateMonitor({
+      repo: "o/r",
+      current: "1.0.0",
+      startupStamp: "s",
+      fetchTags: async () => [],
+      fetchMain,
+      bridgeStamp: () => "s",
+      store: { lastNotified: () => null, setLastNotified: async () => {} },
+      now: () => 1,
+      updatesEnabled: () => false,
+      notify: () => {},
+    });
+
+  it("reports main's green commit and keeps the last answer when a later read fails", async () => {
+    let fail = false;
+    const m = mk(async () => {
+      if (fail) throw new Error("rate limited");
+      return { sha: "abc", behind: 3 };
+    });
+    expect(m.status().main).toBeNull();
+    await m.checkRelease();
+    expect(m.status().main).toEqual({ sha: "abc", behind: 3 });
+    fail = true;
+    await m.checkRelease();
+    expect(m.status().main).toEqual({ sha: "abc", behind: 3 });
   });
 });

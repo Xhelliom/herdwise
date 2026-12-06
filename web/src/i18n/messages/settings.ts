@@ -262,6 +262,11 @@ export const settings = defineMessages({
   "settings.updates.upToDate": { en: "Up to date", fr: "À jour" },
   "settings.updates.copy": { en: "Copy command: {command}", fr: "Copier la commande : {command}" },
   "settings.updates.apply": { en: "Update to {version}", fr: "Mettre à jour vers {version}" },
+  "settings.updates.applyMain": { en: "Update to the latest verified code", fr: "Mettre à jour vers le dernier code vérifié" },
+  "settings.updates.applyingMain": { en: "Updating to the latest verified code…", fr: "Mise à jour vers le dernier code vérifié…" },
+  "settings.updates.mainNew": { en: "New on main — not released yet", fr: "Du nouveau sur main — pas encore publié" },
+  "settings.updates.mainBehind1": { en: "1 commit ahead on main — not released yet", fr: "1 commit d'avance sur main — pas encore publié" },
+  "settings.updates.mainBehind": { en: "{n} commits ahead on main — not released yet", fr: "{n} commits d'avance sur main — pas encore publiés" },
   "settings.updates.applying": { en: "Updating to {version}…", fr: "Mise à jour vers {version} en cours…" },
   "settings.updates.applyingHint": {
     en: "The page reloads on the new version when it's done.",
