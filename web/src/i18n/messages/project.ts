@@ -375,6 +375,11 @@ export const project = defineMessages({
 
   // ── milestones: validating a phase (ADR 0025) ──────────────────────────────
   "project.validate": { en: "Validate this phase", fr: "Valider cette phase" },
+  "project.phaseView": { en: "View the phase", fr: "Voir la phase" },
+  "project.phaseView.lot": { en: "Lot {n}", fr: "Lot {n}" },
+  "project.phaseView.noLot": { en: "Outside a lot", fr: "Hors lot" },
+  "project.phaseView.pr": { en: "PR", fr: "PR" },
+  "project.phaseView.tests": { en: { one: "{count} test to do", other: "{count} tests to do" }, fr: { one: "{count} test à faire", other: "{count} tests à faire" } },
   "project.deletePhase": { en: "Delete this phase", fr: "Supprimer la phase" },
   "project.deletePhase.confirm": { en: "Tap again to delete", fr: "Retouche pour supprimer" },
   "project.validate.title": { en: "Validate “{name}”", fr: "Valider « {name} »" },
