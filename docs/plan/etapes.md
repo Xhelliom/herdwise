@@ -92,7 +92,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] bandeau « démo » et renvoi vers l installation pour ce qui ne se simule pas
   - [ ] workflow Pages épinglé, geste de l opérateur listé dans la PR
 
-### Lot — Connaître · installer en une commande (planned)
+### Lot — Connaître · installer en une commande (launched)
 
 - **Installer sur une machine vierge et corriger ce qui casse** — backlog
   - after: Installer Herdwise en une commande
@@ -102,7 +102,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] installation complète réussie dans un conteneur vierge en suivant le README seul
   - [ ] chaque accroc corrigé ou documenté
   - [ ] parcours rejouable (CI ou script)
-- **Installer Herdwise en une commande** — backlog
+- **Installer Herdwise en une commande** — review
 
   Aujourd hui il faut Herdr, Bun, git et Tailscale avant de voir quoi que ce soit (docs/usage/ et README). Écrire un script d installation (scripts/install.sh, servi en brut depuis GitHub, à lancer par curl … | sh) qui : vérifie chaque prérequis et dit clairement ce qui manque et comment l obtenir ; installe Bun s il manque (installeur officiel) ; installe le plugin (herdr plugin install Xhelliom/herdwise) et lance setup ; propose un mode « essai en local » sans Tailscale (bridge sur le loopback seulement, ouvert dans le navigateur de la machine — vérifier que la configuration existante le permet sans affaiblir la sécurité par défaut, sinon le dire). Idempotent, sans sudo sauf si indispensable (et alors annoncé), pas de télémétrie. Mettre la commande en tête de la section installation du README et dans docs/usage/. Tests du script (shellcheck en CI, et un test qui le lance avec des prérequis simulés). Fragment changes/ bump minor.
   
