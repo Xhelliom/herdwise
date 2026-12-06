@@ -4,6 +4,22 @@
 
 Part of [`README.md`](../../README.md), which is its table of contents.
 
+**One command** — on a machine that already has Herdr; it checks the prerequisites (naming what's
+missing and how to get it), installs Bun if needed, installs the plugin and runs `setup`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Xhelliom/herdwise/main/scripts/install.sh | sh
+# no Tailscale yet — try it on this machine only (bridge on the loopback, opened in its browser):
+curl -fsSL https://raw.githubusercontent.com/Xhelliom/herdwise/main/scripts/install.sh | sh -s -- --local
+```
+
+Idempotent, no `sudo`, no telemetry. `--local` writes `HERDWISE_SKIP_SERVE=1` to the plugin's `.env`: the
+bridge keeps its default loopback bind and nothing is published, so the default security is unchanged
+(the tailnet identity gates simply have nothing to guard). If `herdr-app` is installed it also offers
+its Herdwise panel; at the end it offers to start Herdwise and open it
+(`herdr plugin action invoke open --plugin herdr.herdwise` does that any time: the tailnet address if
+published, else `http://127.0.0.1:<port>`).
+
 **The short version** — from a checkout, one bootstrap then one start:
 
 ```bash

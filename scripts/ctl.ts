@@ -103,6 +103,21 @@ export function bridgeUrl(dnsName: string, mode: string, port: number): string {
   return mode === "http" ? `http://${dnsName}:${port}` : `https://${dnsName}`;
 }
 
+/**
+ * What `open` opens: the tailnet address once it is published (name known, serve not skipped, a mapping
+ * actually in place), else the loopback one — which always answers on the machine itself.
+ */
+export function appAddress(a: { dnsName: string; mode: string; port: number; published: boolean; skipServe: boolean }): string {
+  if (a.dnsName && a.published && !a.skipServe) return bridgeUrl(a.dnsName, a.mode, a.port);
+  return `http://127.0.0.1:${a.port}`;
+}
+
+/** The argv that opens a URL in the default browser. `start` is a cmd builtin; its empty "" is the window title. */
+export function openCommand(platform: NodeJS.Platform, url: string): string[] {
+  if (platform === "win32") return ["cmd", "/c", "start", "", url];
+  return [platform === "darwin" ? "open" : "xdg-open", url];
+}
+
 const tomlVersion = (text: string) => /^\s*version\s*=\s*"([^"]*)"/m.exec(text)?.[1] ?? "";
 const jsonVersion = (text: string) => /"version"\s*:\s*"([^"]*)"/.exec(text)?.[1] ?? "";
 const readOr = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
@@ -673,7 +688,7 @@ function tailLog(c: Ctx, n: number): number {
 
 // ── dispatch ─────────────────────────────────────────────────────────────────────────────────────
 
-const USAGE = "usage: bun scripts/ctl.ts {setup|start|stop|restart|uninstall|update|version|push-test|build|serve|unserve|status|url|logs}";
+const USAGE = "usage: bun scripts/ctl.ts {setup|start|stop|restart|uninstall|update|version|push-test|build|serve|unserve|status|url|open|logs}";
 
 /** Commands that exist in herdwise-ctl.sh but not yet natively on Windows — and what to do meanwhile. */
 const NOT_YET_ON_WINDOWS: Record<string, string> = {
@@ -683,6 +698,8 @@ const NOT_YET_ON_WINDOWS: Record<string, string> = {
 };
 
 export interface MainDeps {
+  /** Open the app's address in the default browser; its exit code. */
+  open: () => Promise<number>;
   platform: NodeJS.Platform;
   /** Hand the command to the bash script, terminal attached; its exit code. */
   delegate: (args: string[]) => Promise<number>;
@@ -693,6 +710,7 @@ export interface MainDeps {
 /** The whole routing decision, injectable so it's tested on every platform. */
 export async function main(argv: string[], d: MainDeps): Promise<number> {
   const [cmd = "", ...rest] = argv;
+  if (cmd === "open") return d.open(); // same on every platform: it is just a browser launch
   if (d.platform !== "win32") return d.delegate(argv);
   if (cmd in NOT_YET_ON_WINDOWS) {
     d.err(`herdwise: '${cmd}' is not available on Windows yet — ${NOT_YET_ON_WINDOWS[cmd]}`);
@@ -759,11 +777,24 @@ async function windows(cmd: string, rest: string[]): Promise<number> {
   }
 }
 
+async function openApp(): Promise<number> {
+  const c = loadCtx();
+  const r = run(["tailscale", "status", "--json"]);
+  const dnsName = r.code === 0 ? dnsNameFromStatus(r.stdout) : "";
+  const published = dnsName !== "" && run(["tailscale", "serve", "status"]).stdout.includes(dnsName);
+  const url = appAddress({ dnsName, mode: c.serveMode, port: c.port, published, skipServe: c.env.HERDWISE_SKIP_SERVE === "1" });
+  console.log(`opening ${url}`);
+  const o = run(openCommand(process.platform, url));
+  if (o.code !== 0) console.error(`could not launch a browser — open ${url} yourself`);
+  return o.code;
+}
+
 if (import.meta.main) {
   const code = await main(process.argv.slice(2), {
     platform: process.platform,
     delegate: (args) => runLoud(["bash", join(ROOT, "scripts", "herdwise-ctl.sh"), ...args], process.cwd()),
     windows,
+    open: openApp,
     err: (line) => console.error(line),
   });
   process.exit(code);

@@ -55,7 +55,15 @@ More: [overview](docs/usage/00-overview.md) · [screens](docs/usage/01-screens.m
 
 ## Quick install
 
-Read [Security](#security) first. Then, on the machine your agents run on:
+Read [Security](#security) first. Then, on the machine your agents run on (it needs Herdr already):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Xhelliom/herdwise/main/scripts/install.sh | sh
+```
+
+It checks each prerequisite and says what's missing and how to get it, installs Bun if needed, installs
+the plugin and runs setup. No Tailscale yet? Add `-s -- --local` for a trial on this machine only
+(loopback, opened in its browser). Safe to re-run. Or step by step:
 
 ```bash
 herdr plugin install Xhelliom/collie-board

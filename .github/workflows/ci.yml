@@ -28,6 +28,9 @@ jobs:
       - name: Version consistency
         run: bash scripts/check-version.sh
 
+      - name: Shellcheck (installer)
+        run: shellcheck scripts/install.sh
+
       - name: Install (root)
         run: bun install --frozen-lockfile
       - name: Typecheck (root)

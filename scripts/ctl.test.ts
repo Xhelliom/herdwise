@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  appAddress,
   bridgeUrl,
   checkVersions,
   collieVersion,
@@ -11,6 +12,7 @@ import {
   isReleaseCommit,
   isReleaseTag,
   main,
+  openCommand,
   parseEnv,
   PLUGIN_ID,
   resolveConfigDir,
@@ -275,13 +277,14 @@ describe("waitForPort", () => {
 
 describe("main — the routing", () => {
   const deps = (platform: NodeJS.Platform) => {
-    const calls: { delegated?: string[]; windows?: [string, string[]]; err: string[] } = { err: [] };
+    const calls: { delegated?: string[]; windows?: [string, string[]]; opened?: boolean; err: string[] } = { err: [] };
     return {
       calls,
       d: {
         platform,
         delegate: async (args: string[]) => ((calls.delegated = args), 7),
         windows: async (cmd: string, rest: string[]) => ((calls.windows = [cmd, rest]), 0),
+        open: async () => ((calls.opened = true), 0),
         err: (l: string) => calls.err.push(l),
       },
     };
@@ -364,5 +367,30 @@ describe("herdr-plugin.toml", () => {
     const byId = Object.fromEntries(manifest.actions.map((a) => [a.id, a]));
     expect(byId.update?.platforms).toBeUndefined();
     expect(byId["update-bash"]?.platforms).toEqual(["linux", "macos"]);
+  });
+});
+
+describe("open — address and command", () => {
+  const base = { dnsName: "box.tail.ts.net", mode: "https", port: 8788, published: true, skipServe: false };
+  it("picks the tailnet address when published, else loopback", () => {
+    expect(appAddress(base)).toBe("https://box.tail.ts.net");
+    expect(appAddress({ ...base, mode: "http" })).toBe("http://box.tail.ts.net:8788");
+    expect(appAddress({ ...base, published: false })).toBe("http://127.0.0.1:8788");
+    expect(appAddress({ ...base, dnsName: "" })).toBe("http://127.0.0.1:8788");
+    expect(appAddress({ ...base, skipServe: true, port: 9000 })).toBe("http://127.0.0.1:9000");
+  });
+  it("uses the platform's launcher", () => {
+    expect(openCommand("linux", "u")).toEqual(["xdg-open", "u"]);
+    expect(openCommand("darwin", "u")).toEqual(["open", "u"]);
+    expect(openCommand("win32", "u")).toEqual(["cmd", "/c", "start", "", "u"]);
+  });
+  it("routes `open` to the browser launch on every platform, never to the script", async () => {
+    for (const platform of ["linux", "win32"] as const) {
+      const calls: { opened?: boolean; delegated?: string[] } = {};
+      const d = { platform, delegate: async (a: string[]) => ((calls.delegated = a), 1), windows: async () => 1, open: async () => ((calls.opened = true), 0), err: () => {} };
+      expect(await main(["open"], d)).toBe(0);
+      expect(calls.opened).toBe(true);
+      expect(calls.delegated).toBeUndefined();
+    }
   });
 });

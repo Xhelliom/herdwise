@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// scripts/install.sh run for real, with the prerequisites simulated by stubs first on the PATH.
+const SCRIPT = join(import.meta.dir, "install.sh");
+const tmps: string[] = [];
+afterEach(() => { for (const d of tmps.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+function world(stubs: string[]) {
+  const home = mkdtempSync(join(tmpdir(), "install-"));
+  tmps.push(home);
+  const bin = join(home, "bin"), cfg = join(home, "cfg");
+  mkdirSync(bin); mkdirSync(cfg);
+  const calls = join(home, "calls");
+  const stub = (name: string, body: string) => { writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`); chmodSync(join(bin, name), 0o755); };
+  for (const s of stubs) {
+    if (s === "herdr") stub("herdr", `echo "herdr $*" >> ${calls}
+case "$1 $2" in
+  "plugin list") [ -f ${home}/installed ] && echo "- herdr.herdwise (Herdwise) enabled [local:${home}/plugin]" ;;
+  "plugin install") touch ${home}/installed ;;
+  "plugin config-dir") echo ${cfg} ;;
+esac`);
+    else if (s === "tailscale-down") stub("tailscale", `echo "tailscale $*" >> ${calls}; exit 1`);
+    else stub(s, `echo "${s} $*" >> ${calls}`);
+  }
+  const run = (...args: string[]) => {
+    // /usr/bin:/bin for the plain tools; a real herdr/bun/tailscale there would defeat the simulation.
+    const r = Bun.spawnSync(["/bin/sh", SCRIPT, ...args], { env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home }, stdin: "ignore" });
+    return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString(), calls: existsSync(calls) ? readFileSync(calls, "utf8") : "" };
+  };
+  return { home, cfg, run };
+}
+
+describe("install.sh", () => {
+  it("names a missing herdr and how to get it, installs nothing", () => {
+    const w = world(["git", "bun"]);
+    const r = w.run("--local");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("✗ herdr");
+    expect(r.out).toContain("https://herdr.dev/docs/install");
+    expect(r.calls).not.toContain("plugin install");
+  });
+
+  it("local trial: installs, runs setup, keeps the bridge off the tailnet, and is idempotent", () => {
+    const w = world(["herdr", "git", "bun"]);
+    writeFileSync(join(w.cfg, ".env"), "HERDWISE_PORT=8788\n");
+    const first = w.run("--local", "--yes");
+    expect(first.code).toBe(0);
+    expect(first.calls).toContain("herdr plugin install Xhelliom/herdwise");
+    expect(first.calls).toContain("herdr plugin action invoke setup --plugin herdr.herdwise");
+    expect(first.calls).toContain("herdr plugin action invoke start --plugin herdr.herdwise");
+    expect(first.calls).toContain("herdr plugin action invoke open --plugin herdr.herdwise");
+    expect(readFileSync(join(w.cfg, ".env"), "utf8")).toContain("HERDWISE_SKIP_SERVE=1");
+
+    const second = w.run("--local", "--yes");
+    expect(second.code).toBe(0);
+    expect(second.out).toContain("already installed");
+    expect(second.calls.match(/plugin install/g)?.length).toBe(1);
+    expect(readFileSync(join(w.cfg, ".env"), "utf8").match(/HERDWISE_SKIP_SERVE=1/g)?.length).toBe(1);
+  });
+
+  it("without a terminal and without --yes, starts nothing and says how", () => {
+    const w = world(["herdr", "git", "bun"]);
+    const r = w.run("--local");
+    expect(r.code).toBe(0);
+    expect(r.calls).not.toContain("invoke start");
+    expect(r.out).toContain("herdr plugin action invoke start --plugin herdr.herdwise");
+  });
+
+  it("offers the herdr-app panel once, as a symlink, then reports it installed", () => {
+    const w = world(["herdr", "git", "bun", "herdr-app"]);
+    mkdirSync(join(w.home, "plugin", "herdr-app-mod"), { recursive: true });
+    w.run("--local", "--yes");
+    expect(existsSync(join(w.home, ".config/herdr-app/mods/herdwise"))).toBe(true);
+    expect(w.run("--local", "--yes").out).toContain("panel already installed");
+  });
+
+  it("--tailnet without a connected Tailscale refuses", () => {
+    const w = world(["herdr", "git", "bun", "tailscale-down"]);
+    expect(w.run("--tailnet").code).toBe(1);
+  });
+});
