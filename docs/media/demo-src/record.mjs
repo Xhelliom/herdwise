@@ -9,7 +9,7 @@ import { BASE, ORCH, REPO, base, machines, q, thread } from "./data.mjs";
 const OUT = new URL("../../../web/src/demo/fixtures.json", import.meta.url);
 // The throwaway HOME the bridge ran in: every path under it becomes the demo's own.
 const HOME = REPO.replace(/\/git\/tidewatch$/, "");
-const DEMO_HOME = "/home/demo";
+const DEMO_HOME = "/home/you";
 const scrub = (s) => s.replaceAll(HOME, DEMO_HOME).replaceAll(encodeURIComponent(HOME), encodeURIComponent(DEMO_HOME));
 
 const recorded = {};

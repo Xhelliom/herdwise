@@ -27,7 +27,7 @@
       "covered by a test"
      ],
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -79,7 +79,7 @@
       "covered by a test"
      ],
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -131,7 +131,7 @@
       "covered by a test"
      ],
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -183,7 +183,7 @@
       "covered by a test"
      ],
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -235,7 +235,7 @@
       "covered by a test"
      ],
      "status": "working",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -294,7 +294,7 @@
       "covered by a test"
      ],
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -346,7 +346,7 @@
       "covered by a test"
      ],
      "status": "working",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -405,7 +405,7 @@
       "covered by a test"
      ],
      "status": "blocked",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -464,7 +464,7 @@
       "covered by a test"
      ],
      "status": "review",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -516,7 +516,7 @@
       "covered by a test"
      ],
      "status": "ready",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -568,7 +568,7 @@
       "covered by a test"
      ],
      "status": "backlog",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -612,7 +612,7 @@
     }
    ],
    "identities": {
-    "/home/demo/git/tidewatch": {
+    "/home/you/git/tidewatch": {
      "me": "maya@example.com",
      "pair": "pair-studio",
      "people": [
@@ -652,7 +652,7 @@
      "covered by a test"
     ],
     "status": "blocked",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -718,7 +718,7 @@
    "reportEvents": [],
    "lot": {
     "id": "5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291731,
     "foldInCap": 2,
     "leadAgent": null,
@@ -768,7 +768,7 @@
      "covered by a test"
     ],
     "status": "done",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -853,7 +853,7 @@
      "covered by a test"
     ],
     "status": "done",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -938,7 +938,7 @@
      "covered by a test"
     ],
     "status": "done",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1004,7 +1004,7 @@
    "reportEvents": [],
    "lot": {
     "id": "ce6bc529-d6a1-439a-bcba-247eb12da035",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291725,
     "foldInCap": 2,
     "leadAgent": null,
@@ -1052,7 +1052,7 @@
      "covered by a test"
     ],
     "status": "done",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1137,7 +1137,7 @@
      "covered by a test"
     ],
     "status": "backlog",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1203,7 +1203,7 @@
    "reportEvents": [],
    "lot": {
     "id": "5dc062a7-a8de-48b9-8ba5-a023c8b988cf",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291736,
     "foldInCap": 2,
     "leadAgent": null,
@@ -1251,7 +1251,7 @@
      "covered by a test"
     ],
     "status": "working",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1317,7 +1317,7 @@
    "reportEvents": [],
    "lot": {
     "id": "5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291731,
     "foldInCap": 2,
     "leadAgent": null,
@@ -1367,7 +1367,7 @@
      "covered by a test"
     ],
     "status": "review",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1433,7 +1433,7 @@
    "reportEvents": [],
    "lot": {
     "id": "5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291731,
     "foldInCap": 2,
     "leadAgent": null,
@@ -1483,7 +1483,7 @@
      "covered by a test"
     ],
     "status": "done",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1549,7 +1549,7 @@
    "reportEvents": [],
    "lot": {
     "id": "ce6bc529-d6a1-439a-bcba-247eb12da035",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291725,
     "foldInCap": 2,
     "leadAgent": null,
@@ -1597,7 +1597,7 @@
      "covered by a test"
     ],
     "status": "ready",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1663,7 +1663,7 @@
    "reportEvents": [],
    "lot": {
     "id": "5dc062a7-a8de-48b9-8ba5-a023c8b988cf",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291736,
     "foldInCap": 2,
     "leadAgent": null,
@@ -1711,7 +1711,7 @@
      "covered by a test"
     ],
     "status": "working",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "baseRef": "main",
     "branch": null,
     "workspaceId": null,
@@ -1777,7 +1777,7 @@
    "reportEvents": [],
    "lot": {
     "id": "5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb",
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "createdAt": 1796581291731,
     "foldInCap": 2,
     "leadAgent": null,
@@ -1822,7 +1822,7 @@
      "id": "32da9b47-adf1-4277-ae87-eceaa25a1ef6",
      "title": "Offline app shell",
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -1870,7 +1870,7 @@
      "id": "b8cf4c18-cd1d-41aa-a038-ea09528b9ab7",
      "title": "Cache seven days of tide tables",
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -1918,7 +1918,7 @@
      "id": "309b322e-64ac-4575-9c81-e3925b3f1616",
      "title": "Station search by name",
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -1966,7 +1966,7 @@
      "id": "1fa58653-c998-441b-8ac2-6a4b4e654b57",
      "title": "Tide curve for one day",
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2014,7 +2014,7 @@
      "id": "dada73ba-2791-4dbd-ac3c-36757b473c7a",
      "title": "Offline banner with retry",
      "status": "working",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2069,7 +2069,7 @@
      "id": "785fcf6a-240b-4a9b-8b18-f2def44f1db8",
      "title": "Import the harbour stations list",
      "status": "done",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2117,7 +2117,7 @@
      "id": "987ec771-a7e6-433f-9339-1e12439a520f",
      "title": "Sync queue for saved spots",
      "status": "working",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2172,7 +2172,7 @@
      "id": "1ec75a54-0666-4bf6-a69d-6c0dd7c5bda4",
      "title": "Storm surge data source",
      "status": "blocked",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2227,7 +2227,7 @@
      "id": "a20cb114-caf0-4c18-abae-e7f2e467a964",
      "title": "Swipe between days on the chart",
      "status": "review",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2275,7 +2275,7 @@
      "id": "bd8d721c-ffc0-4daa-a034-2d699c3c1c1d",
      "title": "Night watch chart palette",
      "status": "ready",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2323,7 +2323,7 @@
      "id": "88521751-70ad-42d0-a336-e451752d8c33",
      "title": "Export a passage plan to PDF",
      "status": "backlog",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "baseRef": "main",
      "branch": null,
      "workspaceId": null,
@@ -2371,7 +2371,7 @@
    "counts": {
     "delivered": 5,
     "doneByRepo": {
-     "/home/demo/git/tidewatch": 5
+     "/home/you/git/tidewatch": 5
     },
     "doneByPhase": {
      "663c0826-87ff-4a5c-81b3-6c7fcc02d752": 2,
@@ -2379,7 +2379,7 @@
     }
    },
    "identities": {
-    "/home/demo/git/tidewatch": {
+    "/home/you/git/tidewatch": {
      "me": "maya@example.com",
      "pair": "pair-studio",
      "people": [
@@ -2413,7 +2413,7 @@
    "vapidPublicKey": "",
    "build": "0.398.2-dev+78180727f.1796581277"
   },
-  "/api/cost?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch&period=all": {
+  "/api/cost?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch&period=all": {
    "known": false,
    "tokens": {
     "input": 0,
@@ -2436,7 +2436,7 @@
    "voice": null,
    "period": "all"
   },
-  "/api/cost?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch&period=all&phaseId=663c0826-87ff-4a5c-81b3-6c7fcc02d752": {
+  "/api/cost?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch&period=all&phaseId=663c0826-87ff-4a5c-81b3-6c7fcc02d752": {
    "known": false,
    "tokens": {
     "input": 0,
@@ -2451,7 +2451,7 @@
    "voice": null,
    "period": "all"
   },
-  "/api/cost?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch&period=all&runId=5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb": {
+  "/api/cost?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch&period=all&runId=5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb": {
    "known": false,
    "tokens": {
     "input": 0,
@@ -2466,7 +2466,7 @@
    "voice": null,
    "period": "all"
   },
-  "/api/docs/page-tabs?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/docs/page-tabs?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "ref": "main",
    "pages": [],
    "deliverables": [],
@@ -2517,7 +2517,7 @@
   "/api/goals": {
    "goals": []
   },
-  "/api/goals?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/goals?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "goals": []
   },
   "/api/herd": {
@@ -2612,7 +2612,7 @@
     }
    ]
   },
-  "/api/orchestrator/autonomy?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/orchestrator/autonomy?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "autonomy": {
     "enabled": false,
     "maxChain": 1,
@@ -2624,10 +2624,10 @@
     "maxLots": 1
    }
   },
-  "/api/orchestrator/memory?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/orchestrator/memory?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "memory": null
   },
-  "/api/orchestrator?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/orchestrator?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "paneId": "w1:p1",
    "running": true,
    "working": false,
@@ -2718,7 +2718,7 @@
    "phases": [
     {
      "id": "1058a6f7-ef03-4b79-ae94-13be2fe1b62a",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "name": "Foundations",
      "goal": "Stations, tide data and the first chart",
      "position": 0,
@@ -2732,7 +2732,7 @@
     },
     {
      "id": "663c0826-87ff-4a5c-81b3-6c7fcc02d752",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "name": "Offline first",
      "goal": "A week of tides in your pocket",
      "position": 1,
@@ -2746,11 +2746,11 @@
     }
    ]
   },
-  "/api/phases?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/phases?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "phases": [
     {
      "id": "1058a6f7-ef03-4b79-ae94-13be2fe1b62a",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "name": "Foundations",
      "goal": "Stations, tide data and the first chart",
      "position": 0,
@@ -2764,7 +2764,7 @@
     },
     {
      "id": "663c0826-87ff-4a5c-81b3-6c7fcc02d752",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "name": "Offline first",
      "goal": "A week of tides in your pocket",
      "position": 1,
@@ -2778,7 +2778,7 @@
     }
    ]
   },
-  "/api/project/comments?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/project/comments?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "comments": [
     {
      "id": 1,
@@ -2992,7 +2992,7 @@
     }
    ]
   },
-  "/api/project/facts?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/project/facts?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "facts": [
     {
      "cardId": "32da9b47-adf1-4277-ae87-eceaa25a1ef6",
@@ -3168,13 +3168,13 @@
   "/api/recette?all=1": {
    "groups": []
   },
-  "/api/recette?all=1&repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/recette?all=1&repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "groups": []
   },
   "/api/repos": {
    "repos": [
     {
-     "path": "/home/demo/git/tidewatch",
+     "path": "/home/you/git/tidewatch",
      "name": "tidewatch",
      "source": "card",
      "lastUsedAt": 1796581291715,
@@ -3184,17 +3184,17 @@
    ],
    "hiddenCount": 0
   },
-  "/api/repos/environments?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/repos/environments?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "remote": null,
    "environments": [],
    "denied": [],
    "blocked": [],
    "unreachable": []
   },
-  "/api/repos/integration?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/repos/integration?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "integration": "pr"
   },
-  "/api/repos/kept-mcp?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/repos/kept-mcp?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "kept": [],
    "available": {
     "mcp": [],
@@ -3203,10 +3203,10 @@
   },
   "/api/repos/listed": {
    "paths": [
-    "/home/demo/git/tidewatch"
+    "/home/you/git/tidewatch"
    ]
   },
-  "/api/repos/model?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/repos/model?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "harnesses": [
     {
      "kind": "claude",
@@ -3298,10 +3298,10 @@
     }
    ]
   },
-  "/api/repos/plan-export?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/repos/plan-export?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "enabled": true
   },
-  "/api/repos/share?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/repos/share?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "share": null,
    "remotes": [],
    "remote": null,
@@ -3313,7 +3313,7 @@
   "/api/repos?all=1": {
    "repos": [
     {
-     "path": "/home/demo/git/tidewatch",
+     "path": "/home/you/git/tidewatch",
      "name": "tidewatch",
      "source": "card",
      "lastUsedAt": 1796581291715,
@@ -3323,9 +3323,9 @@
    ],
    "hiddenCount": 0
   },
-  "/api/roadmap?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/roadmap?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "roadmap": {
-    "repoPath": "/home/demo/git/tidewatch",
+    "repoPath": "/home/you/git/tidewatch",
     "vision": "Tide times any sailor reads at a glance — on any phone, even with no signal.",
     "items": [
      {
@@ -3375,7 +3375,7 @@
    "runs": [
     {
      "id": "ce6bc529-d6a1-439a-bcba-247eb12da035",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "createdAt": 1796581291725,
      "foldInCap": 2,
      "leadAgent": null,
@@ -3405,7 +3405,7 @@
     },
     {
      "id": "5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "createdAt": 1796581291731,
      "foldInCap": 2,
      "leadAgent": null,
@@ -3437,7 +3437,7 @@
     },
     {
      "id": "5dc062a7-a8de-48b9-8ba5-a023c8b988cf",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "createdAt": 1796581291736,
      "foldInCap": 2,
      "leadAgent": null,
@@ -3467,11 +3467,11 @@
     }
    ]
   },
-  "/api/runs?repo=%2Fhome%2Fdemo%2Fgit%2Ftidewatch": {
+  "/api/runs?repo=%2Fhome%2Fyou%2Fgit%2Ftidewatch": {
    "runs": [
     {
      "id": "ce6bc529-d6a1-439a-bcba-247eb12da035",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "createdAt": 1796581291725,
      "foldInCap": 2,
      "leadAgent": null,
@@ -3501,7 +3501,7 @@
     },
     {
      "id": "5ad9f48c-fbe1-4007-b725-5ad5bfaf76cb",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "createdAt": 1796581291731,
      "foldInCap": 2,
      "leadAgent": null,
@@ -3533,7 +3533,7 @@
     },
     {
      "id": "5dc062a7-a8de-48b9-8ba5-a023c8b988cf",
-     "repoPath": "/home/demo/git/tidewatch",
+     "repoPath": "/home/you/git/tidewatch",
      "createdAt": 1796581291736,
      "foldInCap": 2,
      "leadAgent": null,
