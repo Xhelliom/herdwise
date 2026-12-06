@@ -26,6 +26,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "warn" }));
 beforeEach(() => {
   __resetConnectionHealth();
   __setPins([]);
+  localStorage.setItem("herdwise:help-welcomed", "1"); // the help welcome would cover every screen; its own suite clears it
 });
 afterEach(() => {
   toast.dismiss();

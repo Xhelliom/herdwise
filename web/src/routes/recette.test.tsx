@@ -34,6 +34,7 @@ const entry = (over: Partial<RecetteEntry> = {}): RecetteEntry => ({
 beforeEach(() => {
   setPreference("en");
   localStorage.clear();
+  localStorage.setItem("herdwise:help-welcomed", "1"); // clear() above wipes the setup's flag
 });
 afterEach(() => setPreference("en"));
 

@@ -17,4 +17,9 @@ export const help = defineMessages({
   "aide.send": { en: "Send", fr: "Envoyer" },
   "aide.thread": { en: "Help conversation", fr: "Conversation d'aide" },
   "aide.settings": { en: "Stuck? Ask the help agent", fr: "Un doute ? Demande à l'agent d'aide" },
+  "aide.welcome": { en: "Welcome to Herdwise! Three first steps:", fr: "Bienvenue dans Herdwise ! Trois premiers pas :" },
+  "aide.steps": { en: "First steps", fr: "Premiers pas" },
+  "aide.step.project": { en: "Add a project", fr: "Ajouter un projet" },
+  "aide.step.phone": { en: "Enable notifications on your phone", fr: "Activer les notifications sur le téléphone" },
+  "aide.step.orchestrator": { en: "Start a project's orchestrator", fr: "Démarrer l'orchestrateur d'un projet" },
 });

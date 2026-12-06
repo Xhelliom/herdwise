@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CircleHelp } from "lucide-react";
+import { Check, Circle, CircleHelp } from "lucide-react";
 
 import { ButtonsPaneContext } from "@/components/action-buttons";
 import { MENU_ITEM, MoreActions } from "@/components/project-more";
@@ -13,6 +13,7 @@ import { fetchHistory, sendKeys, sendReply } from "@/lib/api";
 import { boardErrorMessage, fetchHelp, startHelp, type OrchestratorState } from "@/lib/board";
 import { setStatus } from "@/lib/status";
 import { addTickPull } from "@/lib/tick";
+import { markWelcomed, readFirstSteps, welcomed, type FirstSteps } from "@/lib/first-steps";
 import type { TranscriptEntry } from "@/lib/types";
 
 // The « Aide » agent (ADR 0066). One row in the header's one « ⋯ », one at the top of Settings, one sheet:
@@ -23,8 +24,36 @@ const TURNS = 40;
 
 type View = { state: OrchestratorState | null; entries: TranscriptEntry[] };
 
-function HelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function FirstStepsList({ steps }: { steps: FirstSteps }) {
   const t = useT();
+  const rows = [
+    ["project", steps.project, t("aide.step.project")],
+    ["phone", steps.phone, t("aide.step.phone")],
+    ["orchestrator", steps.orchestrator, t("aide.step.orchestrator")],
+  ] as const;
+  return (
+    <ul className="flex flex-col gap-1.5 text-sm" aria-label={t("aide.steps")}>
+      {rows.map(([id, done, label]) => (
+        <li key={id} role="checkbox" aria-checked={done} className="flex items-center gap-2">
+          {done ? <Check className="size-4 text-emerald-500" aria-hidden="true" /> : <Circle className="size-4 text-muted-foreground" aria-hidden="true" />}
+          <span className={done ? "text-muted-foreground line-through" : undefined}>{label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function HelpSheet({ open, onClose, welcome = false }: { open: boolean; onClose: () => void; welcome?: boolean }) {
+  const t = useT();
+  const [steps, setSteps] = useState<FirstSteps | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void readFirstSteps().then((s) => live && setSteps(s));
+    return () => {
+      live = false;
+    };
+  }, [open]);
   const [view, setView] = useState<View>({ state: null, entries: [] });
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
@@ -85,6 +114,8 @@ function HelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div data-vaul-no-drag className="flex h-full min-h-0 flex-col gap-2">
         {!paneId ? (
           <div className="flex flex-col gap-3 p-4">
+            {welcome && <p className="text-sm font-medium">{t("aide.welcome")}</p>}
+            {steps && <FirstStepsList steps={steps} />}
             <p className="text-sm text-muted-foreground">{t("aide.intro")}</p>
             <Button variant="brand" className="self-start" disabled={busy} onClick={() => void start()}>
               {busy ? t("aide.starting") : t("aide.start")}
@@ -144,8 +175,29 @@ function HelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 export function useHelp() {
   const t = useT();
   const [open, setOpen] = useState(false);
-  return { label: t("aide.menu"), open: () => setOpen(true), sheet: <HelpSheet open={open} onClose={() => setOpen(false)} /> };
+  const [welcome, setWelcome] = useState(false);
+  // Once per page load (the header remounts per screen), and only on a fresh install, never the agent.
+  useEffect(() => {
+    if (checked || welcomed()) return;
+    checked = true;
+    void readFirstSteps().then((s) => {
+      if (s?.fresh) {
+        setWelcome(true);
+        setOpen(true);
+      }
+    });
+  }, []);
+  const close = () => {
+    setOpen(false);
+    markWelcomed();
+  };
+  return { label: t("aide.menu"), open: () => setOpen(true), sheet: <HelpSheet open={open} onClose={close} welcome={welcome} /> };
 }
+let checked = false;
+/** Test seam: forget the once-per-load check. */
+export const resetWelcomeCheck = () => {
+  checked = false;
+};
 
 /** The header's one « ⋯ »: the screen's own rows (`children`), then « Aide ». */
 export function HelpMenu({ label, children }: { label?: string; children?: ReactNode }) {
