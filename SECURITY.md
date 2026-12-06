@@ -27,7 +27,7 @@ can get through your front door. There is no multi-user isolation and no command
 | One front door, `tailscale serve` (never `funnel`) or a conforming reverse proxy | TLS and tailnet-only reach (under `tailscale serve`) | Anyone allowed through is the operator; an unlocked phone is an open shell |
 | Same-origin gate | Blocks cross-site requests from ordinary web pages | A request with no `Origin` to a loopback `Host` is accepted, writes included |
 | Host allowlist | Blocks DNS rebinding | **On by default**: loopback, the tailnet name and `HERDWISE_PUBLIC_HOSTS`; `HERDWISE_ANY_HOST=1` turns it off |
-| Tailscale identity (`HERDWISE_TRUSTED_USER`) | Rejects a different tailnet login | A request **without** the header is read-only (loopback excepted) |
+| Tailscale identity (`HERDWISE_TRUSTED_USER`) | Rejects a different tailnet login | A request **without** the header is refused (loopback excepted) |
 | Device gate (`HERDWISE_DEVICE_HEADER`, behind a proxy) | Unlisted or unidentified devices cannot write | Reads stay open; off by default |
 | CSP, and pane output rendered as text | Terminal output cannot become script in the app | Does nothing against a caller of the API |
 | Commands spawned as argv, never through a shell | No shell injection from the bridge's own calls | The programs run can execute code: git hooks and config, the repo's gate, `bun install` scripts. Which files spawn: [ADR 0072](.adr/0072-six-fichiers-du-bridge-lancent-des-processus.md) |
