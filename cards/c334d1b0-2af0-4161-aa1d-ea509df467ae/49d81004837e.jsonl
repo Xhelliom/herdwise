@@ -3,3 +3,10 @@
 {"v":1,"hlc":"1796580240261.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Retour arrière : la garde « avant le renommage » doit viser ≤ 0.398.2, plus tout 0.x","status":"backlog"},"ts":1796580239711}}
 {"v":1,"hlc":"1796580240261.0003.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"4d3c2659-76ea-4d21-89e9-f5411724eb3b"}}
 {"v":1,"hlc":"1796580246716.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796580257365.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/retour-arriere-la-garde-avant-le-renommage-doit"}}
+{"v":1,"hlc":"1796580257365.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796580257365.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796580249349}}
+{"v":1,"hlc":"1796580257365.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.template","payload":{"templateId":"5e3b234d-683c-437d-a829-a57c2229d397","name":"Bug fix","key":"fix","kind":"claude","args":["--model","sonnet"],"model":"sonnet"},"ts":1796580249878}}
+{"v":1,"hlc":"1796580257365.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796580257365.0005.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796580254816}}
+{"v":1,"hlc":"1796580257365.0006.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":3492},"ts":1796580255320}}
