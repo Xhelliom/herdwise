@@ -45,6 +45,13 @@ title = "Start web bridge"
 contexts = ["workspace"]
 command = ["bun", "scripts/ctl.ts", "start"]
 
+# Open the app in this machine's default browser: the tailnet address when published, else loopback.
+[[actions]]
+id = "open"
+title = "Open Herdwise"
+contexts = ["workspace"]
+command = ["bun", "scripts/ctl.ts", "open"]
+
 [[actions]]
 id = "stop"
 title = "Stop web bridge"
