@@ -22,3 +22,4 @@
 {"v":1,"hlc":"1796599453177.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.pr_merged","payload":{"url":"https://github.com/Xhelliom/herdwise/pull/711"},"ts":1796599452773}}
 {"v":1,"hlc":"1796599453177.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"done"}}
 {"v":1,"hlc":"1796599453177.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"review","to":"done","reason":"manual"},"ts":1796599452812}}
+{"v":1,"hlc":"1796599472219.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.cleaned_up","payload":{"branch":"board/test-instable-l-accueil-de-l-aide-echoue-parfois","stat":"web/src/components/help-control.test.tsx | +1 -1\n1 files changed, 1 insertions(+), 1 deletions(-)"},"ts":1796599466990}}
