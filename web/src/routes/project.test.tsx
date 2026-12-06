@@ -361,13 +361,14 @@ describe("ProjectRoute", () => {
   });
 
   it("opens the phase to validate from « View the phase », lists its cards with tests, and validates from there", async () => {
-    server.use(http.get("*/api/recette", () => HttpResponse.json({ groups: [{ entries: [{ cardId: "d", state: "todo" }, { cardId: "d", state: "todo" }] }] })));
+    server.use(http.get("*/api/recette", () => HttpResponse.json({ groups: [{ entries: [{ cardId: "d", state: "todo", prUrl: "https://gh/pr/7" }, { cardId: "d", state: "todo" }] }] })));
     mount([card({ id: "d", title: "Done card", phaseId: "P1", status: "done" })], { phases: [phase("P1")] });
     const waiting = await screen.findByRole("region", { name: "Waiting for you" });
     await userEvent.click(within(waiting).getByRole("button", { name: "View the phase" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("link", { name: "Done card" })).toBeInTheDocument();
     expect(await within(sheet).findByText("2 tests to do")).toBeInTheDocument();
+    expect(await within(sheet).findByRole("link", { name: /PR/ })).toHaveAttribute("href", "https://gh/pr/7");
     await userEvent.click(within(sheet).getByRole("button", { name: "Validate this phase" }));
     expect(await screen.findByText(/Validate “/)).toBeInTheDocument();
   });

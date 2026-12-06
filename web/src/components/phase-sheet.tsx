@@ -16,11 +16,15 @@ export function PhaseSheet({ section, repo, onClose, onValidate }: { section: Pr
   const t = useT();
   // Tests still to run, per card, from the recette; an older bridge says nothing → no count.
   const [todo, setTodo] = useState<Record<string, number>>({});
+  const [prs, setPrs] = useState<Record<string, string>>({});
   useEffect(() => {
     const ctl = new AbortController();
     fetchRecette(repo, ctl.signal).then(
       (r) => {
         const n: Record<string, number> = {};
+        const u: Record<string, string> = {};
+        for (const e of r.groups.flatMap((g) => g.entries)) if (e.prUrl) u[e.cardId] ??= e.prUrl;
+        setPrs(u);
         for (const e of r.groups.flatMap((g) => g.entries)) if (e.state === "todo" && !e.aside) n[e.cardId] = (n[e.cardId] ?? 0) + 1;
         setTodo(n);
       },
@@ -30,9 +34,9 @@ export function PhaseSheet({ section, repo, onClose, onValidate }: { section: Pr
   }, [repo]);
 
   const inLot = new Set(section.lots.flatMap((l) => l.cards.map((c) => c.id)));
-  const groups: { key: string; name: string; cards: CardView[] }[] = [
-    ...section.lots.map((l, i) => ({ key: l.lot.id, name: l.lot.name || t("project.phaseView.lot", { n: i + 1 }), cards: l.cards })),
-    { key: "none", name: t("project.phaseView.noLot"), cards: section.steps.filter((s) => !inLot.has(s.id)) },
+  const groups: { key: string; name: string; cards: CardView[]; pr?: string | null }[] = [
+    ...section.lots.map((l, i) => ({ key: l.lot.id, name: l.lot.name || t("project.phaseView.lot", { n: i + 1 }), cards: l.cards, pr: l.lot.prUrl })),
+    { key: "none", name: t("project.phaseView.noLot"), cards: section.steps.filter((s) => !inLot.has(s.id)), pr: null },
   ].filter((g) => g.cards.length > 0);
 
   return (
@@ -61,8 +65,8 @@ export function PhaseSheet({ section, repo, onClose, onValidate }: { section: Pr
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 pl-6 text-xs text-muted-foreground">
                     <span>{CARD_STATUS_LABEL[c.status]}</span>
-                    {c.prUrl && (
-                      <a href={c.prUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
+                    {(prs[c.id] ?? g.pr ?? c.prUrl) && (
+                      <a href={prs[c.id] ?? g.pr ?? c.prUrl ?? undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
                         {t("project.phaseView.pr")}
                         <ExternalLink className="size-3" aria-hidden="true" />
                       </a>
