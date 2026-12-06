@@ -360,6 +360,18 @@ describe("ProjectRoute", () => {
     expect(await within(waiting).findByRole("link", { name: "2 tests to do in the acceptance list" })).toHaveAttribute("href", "/board/recette?repo=%2Fr%2Fapp");
   });
 
+  it("opens the phase to validate from « View the phase », lists its cards with tests, and validates from there", async () => {
+    server.use(http.get("*/api/recette", () => HttpResponse.json({ groups: [{ entries: [{ cardId: "d", state: "todo" }, { cardId: "d", state: "todo" }] }] })));
+    mount([card({ id: "d", title: "Done card", phaseId: "P1", status: "done" })], { phases: [phase("P1")] });
+    const waiting = await screen.findByRole("region", { name: "Waiting for you" });
+    await userEvent.click(within(waiting).getByRole("button", { name: "View the phase" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("link", { name: "Done card" })).toBeInTheDocument();
+    expect(await within(sheet).findByText("2 tests to do")).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Validate this phase" }));
+    expect(await screen.findByText(/Validate “/)).toBeInTheDocument();
+  });
+
   it("says why the cards outside a phase matter, and sorts them in the Cards tab, filtered", async () => {
     mount([card({ id: "x", phaseId: "P1" }), card({ id: "l1" }), card({ id: "l2" })], { phases: [phase("P1")] });
     const tidy = await screen.findByRole("region", { name: "To tidy" });
