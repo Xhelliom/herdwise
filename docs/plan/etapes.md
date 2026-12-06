@@ -158,7 +158,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · peaufiner la démo (launched)
 
-- **Peaufiner la démo : conversations, recette, notifications et documents remplis** — review
+- **Peaufiner la démo : conversations, recette, notifications et documents remplis** — done
 
   Retour de l opérateur du 06/12 sur la démo jouable (xhelliom.github.io/herdwise/demo/, carte « Démo jouable dans le navigateur, sur GitHub Pages ») : elle fait 90 % du travail, mais quatre parties sont vides. Les remplir avec des données inventées crédibles et cohérentes avec les projets de démo existants (fixtures MSW de la démo, docs/media/demo-src/) :
   1. Conversations des agents : le fil d un agent et celui de l orchestrateur montrent un vrai échange (questions, réponses, un outil utilisé, une décision demandée), y compris la discussion du projet. Répondre dans le fil ajoute le message en mémoire ; l envoi au vrai terminal reste « Available in the installed app ».
@@ -167,8 +167,8 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   4. Documents : la page Documents du projet liste des docs (README, guide, décisions ADR, plan par phase) qu on peut ouvrir et lire, et un livrable publié sur une carte (une image).
   Aucune donnée réelle, aucun nom de l opérateur, aucune requête sortante. Garder le bandeau « Demo — made-up data ». Mettre à jour le test de démarrage de la démo pour couvrir ces quatre vues. Publier sur la carte des captures téléphone des quatre vues. Fragment changes/ seulement si l app change (sinon rien).
 
-  - [ ] le fil d un agent et de l orchestrateur montrent un vrai échange
-  - [ ] la recette a des étapes et des verdicts, et un verdict se donne en mémoire
-  - [ ] la cloche montre des notifications variées avec des non-lus
-  - [ ] Documents liste des docs lisibles et un livrable
-  - [ ] captures publiées, tests de la démo verts
+  - [x] le fil d un agent et de l orchestrateur montrent un vrai échange
+  - [x] la recette a des étapes et des verdicts, et un verdict se donne en mémoire
+  - [x] la cloche montre des notifications variées avec des non-lus
+  - [x] Documents liste des docs lisibles et un livrable
+  - [x] captures publiées, tests de la démo verts
