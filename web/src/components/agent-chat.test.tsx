@@ -111,6 +111,21 @@ async function openMore(user = userEvent.setup()) {
   return user;
 }
 
+describe("AgentChat — a tap on a button while the composer has focus", () => {
+  it("does not take the focus (the blur folded the composer and the click was lost), but a tap elsewhere still does", async () => {
+    const user = userEvent.setup();
+    const props = renderChat();
+    const box = screen.getByPlaceholderText(/^reply to/i);
+    await user.click(box);
+    expect(box).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: /back/i }));
+    expect(props.onBack).toHaveBeenCalledTimes(1);
+    expect(box).toHaveFocus();
+    await user.click(document.body);
+    expect(box).not.toHaveFocus();
+  });
+});
+
 describe("AgentChat — header", () => {
   it("names the agent with its state, then its project and model — no pane id, no breadcrumb", () => {
     renderChat({ agent: { ...fixtureAgents[0]!, model: "Opus 5.5", effort: "high", ctxPct: 26 } });
