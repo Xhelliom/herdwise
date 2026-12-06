@@ -3,3 +3,4 @@
 {"v":1,"hlc":"1796585943909.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"0971bbc3-7bd3-4786-9c53-ba347970f9d4"}}
 {"v":1,"hlc":"1796585943909.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Peaufiner la démo : conversations, recette, notifications et documents remplis","status":"backlog"},"ts":1796585937564}}
 {"v":1,"hlc":"1796585943910.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"daf7aae0-94e8-4810-8211-9e0e85f7b4cb"}}
+{"v":1,"hlc":"1796596731954.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
