@@ -3,3 +3,10 @@
 {"v":1,"hlc":"1796596914485.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"« Ce qui t attend » : ouvrir la phase à valider pour voir ce qu elle contient","status":"backlog"},"ts":1796596914046}}
 {"v":1,"hlc":"1796596914486.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"af2a6bd0-606f-4c55-8b22-0dd7254ef797"}}
 {"v":1,"hlc":"1796596916156.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796596927303.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/ce-qui-t-attend-ouvrir-la-phase-a-valider-pour-v"}}
+{"v":1,"hlc":"1796596927303.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796596927304.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796596918634}}
+{"v":1,"hlc":"1796596927304.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.template","payload":{"templateId":"0971bbc3-7bd3-4786-9c53-ba347970f9d4","name":"Implementer","key":"implementer","kind":"claude","args":["--model","sonnet"],"model":"sonnet"},"ts":1796596918858}}
+{"v":1,"hlc":"1796596927304.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796596927304.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796596923442}}
+{"v":1,"hlc":"1796596927304.0004.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":4085},"ts":1796596923935}}
