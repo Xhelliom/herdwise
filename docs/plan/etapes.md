@@ -270,3 +270,20 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Le bouton déplie tout, puis « Réduire »
   - [x] Les chiffres de la phase restent ceux de toutes ses cartes
   - [x] Tests web verts
+
+### Lot — Connaître · kelpie à anneau dans le tiroir (launched)
+
+- **Tiroir de l orchestrateur : le kelpie à anneau bleu, sans le mot « Orchestrateur »** — done
+
+  Dans l en-tête de l app, l orchestrateur est un seul élément : l avatar kelpie avec un arc bleu qui tourne autour quand il travaille (web/src/components/orchestrator-button.tsx l.~70-90, data-orch-ring, anneau fixe en reduced-motion). Dans la rangée d en-tête du panneau (web/src/components/orchestrator-panel.tsx l.~235-236), c est encore KelpieAvatar + un StatusSignal séparé à côté, suivis du mot « Orchestrateur ».
+  
+  Voulu (validé par l opérateur) :
+  - Extraire l avatar + anneau de orchestrator-button.tsx en un petit composant partagé (même fichier ou kelpie.tsx, le plus simple) et l utiliser dans la rangée du panneau à la place de KelpieAvatar + StatusSignal. Même rendu et même comportement (tourne quand working, fixe sous reduced-motion).
+  - Dans le TIROIR seulement (rangée devenue l en-tête du tiroir, PR #717), le mot « Orchestrateur » est masqué visuellement (sr-only, l accessibilité garde le nom). En plein écran et sur grand écran, le mot reste.
+  - Les autres agents (fils de panes, agent d aide…) gardent leur nom : ne rien changer chez eux.
+  - Tests web existants du bouton et du panneau ajustés ; un test : dans le tiroir, le nom est sr-only et l anneau est présent quand working. Fragment changes/ bump patch. Recette 1-2 étapes avec capture 412 px.
+
+  - [x] Le tiroir montre le même avatar à anneau que l en-tête, plus de signal séparé
+  - [x] Le mot « Orchestrateur » est sr-only dans le tiroir, visible ailleurs
+  - [x] Les autres agents gardent leur nom
+  - [x] Tests web verts
