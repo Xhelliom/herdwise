@@ -757,7 +757,7 @@ curl -s "$B/api/orchestrator/since?since=<cursor>" "${H[@]}"   # {cursor, count,
 Whether you are an orchestrator or a card's agent (or any other): the user is on a live call from their
 phone, from your view. A voice (OpenAI GPT-Live) talks with them and hands you every question about
 the project, your work, or action to take. The bridge types it into your pane as
-`[vocal] <what they said> — Réponds aussi à voix haute … curl …` (a speech transcript: expect missing
+`[vocal] <what they said> — Réponds aussi à voix haute … curl …` (`— Also answer out loud …` when the app is in English: answer in the language the line asks for) (a speech transcript: expect missing
 punctuation and misheard words). The line carries its own reply command.
 Do the work as usual, then answer **through the route, not only in your pane** — the voice reads it out:
 
@@ -778,7 +778,7 @@ curl -s -X POST "$B/api/voice/reply" "${H[@]}" -H 'content-type: application/jso
   answer, no id, no code. Your `x-herdwise-pane` says whose call it is (403 without a live agent pane). The user's
   confirmations still hold: an irreversible gesture asked by voice is confirmed by voice first.
 
-The rest is the phone's plumbing, not yours: `POST /api/voice/preview` `{kind: "live" | "tts", voice}` →
+The rest is the phone's plumbing, not yours: `POST /api/voice/preview` `{kind: "live" | "tts", voice, lang?}` →
 `audio/pcm;rate=24000`, the “Listen” button of Settings → Dictation (a fixed French sentence, generated once
 per voice with the operator's key, then served from `voice-previews/` in the state dir; 400 unknown voice, 503
 without a key, 502 when OpenAI fails); `POST /api/voice/session` `{repo, sdp}` (the orchestrator) or
@@ -1048,10 +1048,12 @@ is made from that peer's own Settings, so the agent runs there. If you are that 
 
 ## Dictation (operator's mic button — the operator's gestures; guide an agent's user with `docs/usage/guide/10-dictation-read-aloud.md`)
 
+The voice and dictation routes take the app's language, `lang: "en" | "fr"` (a body field on `/api/voice/*` and `/api/speech/tts`, `?lang=` on `/api/transcribe` and `/api/transcribe/stream`); absent or unknown means `fr`.
+
 `GET /api/transcribe` → `{available, engine}` (`available:false` without `whisper-cli`/`whisper-cpp` in PATH or the ggml model — `HERDWISE_WHISPER_MODEL`, default `large-v3-turbo`, in `~/.local/share/herdwise/models/`). `POST /api/transcribe[?final=1]` with a 16 kHz mono WAV body → `{text}`; 503 when unavailable. Local whisper.cpp, no outbound request ([ADR 0065](../../.adr/0065-la-dictee-lance-whisper-cli-en-argv-depuis-transcribe-ts.md)).
 
 Models (Settings → Dictation): `GET /api/transcribe/models` → `{models:[{name,mb,present,bytes,deletable,downloading,progress}]}`; `POST /api/transcribe/models/download` and `POST /api/transcribe/models/delete` with `{name}` (`tiny|base|small|large-v3-turbo`) — the operator's tap only, **403 to any pane**. No model is fetched on its own: until one is present, dictation is unavailable. A model already in `~/.local/share/loquivox/models/` is used as is (and never deleted).
 
 OpenAI streaming engine (off by default, operator's quota): `GET /api/transcribe/openai` → `{enabled, keyConfigured, ready}` (the key is never returned); `POST /api/transcribe/openai` `{enabled?, key?, voice?, liveVoice?, liveCapMin?}` (`liveVoice`: the live call's GPT-Live voice, `marin` by default, catalogue in the GET as `liveVoices: [{id, lang?}]`) (`liveCapMin`: minutes of live call a day, 0–1440, default 30, also in the GET; `key:null` clears; `voice` is the read-aloud one: `marin` (default) `cedar|coral|sage|ash|nova`, also in the GET with `voices`) — **403 to any pane**; key kept in `openai-dictation.json` (0600) in the state dir, `OPENAI_API_KEY` in the service env as fallback. `POST /api/transcribe/stream` → `{id}`, then `POST /api/transcribe/stream/{id}[?final=1]` with PCM16 24 kHz chunks → `{text}` (running text; 502 on any OpenAI failure — the client falls back to local).
 
-Read-aloud (the speaker beside an agent reply): `POST /api/speech/tts` `{text, auto?}` → streamed `audio/pcm;rate=24000` (16-bit mono; OpenAI `gpt-4o-mini-tts`, French delivery instructions, ≤ 4000 chars; `auto:true` → 503 unless the OpenAI engine is enabled); `POST /api/speech/summary` `{text}` → `{text}` (2–4 spoken sentences, `gpt-4o-mini`). Both use the dictation's OpenAI key (503 without one, 502 on any OpenAI failure — the client falls back to the browser's `speechSynthesis`). The key never leaves the bridge. The voice is a bridge setting; the “OpenAI voice” and summary switches are per device (Settings → Dictation).
+Read-aloud (the speaker beside an agent reply): `POST /api/speech/tts` `{text, auto?}` → streamed `audio/pcm;rate=24000` (16-bit mono; OpenAI `gpt-4o-mini-tts`, delivery instructions in the app's language (`lang?`), ≤ 4000 chars; `auto:true` → 503 unless the OpenAI engine is enabled); `POST /api/speech/summary` `{text}` → `{text}` (2–4 spoken sentences, `gpt-4o-mini`). Both use the dictation's OpenAI key (503 without one, 502 on any OpenAI failure — the client falls back to the browser's `speechSynthesis`). The key never leaves the bridge. The voice is a bridge setting; the “OpenAI voice” and summary switches are per device (Settings → Dictation).

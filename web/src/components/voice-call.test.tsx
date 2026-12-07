@@ -143,7 +143,7 @@ describe("choix de la voix", () => {
     const user = userEvent.setup();
     render(<DictationControl device={undefined} />);
     await user.click(await screen.findByRole("button", { name: "Listen to Brise" }));
-    await waitFor(() => expect(heard).toEqual([{ kind: "live", voice: "brise" }]));
+    await waitFor(() => expect(heard).toEqual([{ kind: "live", voice: "brise", lang: "en" }]));
     expect(await screen.findByRole("alert")).toHaveTextContent(/No sample/);
     await user.click(screen.getByRole("radio", { name: /Brise/ }));
     await waitFor(() => expect(posted).toEqual([{ liveVoice: "brise" }]));

@@ -3,6 +3,7 @@
 // is sent to the bridge as text and typed into that agent's pane; its answer rides
 // the app's poll tick back here and is handed to the voice — no poll of its own.
 
+import { getLocale } from "@/i18n";
 import { apiRequest } from "@/lib/api";
 import { addTickPull } from "@/lib/tick";
 import { holdScreen } from "@/lib/wake-lock";
@@ -36,10 +37,37 @@ interface Handlers {
 const SETTLE_MS = 700;
 /** Silence after which what the operator said is read as whole. */
 const ANSWER_MS = 1500;
-/** Worth asking the bridge whether the operator wants the call over; it judges the intention, not the word. */
-const GOODBYE = /raccroch|\bappel\b|au revoir|[àa] (plus|bientôt|demain)\b|bonne (journée|soirée|nuit)|je te laisse|\b(ciao|tchao|bye)\b/i;
-/** A yes said before the question's own transcript came. */
-const EARLY_YES = /\b(oui|ouais)\b/i;
+/**
+ * What the phone hears and says on its own, in the app's language. `goodbye`: worth asking the bridge whether
+ * the operator wants the call over; it judges the intention, not the word. `earlyYes`: a yes said before
+ * the question's own transcript came.
+ */
+const WORDS = {
+  fr: {
+    goodbye: /raccroch|\bappel\b|au revoir|[àa] (plus|bientôt|demain)\b|bonne (journée|soirée|nuit)|je te laisse|\b(ciao|tchao|bye)\b/i,
+    earlyYes: /\b(oui|ouais)\b/i,
+    you: "Opérateur : ",
+    voice: "Voix : ",
+    wait: "Attends, il cherche.",
+    stillAt: "Il cherche encore. Dis en une phrase où il en est : ",
+    still: "Il cherche toujours.",
+    bye: "À plus !",
+    failed: (why: string) => `Je n'ai pas pu transmettre la question à l'agent (${why}).`,
+    error: "erreur",
+  },
+  en: {
+    goodbye: /\bhang(ing)? up\b|\bthe call\b|\b(good ?)?bye\b|\bsee (you|ya)\b|\btalk (to you )?(later|soon)\b|\bgood night\b|\bhave a (good|nice|great) (day|one|evening|night)\b|\b(gotta|got to) go\b|\bthat['’]s all\b|\bciao\b/i,
+    earlyYes: /\b(yes|yeah|yep)\b/i,
+    you: "Operator: ",
+    voice: "Voice: ",
+    wait: "Hang on, it's looking.",
+    stillAt: "It's still looking. Say in one sentence where it is: ",
+    still: "Still looking.",
+    bye: "See you!",
+    failed: (why: string) => `I couldn't pass the question on to the agent (${why}).`,
+    error: "error",
+  },
+};
 const GOODBYE_MS = 1500;
 /** While an answer is owed, the voice says so: once early, then rarely. */
 const FIRST_WAIT_MS = 8_000;
@@ -48,7 +76,10 @@ const WAIT_AGAIN_MS = 20_000;
 const MAX_QUIET = 4;
 
 export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<LiveCall> {
-  const to: Record<string, string> = "pane" in target ? { pane: target.pane } : { repo: target.repo };
+  // Read once: a call keeps the language it opened in.
+  const lang = getLocale();
+  const words = WORDS[lang];
+  const to: Record<string, string> = { ...("pane" in target ? { pane: target.pane } : { repo: target.repo }), lang };
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const pc = new RTCPeerConnection();
   for (const t of mic.getTracks()) pc.addTrack(t, mic);
@@ -86,7 +117,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     if (say) send("session.commentary.append", say);
   };
   const said = (who: Speaker, delta: string) => {
-    talk = (talk + (who === speaker ? delta : `\n${who === "you" ? "Opérateur" : "Voix"} : ${delta.trimStart()}`)).slice(-2000);
+    talk = (talk + (who === speaker ? delta : `\n${words[who]}${delta.trimStart()}`)).slice(-2000);
     speaker = who;
     h.onStandby(false); // words are proof enough, should session.resumed not come
     h.onLine(who, delta);
@@ -106,9 +137,9 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     let quiet = 0;
     const remind = (ms: number, first: boolean) => {
       waitTimer = setTimeout(() => {
-        if (first) tell({ say: "Attends, il cherche." });
-        else if (progress) tell({ say: `Il cherche encore. Dis en une phrase où il en est : ${progress.slice(0, 600)}` });
-        else if (quiet++ < MAX_QUIET) tell({ say: "Il cherche toujours." });
+        if (first) tell({ say: words.wait });
+        else if (progress) tell({ say: words.stillAt + progress.slice(0, 600) });
+        else if (quiet++ < MAX_QUIET) tell({ say: words.still });
         progress = "";
         remind(WAIT_AGAIN_MS, false);
       }, ms);
@@ -141,12 +172,12 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     leaving = true;
     think(false);
     clearTimeout(turnTimer);
-    tell({ say: "À plus !" });
+    tell({ say: words.bye });
     setTimeout(() => hangUp(), GOODBYE_MS);
   };
   /** The voice may never delegate a request to hang up: the phone has the bridge judge it. */
   const checkEnding = (text: string) => {
-    if (!GOODBYE.test(text)) return;
+    if (!words.goodbye.test(text)) return;
     const at = delegations;
     const read = heard.length;
     ask({ text, ending: true }).then(
@@ -172,7 +203,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     ask({ text, confirm: true }).then(
       (r) => {
         if (r.hangup) return bye();
-        if (at !== delegations || !GOODBYE.test(text)) return;
+        if (at !== delegations || !words.goodbye.test(text)) return;
         confirm = null; // not a yes, yet about leaving: maybe a new request
         checkEnding(text);
       },
@@ -193,7 +224,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
       heard += ev.delta;
       turn += ev.delta;
       said("you", ev.delta);
-      if (confirm && EARLY_YES.test(ev.delta)) confirm.spoken = true;
+      if (confirm && words.earlyYes.test(ev.delta)) confirm.spoken = true;
       if (confirm?.spoken) confirm.words += ev.delta;
       clearTimeout(turnTimer);
       turnTimer = setTimeout(turnOver, ANSWER_MS);
@@ -226,7 +257,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
           (err: unknown) => {
             if (ended) return;
             think(owed);
-            send("session.commentary.append", `Je n'ai pas pu transmettre la question à l'agent (${err instanceof Error ? err.message : "erreur"}).`);
+            send("session.commentary.append", words.failed(err instanceof Error ? err.message : words.error));
           },
         );
       }, SETTLE_MS);

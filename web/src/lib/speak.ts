@@ -44,7 +44,7 @@ export async function previewVoice(kind: "live" | "tts", voice: string): Promise
   loading = true; // a first listen generates the sample: several seconds of silence
   emit();
   const done = () => void (playing === id && stopSpeaking());
-  const ok = await openaiSpeak(ac, "/api/voice/preview", { kind, voice }, done, () => ((loading = false), emit()));
+  const ok = await openaiSpeak(ac, "/api/voice/preview", { kind, voice, lang: getLocale() }, done, () => ((loading = false), emit()));
   if (!ok) done();
   return ok;
 }
@@ -159,6 +159,6 @@ export async function toggleSpeak(id: string, raw: string, labels: SpeechLabels)
     if (!alive()) return;
   }
   if (!text) return done();
-  if (ac && (await openaiSpeak(ac, "/api/speech/tts", { text, auto: prefs.openaiVoice === undefined }, done))) return;
+  if (ac && (await openaiSpeak(ac, "/api/speech/tts", { text, auto: prefs.openaiVoice === undefined, lang: getLocale() }, done))) return;
   if (alive()) browserSpeak(text, done);
 }

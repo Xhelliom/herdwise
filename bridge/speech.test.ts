@@ -25,6 +25,12 @@ describe("openai read-aloud", () => {
     expect(sent).toMatchObject({ voice: "cedar", response_format: "pcm" });
     expect(sent.instructions).toContain("français");
   });
+  it("asks for English when the app is in English", async () => {
+    let sent: Record<string, string> = {};
+    globalThis.fetch = (async (_: unknown, init: RequestInit) => ((sent = JSON.parse(String(init.body))), new Response("ab"))) as never;
+    await tts({ text: "Hello", lang: "en" });
+    expect(sent.instructions).toContain("natural English");
+  });
   it("is not a default voice while the engine is off", async () => {
     expect((await tts({ text: "Bonjour", auto: true }))!.status).toBe(503);
   });

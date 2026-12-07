@@ -8,6 +8,7 @@ import { ChatInput } from "./chat-input";
 // A fake mic: the test pushes frames (0.25 s at 16 kHz) at the level it wants.
 let node: { onaudioprocess: ((e: unknown) => void) | null };
 const stopTrack = vi.fn();
+const opened: string[] = [];
 const frames = (level: number, n: number) =>
   act(() => {
     for (let i = 0; i < n; i++) node.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(4000).fill(level) } });
@@ -29,7 +30,7 @@ function fake(openai: boolean) {
   vi.stubGlobal("fetch", async (url: string) => {
     if (url === "/api/transcribe") return Response.json({ available: !openai });
     if (String(url).endsWith("/api/transcribe/openai")) return Response.json({ ready: openai, keyConfigured: true });
-    if (url === "/api/transcribe/stream") return Response.json({ id: "s" });
+    if (url.startsWith("/api/transcribe/stream?")) return (opened.push(url), Response.json({ id: "s" }));
     return Response.json({ text: url.includes("final=1") ? said.shift() : "gris" });
   });
 }
@@ -66,6 +67,7 @@ describe.each([
     await waitFor(() => expect(mic).toHaveAttribute("aria-pressed", "false"));
     await waitFor(() => expect(field.value).toBe("bonjour à tous"));
     expect(stopTrack).toHaveBeenCalled();
+    if (openai) expect(opened.at(-1)).toBe("/api/transcribe/stream?lang=en");
   });
 });
 
