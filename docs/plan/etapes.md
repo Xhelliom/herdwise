@@ -305,3 +305,20 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Une annonce d action sans délégation déclenche une relance unique, journalisée
   - [x] La voix ne prononce plus les formules de clôture de l orchestrateur
   - [x] Raccrocher et langue inchangés ; tests bridge et web verts
+
+### Lot — Correctif · push perdu après le renommage (launched)
+
+- **Push : l app renvoie ou refait son abonnement quand le bridge l a perdu** — done
+
+  Constat : l opérateur ne reçoit plus de push sur son téléphone depuis le renommage. Le bridge envoie bien (journal des notifications : pushed=true, aucun refus), mais il avait 4 abonnements le 05/12 21:39 et 3 depuis le 06/12 10:03 : un abonnement a été élagué (404/410 du service push, bridge/push.ts broadcast → dead), très probablement celui du téléphone (la PWA a changé de nom, Android régénère la WebAPK). Côté app (web/src/lib/push.ts), « abonné » est jugé par pushManager.getSubscription() du navigateur seulement : un abonnement que le bridge a oublié ou que le service push a invalidé reste affiché comme actif, et rien ne le renvoie jamais.
+  
+  À faire (le plus petit correctif complet) :
+  - À l ouverture de l app (et au retour au premier plan, sans nouvelle boucle de poll), si la permission est accordée et qu un abonnement local existe : le renvoyer au bridge (POST idempotent existant). Si le bridge le signale inconnu/expiré ou si l envoi d essai échoue en 404/410, se désabonner puis se réabonner, et renvoyer le nouvel abonnement.
+  - Si le service push a invalidé l abonnement (le bridge l élague), le prochain démarrage de l app le remplace sans geste de l opérateur.
+  - Le bridge journalise l élagage d un abonnement ([push] pruned N, hôte du service seulement, jamais l URL complète ni les clés) pour qu on le voie la prochaine fois.
+  - Tests web (abonnement local présent mais inconnu du bridge → réenvoi / réabonnement) et bridge (élagage journalisé). Fragment changes/ bump patch. Recette 1-2 étapes.
+
+  - [x] Un abonnement local inconnu du bridge est renvoyé ou refait à l ouverture de l app
+  - [x] Un abonnement élagué est remplacé au démarrage suivant sans geste
+  - [x] L élagage est journalisé sans URL ni clé
+  - [x] Tests web et bridge verts
