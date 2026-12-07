@@ -23,7 +23,25 @@ export function KelpieIcon({ className }: { className?: string }) {
 }
 
 /** The orchestrator's face where it speaks: the detailed head (docs/media/herdwise-mascot-head.svg,
- *  served from public/). Decorative — its name is always written beside it. Size from `className`. */
+ *  served from public/). Decorative — its name is written beside it, if only for screen readers. Size from `className`. */
 export function KelpieAvatar({ className }: { className?: string }) {
   return <img src={`${import.meta.env.BASE_URL}herdwise-mascot-head.svg`} alt="" draggable={false} className={cn("shrink-0 select-none", className)} />;
+}
+
+/** The orchestrator as one element, in the app's header and its panel's row: the avatar, grey while stopped,
+ *  and an arc turning round it while it works (linear: constant motion); a full fixed ring under reduced motion. */
+export function OrchestratorAvatar({ working, stopped }: { working: boolean; stopped: boolean }) {
+  return (
+    <span className="relative inline-flex size-7 shrink-0 items-center justify-center">
+      {/* A profile picture among line icons: round, in colour. */}
+      <KelpieAvatar className={cn("size-6 rounded-full bg-muted p-px ring-1 ring-border", stopped && "opacity-60 grayscale")} />
+      {working && (
+        <span
+          aria-hidden
+          data-orch-ring
+          className="pointer-events-none absolute inset-0 rounded-full border-2 border-transparent border-t-signal-working animate-spin [animation-duration:1s] motion-reduce:animate-none motion-reduce:border-signal-working"
+        />
+      )}
+    </span>
+  );
 }

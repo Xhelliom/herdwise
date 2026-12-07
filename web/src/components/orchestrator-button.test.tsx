@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -48,6 +48,19 @@ describe("OrchestratorButton (outside Project)", () => {
     expect(btn).toHaveTextContent("Working");
   });
 
+  it("in the drawer, a working orchestrator wears the header's ring and no separate signal", async () => {
+    server.use(
+      http.get("*/api/orchestrator", () => HttpResponse.json({ paneId: "w1:p2", running: true, working: true })),
+      http.get("*/api/panes/*", () => HttpResponse.json({ available: false })),
+    );
+    mount();
+    await userEvent.click(await screen.findByRole("button", { name: "Open the orchestrator chat" }));
+    const row = (await screen.findByRole("button", { name: "Orchestrator actions" })).closest("div")!;
+    expect(within(row).getByText("Orchestrator")).toHaveClass("sr-only");
+    expect(row.querySelector("[data-orch-ring]")).toHaveClass("animate-spin", "motion-reduce:animate-none");
+    expect(row.querySelector("[data-signal]")).toBeNull();
+  });
+
   it("shows one header row in the drawer: the panel's, with the title kept for screen readers", async () => {
     server.use(
       http.get("*/api/orchestrator", () => HttpResponse.json({ paneId: "w1:p2", running: true, working: false })),
@@ -61,6 +74,10 @@ describe("OrchestratorButton (outside Project)", () => {
     // The row sits in the drag zone, outside the no-drag body, beside the ✕.
     expect(menu.closest("[data-vaul-no-drag]")).toBeNull();
     expect(screen.getByRole("link", { name: "Open full screen" }).closest("[data-vaul-no-drag]")).toBeNull();
+    // The word is for screen readers only here; at rest, no ring.
+    const row = menu.closest("div")!;
+    expect(within(row).getByText("Orchestrator")).toHaveClass("sr-only");
+    expect(row.querySelector("[data-orch-ring], [data-signal]")).toBeNull();
     await userEvent.click(menu);
     expect(screen.getByRole("menu")).toHaveAttribute("data-vaul-no-drag");
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
