@@ -603,8 +603,8 @@ export function ProjectRoute() {
                       </li>
                     ))}
                     {ripe.map((p) => (
-                      <li key={p.key} className={LINE}>
-                        <button type="button" onClick={() => setValidating(p)} className={cn(TEXT, "min-h-11 text-left")}>
+                      <li key={p.key} className="flex flex-col gap-2">
+                        <button type="button" onClick={() => setValidating(p)} className="min-h-11 w-full text-left text-sm leading-snug">
                           <span className="font-medium">{p.title}</span> <span className="text-muted-foreground">{t("project.phases.toValidate")}</span>
                           <span className="block text-[13px] text-muted-foreground">
                             {[`${t("project.next.lots", { count: p.lots.length })}, ${t("lot.cards", { count: p.steps.length })}`, ripe.length === 1 && recette > 0 ? `${recette} ${t("project.count.test")}` : null]
@@ -612,19 +612,24 @@ export function ProjectRoute() {
                               .join(" · ")}
                           </span>
                         </button>
-                        <Button variant="outline" className={ACT} onClick={() => setViewing(p)}>
-                          {t("project.phaseView")}
-                        </Button>
-                        <Button variant="success" className={ACT} onClick={() => setValidating(p)}>
-                          {t("project.validate")}
-                        </Button>
+                        {/* One row, stacked full width on a very narrow phone. */}
+                        <div className="grid gap-2 min-[360px]:flex min-[360px]:flex-wrap">
+                          <Button variant="success" className={ACT} onClick={() => setValidating(p)}>
+                            <Check />
+                            {t("project.validate")}
+                          </Button>
+                          <Button variant="outline" className={ACT} onClick={() => setViewing(p)}>
+                            {t("project.phaseView")}
+                          </Button>
+                        </div>
                       </li>
                     ))}
                   </ul>
                 )}
                 {recette > 0 && (
-                  <Link to={`/board/recette${q}`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "self-start text-[13px]")}>
+                  <Link to={`/board/recette${q}`} className="inline-flex min-h-11 items-center gap-1 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                     {t("project.todo.recette", { count: recette })}
+                    <ChevronRight className="size-4 shrink-0" />
                   </Link>
                 )}
               </section>
