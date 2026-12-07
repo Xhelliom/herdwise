@@ -238,7 +238,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · un seul en-tête dans le tiroir (launched)
 
-- **Tiroir de l orchestrateur : un seul en-tête pour laisser la place au texte** — review
+- **Tiroir de l orchestrateur : un seul en-tête pour laisser la place au texte** — done
 
   Sur téléphone, le tiroir de l orchestrateur empile deux en-têtes : celui du tiroir (poignée, « Orchestrateur », ✕ — web/src/components/ui/sheet.tsx, BottomSheet ouvert par web/src/components/orchestrator-button.tsx l.93) puis la rangée du panneau (avatar, « Orchestrateur », modèle « Opus 5.5 · medium », puce livrables, plein écran, ⋯ — web/src/components/orchestrator-panel.tsx). « Orchestrateur » est écrit deux fois et ~70 px de hauteur sont perdus pour le texte.
   
@@ -248,15 +248,15 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - Appliquer la même chose aux autres tiroirs qui contiennent un fil d agent avec sa propre rangée d en-tête (chercher : agent d aide, fil d un pane), seulement s ils ont le même doublon.
   - Aucune action supprimée. Tests web : la rangée est dans l en-tête du tiroir, ✕ ferme, ⋯ et livrables marchent. Fragment changes/ bump patch. Recette 1-2 étapes, avec capture 412 px publiée.
 
-  - [ ] Sur téléphone, une seule rangée d en-tête dans le tiroir de l orchestrateur
-  - [ ] « Orchestrateur » n est plus écrit deux fois, Drawer.Title reste en sr-only
-  - [ ] ✕, ⋯, livrables, plein écran toujours là et fonctionnels
-  - [ ] Glisser l en-tête ferme toujours le tiroir
-  - [ ] Tests web verts
+  - [x] Sur téléphone, une seule rangée d en-tête dans le tiroir de l orchestrateur
+  - [x] « Orchestrateur » n est plus écrit deux fois, Drawer.Title reste en sr-only
+  - [x] ✕, ⋯, livrables, plein écran toujours là et fonctionnels
+  - [x] Glisser l en-tête ferme toujours le tiroir
+  - [x] Tests web verts
 
 ### Lot — Connaître · Sans phase limité à 10 (launched)
 
-- **Tous les projets : la liste « Sans phase » s arrête à 10 cartes, avec « Voir les N autres »** — working
+- **Tous les projets : la liste « Sans phase » s arrête à 10 cartes, avec « Voir les N autres »** — done
 
   Page Projet en vue « Tous les projets » (web/src/routes/project.tsx, sans repo choisi) : le panneau de phase en cours « Sans phase » (p.title vide → project.noPhase, section l.~657) liste toutes les cartes sans phase de tous les dépôts : une très longue liste, qui repousse tout le reste.
   
@@ -266,7 +266,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - Aucune carte retirée de la page : le compte et les chiffres de la phase restent ceux de toutes les cartes.
   - Test web : 15 cartes sans phase → 10 visibles + « Voir les 5 autres » ; clic → 15. Fragment changes/ bump patch. Recette 1-2 étapes avec capture.
 
-  - [ ] Un panneau de phase en cours montre 10 cartes au plus, puis « Voir les N autres »
-  - [ ] Le bouton déplie tout, puis « Réduire »
-  - [ ] Les chiffres de la phase restent ceux de toutes ses cartes
-  - [ ] Tests web verts
+  - [x] Un panneau de phase en cours montre 10 cartes au plus, puis « Voir les N autres »
+  - [x] Le bouton déplie tout, puis « Réduire »
+  - [x] Les chiffres de la phase restent ceux de toutes ses cartes
+  - [x] Tests web verts
