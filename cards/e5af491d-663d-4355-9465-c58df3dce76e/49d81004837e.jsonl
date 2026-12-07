@@ -3,3 +3,9 @@
 {"v":1,"hlc":"1796626245169.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"GPT Live parle la langue de l app (anglais ou français)","status":"backlog"},"ts":1796626241311}}
 {"v":1,"hlc":"1796626245171.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"a72bd5e7-5231-4438-8056-7edbcb38bf69"}}
 {"v":1,"hlc":"1796626245157.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796626256430.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/gpt-live-parle-la-langue-de-l-app-anglais-ou-fra"}}
+{"v":1,"hlc":"1796626256430.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796626256430.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796626247594}}
+{"v":1,"hlc":"1796626256430.0003.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796626256430.0004.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796626252194}}
+{"v":1,"hlc":"1796626256430.0005.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":3488},"ts":1796626252481}}
