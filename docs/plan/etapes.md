@@ -238,7 +238,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · un seul en-tête dans le tiroir (launched)
 
-- **Tiroir de l orchestrateur : un seul en-tête pour laisser la place au texte** — review
+- **Tiroir de l orchestrateur : un seul en-tête pour laisser la place au texte** — done
 
   Sur téléphone, le tiroir de l orchestrateur empile deux en-têtes : celui du tiroir (poignée, « Orchestrateur », ✕ — web/src/components/ui/sheet.tsx, BottomSheet ouvert par web/src/components/orchestrator-button.tsx l.93) puis la rangée du panneau (avatar, « Orchestrateur », modèle « Opus 5.5 · medium », puce livrables, plein écran, ⋯ — web/src/components/orchestrator-panel.tsx). « Orchestrateur » est écrit deux fois et ~70 px de hauteur sont perdus pour le texte.
   
@@ -248,11 +248,11 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - Appliquer la même chose aux autres tiroirs qui contiennent un fil d agent avec sa propre rangée d en-tête (chercher : agent d aide, fil d un pane), seulement s ils ont le même doublon.
   - Aucune action supprimée. Tests web : la rangée est dans l en-tête du tiroir, ✕ ferme, ⋯ et livrables marchent. Fragment changes/ bump patch. Recette 1-2 étapes, avec capture 412 px publiée.
 
-  - [ ] Sur téléphone, une seule rangée d en-tête dans le tiroir de l orchestrateur
-  - [ ] « Orchestrateur » n est plus écrit deux fois, Drawer.Title reste en sr-only
-  - [ ] ✕, ⋯, livrables, plein écran toujours là et fonctionnels
-  - [ ] Glisser l en-tête ferme toujours le tiroir
-  - [ ] Tests web verts
+  - [x] Sur téléphone, une seule rangée d en-tête dans le tiroir de l orchestrateur
+  - [x] « Orchestrateur » n est plus écrit deux fois, Drawer.Title reste en sr-only
+  - [x] ✕, ⋯, livrables, plein écran toujours là et fonctionnels
+  - [x] Glisser l en-tête ferme toujours le tiroir
+  - [x] Tests web verts
 
 ### Lot — Connaître · Sans phase limité à 10 (launched)
 
