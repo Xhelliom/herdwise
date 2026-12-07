@@ -1,11 +1,15 @@
 import { describe, expect, it } from "bun:test";
+import { existsSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { BoardDb } from "./db.ts";
-import { remainingSeconds, STANDBY_HANGUP_MS, VoiceCalls, voiceCost, WARN_MS, type Sock } from "./voice-calls.ts";
+import { announcesAction, remainingSeconds, SPOKEN_MS, STANDBY_HANGUP_MS, VoiceCalls, voiceCost, WARN_MS, type Sock } from "./voice-calls.ts";
+import { JOURNAL_DIR, JOURNAL_MS, readJournals } from "./voice-journal.ts";
 
 function rig() {
   let now = new Date(2026, 11, 2, 12).getTime();
   const timers: { at: number; fn: () => void; off: boolean }[] = [];
-  const sent: { type: string; content?: string }[] = [];
+  const sent: { type: string; content?: string; delegation_id?: string | null }[] = [];
   let sock!: Sock;
   const db = new BoardDb(":memory:", () => now);
   const calls = new VoiceCalls({
@@ -143,4 +147,77 @@ it("prévient et explique la fin dans la langue de l'appel", async () => {
     expect(JSON.stringify(r.sent)).toContain(warn);
     expect(r.calls.ended(lang)).toContain(notice);
   }
+});
+
+describe("journal de l'appel et relance", () => {
+  async function live(lang: "fr" | "en" = "fr") {
+    const r = rig();
+    const dir = mkdtempSync(join(tmpdir(), "voice-journal-"));
+    await r.calls.open({ id: "live_j", repo: "/r", key: "k", db: r.db, capMin: 30, lang, stateDir: dir, target: "/r" });
+    const turns = () => readJournals(dir, r.now(), "/r")[0]?.turns.map((t) => [t.who, t.text]);
+    return { ...r, dir, turns, done: () => rmSync(dir, { recursive: true, force: true }) };
+  }
+
+  it("garde les deux côtés, chaque délégation et chaque réponse, dans l'ordre", async () => {
+    const r = await live();
+    r.emit({ type: "session.input_transcript.delta", delta: "Où en est " });
+    r.emit({ type: "session.input_transcript.delta", delta: "le build ?" });
+    r.advance(100);
+    r.emit({ type: "session.delegation.created", delegation: { id: "d1" } });
+    r.emit({ type: "session.output_transcript.delta", delta: "Je regarde." });
+    r.advance(700); // the phone settles the words before it asks
+    r.calls.note("/r", "delegation", "Où en est le build ?");
+    r.advance(SPOKEN_MS);
+    r.calls.note("/r", "reply", "Le build est vert.");
+    r.calls.note("/other", "reply", "pas cet appel");
+    expect(r.turns()).toEqual([
+      ["operator", "Où en est le build ?"],
+      ["voice", "Je regarde."],
+      ["delegation", "Où en est le build ?"],
+      ["reply", "Le build est vert."],
+    ]);
+    expect(r.types()).toEqual([]); // delegated: no nudge
+    expect(readJournals(r.dir, r.now(), "/elsewhere")).toEqual([]);
+    expect(readJournals(r.dir, r.now())).toHaveLength(1);
+    const old = new Date(r.now() - JOURNAL_MS - 1000);
+    utimesSync(join(r.dir, JOURNAL_DIR, "live_j.jsonl"), old, old);
+    expect(readJournals(r.dir, r.now())).toEqual([]); // gone after 7 days
+    expect(existsSync(join(r.dir, JOURNAL_DIR, "live_j.jsonl"))).toBe(false);
+    r.done();
+  });
+
+  it("une annonce sans délégation relance la voix une seule fois par tour, et c'est journalisé", async () => {
+    const r = await live();
+    r.emit({ type: "session.input_transcript.delta", delta: "Et la PR ?" });
+    r.emit({ type: "session.output_transcript.delta", delta: "Je vais chercher ça." });
+    r.advance(SPOKEN_MS);
+    expect(r.sent).toEqual([expect.objectContaining({ type: "session.instructions.append", delegation_id: null, content: expect.stringContaining("délègue-la maintenant") })]);
+    r.emit({ type: "session.output_transcript.delta", delta: "Je vérifie." }); // still no delegation: not twice
+    r.advance(SPOKEN_MS);
+    expect(r.types()).toEqual(["session.instructions.append"]);
+    expect(r.turns()?.map(([who]) => who)).toEqual(["operator", "voice", "nudge", "voice"]);
+    r.emit({ type: "session.input_transcript.delta", delta: "Et les tests ?" }); // a new turn may be nudged again
+    r.emit({ type: "session.output_transcript.delta", delta: "Je lui demande." });
+    r.advance(SPOKEN_MS);
+    expect(r.types()).toEqual(["session.instructions.append", "session.instructions.append"]);
+    r.done();
+  });
+
+  it("relance dans la langue de l'appel ; une phrase sans annonce ne relance pas", async () => {
+    const r = await live("en");
+    r.emit({ type: "session.output_transcript.delta", delta: "Sure, the build is green." });
+    r.advance(SPOKEN_MS);
+    expect(r.sent).toEqual([]);
+    r.emit({ type: "session.output_transcript.delta", delta: "Let me check that." });
+    r.advance(SPOKEN_MS);
+    expect(r.sent[0]?.content).toContain("delegate it now");
+    r.done();
+  });
+
+  it("détecte les annonces d'action, en français et en anglais", () => {
+    for (const s of ["Je regarde.", "Je vais chercher ça", "Je vérifie tout de suite", "Je lui demande.", "Je vais lui demander", "Laisse-moi voir", "Je jette un œil", "I'll check.", "Let me look into it", "I'm going to ask it", "I'm checking now", "I will find out"])
+      expect([s, announcesAction(s)]).toEqual([s, true]);
+    for (const s of ["Le build est vert.", "Il cherche encore.", "J'ai regardé, c'est bon.", "Salut", "Il dit qu'il va vérifier.", "It looked fine.", "Should I hang up?", "See you!"])
+      expect([s, announcesAction(s)]).toEqual([s, false]);
+  });
 });

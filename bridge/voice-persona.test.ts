@@ -281,8 +281,9 @@ describe("hanging up by voice", () => {
     };
     for (const end of [" Rien, je gère.", "\nCe qui t’attend : rien.", " Ce qui t'attend : rien, je m'en occupe.", "\n**À toi** : rien, je gère"])
       expect(await heard(`La gate est verte.${end}`)).toBe("La gate est verte.");
-    for (const kept of ["Rien, je gère.", "Ce qui t’attend : rien avant ta validation.", "La gate est verte. Je m'en occupe.", "Il ne manque rien."])
-      expect(await heard(kept)).toBe(kept);
+    for (const kept of ["La gate est verte. Je m'en occupe.", "Il ne manque rien."]) expect(await heard(kept)).toBe(kept);
+    // The closing alone, or with something due, is never spoken either: nothing new reaches the voice.
+    for (const closing of ["Rien, je gère.", "Ce qui t’attend : rien avant ta validation."]) expect(await heard(closing)).toBe("Il ne manque rien.");
     const seen = model([["ask_agent", {}]]);
     await ask("et pour la gate ?", "\nVoix : La gate est verte. Rien, je gère.\nOpérateur : et pour la gate ?");
     expect(seen[0]!.messages[1]!.content).toContain("Voix : La gate est verte. Rien, je gère.");

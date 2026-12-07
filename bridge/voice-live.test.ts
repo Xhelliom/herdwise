@@ -322,3 +322,39 @@ describe("the app's language", () => {
     expect(unclosed("Two cards merged. Waiting on you: nothing, I've got it.")).toBe("Two cards merged.");
   });
 });
+
+describe("call journal and closing lines", () => {
+  it("journals the delegation and the answer on the open call, readable by GET, never the closing line", async () => {
+    globalThis.fetch = (async () => Response.json({ session: { id: "live_journal" }, transport: { sdp: "v=0 answer" } }, { status: 201 })) as never;
+    expect((await call("/api/voice/session", { repo, sdp: "v=0" }))!.status).toBe(200);
+    writeFileSync(keyFile, "{}"); // no key from here: no notes model, the request goes to the agent as is
+    const prev = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    await call("/api/voice/ask", { repo, text: "et la PR ?" });
+    if (prev) process.env.OPENAI_API_KEY = prev;
+    await call("/api/voice/reply", { say: "La PR est verte.\n\nCe qui t'attend : la fusionner." }, { "x-herdwise-pane": "p-orch" });
+    const get = async (q: string) => (await (await call(`/api/voice/journal${q}`, null))!.json()) as { calls: { call: string; turns: { who: string; text: string }[] }[] };
+    const mine = (await get(`?repo=${encodeURIComponent(repo)}`)).calls.find((c) => c.call === "live_journal");
+    expect(mine?.turns.map((t) => [t.who, t.text])).toEqual([
+      ["delegation", "et la PR ?"],
+      ["reply", "La PR est verte."],
+    ]);
+    expect((await get("")).calls.some((c) => c.call === "live_journal")).toBe(true);
+    expect((await get("?pane=p-nobody")).calls).toEqual([]);
+    calls.hangUp("live_journal");
+  });
+
+  it("a reply that is only a closing line closes the wait and says nothing", async () => {
+    await call("/api/voice/ask", { repo, text: "tu fais quoi ?" });
+    const r = await call("/api/voice/reply", { say: "Rien, je gère." }, { "x-herdwise-pane": "p-orch" });
+    expect(r!.status).toBe(200);
+    const { replies } = (await (await call(`/api/voice/replies?repo=${encodeURIComponent(repo)}&after=0`, null))!.json()) as { replies: { say: string }[] };
+    expect(replies.some((x) => /je gère/.test(x.say))).toBe(false);
+  });
+
+  it("tells the voice never to say the closing lines, nor to announce without delegating, in both languages", () => {
+    expect(liveSessionBody(repo, "v=0").session.instructions).toContain("Ne dis jamais les formules de clôture");
+    expect(liveSessionBody(repo, "v=0").session.instructions).toContain("sans déléguer dans la même réponse");
+    expect(liveSessionBody(repo, "v=0", undefined, "marin", [], undefined, "en").session.instructions).toContain("Never say the agent's written closing lines");
+  });
+});

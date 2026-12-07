@@ -5,6 +5,7 @@
 import type { BoardDb } from "./db.ts";
 import { samePath } from "./paths.ts";
 import type { VoiceLang } from "./voice-context.ts";
+import { journal, startJournal, type TurnKind } from "./voice-journal.ts";
 
 export const VOICE_CALL_EVENT = "voice.call";
 export const DEFAULT_CAP_MIN = 30;
@@ -19,6 +20,13 @@ export const WARN_MS = 15_000;
 /** How long OpenAI has to answer `session.close` with the final usage before the bridge's own count stands. */
 const CLOSE_WAIT_MS = 10_000;
 const ATTACH_WAIT_MS = 10_000;
+/** GPT-Live marks no end of a spoken answer: this long without a word of the voice, and it is over. */
+export const SPOKEN_MS = 2000;
+
+/** « Je regarde », « I'll check »: the voice says it is about to act — which only a delegation does. */
+const ANNOUNCE =
+  /\b(?:je (?:vais |m['’]en vais )?(?:regarde[rs]?|cherche[rs]?|vérifie[rs]?|(?:lui |leur )?demande[rs]?|(?:lui |leur )?pose[rs]? la question|me renseigne[rs]?|jette[rs]? un (?:œil|oeil|coup d['’](?:œil|oeil))|transmet[sz]?|transmettre|voir)|laisse[- ]moi (?:regarder|vérifier|voir|chercher|demander))\b|\b(?:i['’]ll|i will|i['’]m going to|i am going to|let me|lemme)\s+(?:go\s+|just\s+|quickly\s+)?(?:check|look|ask|find out|verify|search|see)\b|\bi['’]m\s+(?:checking|looking|asking|searching|verifying)\b/iu;
+export const announcesAction = (said: string) => ANNOUNCE.test(said);
 
 export interface Sock {
   send(data: string): void;
@@ -49,6 +57,9 @@ interface Call {
   capMin: number;
   lang: VoiceLang;
   sock: Sock;
+  /** Where its journal goes, and whose call it is (voice-journal.ts); none: not journaled. */
+  stateDir?: string;
+  target?: string;
   startedAt: number;
   /** A speech-woken session starts on standby: when the current stretch began, and what the past ones add up to. */
   paused: boolean;
@@ -58,6 +69,13 @@ interface Call {
   closing: boolean;
   stopStandby: () => void;
   stopCap: () => void;
+  /** The turn being said, journaled once whole; `at`: when it began. */
+  heard: { at: number; text: string };
+  spoken: { at: number; text: string };
+  stopSpoken: () => void;
+  /** A delegation came since the voice's last answer ended; the bridge nudged it since the operator last spoke. */
+  delegated: boolean;
+  nudged: boolean;
 }
 
 interface Duration {
@@ -91,8 +109,18 @@ export const capMessage = (capMin: number, lang: VoiceLang = "fr") =>
   lang === "en" ? `Daily limit of ${capMin} voice minutes reached (Settings › Dictation).` : `Plafond de ${capMin} min de voix par jour atteint (Réglages › Dictée).`;
 /** What the bridge says on its own: the first to the voice, the other two on the phone. */
 const SAID = {
-  fr: { warn: "Préviens maintenant : le plafond de minutes du jour est atteint, tu vas raccrocher.", standby: "Appel raccroché après 5 min en veille.", over: "Appel terminé." },
-  en: { warn: "Warn them now: the day's minute limit is reached, you are about to hang up.", standby: "Call ended after 5 min on standby.", over: "Call ended." },
+  fr: {
+    warn: "Préviens maintenant : le plafond de minutes du jour est atteint, tu vas raccrocher.",
+    standby: "Appel raccroché après 5 min en veille.",
+    over: "Appel terminé.",
+    nudge: "Tu viens d'annoncer une action sans la déléguer : délègue-la maintenant, sans rien redire avant.",
+  },
+  en: {
+    warn: "Warn them now: the day's minute limit is reached, you are about to hang up.",
+    standby: "Call ended after 5 min on standby.",
+    over: "Call ended.",
+    nudge: "You just announced an action without delegating it: delegate it now, without saying anything first.",
+  },
 };
 
 export class VoiceCalls {
@@ -116,7 +144,7 @@ export class VoiceCalls {
   }
 
   /** Attaches to the session; false when the sideband cannot be had — a call nothing counts is not opened. */
-  async open({ id, repo, key, db, capMin, lang = "fr" }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang }): Promise<boolean> {
+  async open({ id, repo, key, db, capMin, lang = "fr", stateDir, target }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang; stateDir?: string; target?: string }): Promise<boolean> {
     const sock = this.deps.connect(`wss://api.openai.com/v1/live/sessions/${encodeURIComponent(id)}/attach`, key);
     const attached = await new Promise<boolean>((resolve) => {
       const stop = this.deps.after(ATTACH_WAIT_MS, () => resolve(false));
@@ -129,8 +157,12 @@ export class VoiceCalls {
       return false;
     }
     const now = this.deps.now();
-    const call: Call = { id, repo, db, capMin, lang, sock, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false, stopStandby: () => {}, stopCap: () => {} };
+    const call: Call = {
+      id, repo, db, capMin, lang, sock, stateDir, target, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false,
+      stopStandby: () => {}, stopCap: () => {}, heard: { at: now, text: "" }, spoken: { at: now, text: "" }, stopSpoken: () => {}, delegated: false, nudged: false,
+    };
     this.open_.set(id, call);
+    if (stateDir && target) startJournal(stateDir, id, target, now);
     sock.onmessage = (e) => this.event(call, String(e.data));
     sock.onerror = () => {};
     sock.onclose = () => this.finish(call);
@@ -157,13 +189,56 @@ export class VoiceCalls {
     } catch {}
   }
 
+  /** A delegation's text or an agent's answer, journaled on every open call with this target. */
+  note(target: string, who: TurnKind, text: string): void {
+    for (const c of this.open_.values()) if (c.target === target) this.journal(c, { at: this.deps.now(), who, text });
+  }
+
+  private journal(call: Call, turn: { at: number; who: TurnKind; text: string }): void {
+    if (call.stateDir) journal(call.stateDir, call.id, turn);
+  }
+
+  private flushHeard(call: Call): void {
+    this.journal(call, { ...call.heard, who: "operator" });
+    call.heard.text = "";
+  }
+
+  /** The voice's answer is over: journaled, and an action it announced without delegating gets one nudge. */
+  private spokenOver(call: Call): void {
+    call.stopSpoken();
+    const said = call.spoken.text.trim();
+    call.spoken.text = "";
+    if (!said) return;
+    this.journal(call, { at: call.spoken.at, who: "voice", text: said });
+    const delegated = call.delegated;
+    call.delegated = false;
+    if (call.closing || delegated || call.nudged || !announcesAction(said)) return;
+    call.nudged = true;
+    const content = SAID[call.lang].nudge;
+    this.send(call, { type: "session.instructions.append", event_id: `nudge-${this.deps.now()}`, delegation_id: null, content });
+    this.journal(call, { at: this.deps.now(), who: "nudge", text: content });
+  }
+
   private event(call: Call, raw: string): void {
-    let ev: { type?: string; usage?: { active_seconds?: number; paused_seconds?: number } };
+    let ev: { type?: string; delta?: string; usage?: { active_seconds?: number; paused_seconds?: number } };
     try {
       ev = JSON.parse(raw);
     } catch {
       return;
     }
+    const now = this.deps.now();
+    if (ev.type === "session.input_transcript.delta" && ev.delta) {
+      if (call.spoken.text) this.spokenOver(call); // cut off: what it said so far is its answer
+      // A new turn of the operator's: it may be nudged once more.
+      if (!call.heard.text) Object.assign(call, { heard: { at: now, text: "" }, nudged: false });
+      call.heard.text += ev.delta;
+    } else if (ev.type === "session.output_transcript.delta" && ev.delta) {
+      if (call.heard.text) this.flushHeard(call);
+      if (!call.spoken.text) call.spoken.at = now;
+      call.spoken.text += ev.delta;
+      call.stopSpoken();
+      call.stopSpoken = this.deps.after(SPOKEN_MS, () => this.spokenOver(call));
+    } else if (ev.type === "session.delegation.created") call.delegated = true;
     if (ev.type === "session.paused") this.standby(call, true);
     else if (ev.type === "session.resumed" || (call.paused && ACTIVITY.has(ev.type ?? ""))) this.standby(call, false);
     else if (ev.type === "session.closed") this.finish(call, ev.usage);
@@ -207,6 +282,9 @@ export class VoiceCalls {
     this.open_.delete(call.id);
     call.stopStandby();
     call.stopCap();
+    call.closing = true;
+    this.spokenOver(call);
+    if (call.heard.text) this.flushHeard(call);
     this.stretch(call);
     const seconds = (given: number | undefined, mine: number) => Math.round(given ?? mine / 1000);
     call.db.recordEvent(`repo:${call.repo}`, VOICE_CALL_EVENT, {
