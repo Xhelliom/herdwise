@@ -4,3 +4,7 @@
 {"v":1,"hlc":"1796675445772.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Push : l app renvoie ou refait son abonnement quand le bridge l a perdu","status":"backlog"},"ts":1796675161564}}
 {"v":1,"hlc":"1796675445772.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"72bbe217-bc86-4e02-b4dc-6b7b4b93beb0"}}
 {"v":1,"hlc":"1796675445615.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796675456485.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/push-l-app-renvoie-ou-refait-son-abonnement-quan"}}
+{"v":1,"hlc":"1796675456485.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796675456485.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796675455079}}
+{"v":1,"hlc":"1796675456485.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.template","payload":{"templateId":"5e3b234d-683c-437d-a829-a57c2229d397","name":"Bug fix","key":"fix","kind":"claude","args":["--model","sonnet"],"model":"sonnet"},"ts":1796675456003}}
