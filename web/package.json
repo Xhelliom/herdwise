@@ -1,6 +1,6 @@
 {
   "name": "herdwise-web",
-  "version": "0.398.2",
+  "version": "0.399.0",
   "private": true,
   "license": "MIT",
   "type": "module",

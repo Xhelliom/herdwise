@@ -9,6 +9,62 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [0.399.0] - 2026-12-07
+
+### Added
+
+- Playable demo on GitHub Pages (`/herdwise/demo/`): the real app on an invented project, its API answered in the browser, writes kept in memory (5a095bc)
+- Live calls keep a local journal (both sides, each delegation and answer), shown in Settings › Dictation, deleted after 7 days (2126d1f)
+- When the voice announces an action ("I'll check") without delegating it, the bridge nudges it once to delegate (2126d1f)
+- The voice follows the app's language (English or French): live call, hang-up and nudge phrases, voice samples, read-aloud and dictation. (2efb298)
+- Fresh install: the help drawer opens once with a welcome and three self-ticking first steps (add a project, phone, start an orchestrator); it never starts the agent and does not reopen once closed (61659db)
+- Note: « phone » ticks when a device is registered for notifications (`push.devices > 0`), a proxy for « seen by the tailnet » (61659db)
+- Settings → Updates: an always-visible “Update to the latest verified code” button that lands on main's newest green-CI commit, released or not, with how many commits main is ahead (6cdd606)
+- `scripts/try-fresh-install.sh`: a blank-machine install that stays up, to open as a newcomer on `:8789`; `--stop` removes it (ab1ba07)
+- `scripts/install.sh`: one-command install (prerequisite check, Bun, plugin, setup), with a `--local` trial mode without Tailscale (35e907c)
+- "Open Herdwise" action: opens the app in the default browser (35e907c)
+- Optional herdr-app panel install from the installer (35e907c)
+- `scripts/test-fresh-install.sh` and the weekly *Fresh install* workflow: the install replayed in a blank Debian container (6597024)
+- Project view: “View the phase” in “Waiting for you” opens the phase to validate (lots, cards, status, PR, tests to do), with “Validate this phase” in it (d3a2b11)
+
+### Changed
+
+- With the app in English, dictation now expects English; in French it still detects the language. (2efb298)
+- Home tab: the kelpie head loses its headset, gains an eye and a drawn jaw (56e888d)
+- New Herdwise logo: app icons, favicon and the in-app mark replace the collie drawing (bb1e147)
+- Home tab: a line-drawn kelpie head replaces the generic dog icon, still the connection mark (f5cae08)
+- The orchestrator speaks with the kelpie’s detailed head: live call, its panel and its chat (f5cae08)
+- The orchestrator button shows the kelpie's head as a round avatar instead of the robot (f47c3e1)
+- Home tab icon redrawn: a dog's head in profile, two pointed ears and a muzzle (f47c3e1)
+- Orchestrator button: a blue arc turns round the avatar while it works (fixed ring under reduced motion), replacing the pulse and the blue bar (11e0ee8)
+- The Herdwise mascot is a red kelpie with a yellow headset: its head replaces the three-dot C on the app icons, favicon and wordmark (1c5d8cf)
+- Loading and reconnecting show the kelpie galloping (still under reduced motion, greyed head when the connection is lost) (1c5d8cf)
+- Loading and reconnecting now animate the Herdwise logo; the galloping collie is gone (ba71aa2)
+- Collie Board is now Herdwise: app, docs, plugin id `herdr.herdwise`, systemd unit `herdwise`, skill and MCP server `herdwise` (6288372)
+- Settings are `HERDWISE_*`; `COLLIE_BOARD_*` still read, with a deprecation warning (6288372)
+- Agents send `x-herdwise-pane`; `x-collie-pane` still accepted (6288372)
+- The update migrates an existing install: config, `.env` and data move to the new names, links left at the old paths (6288372)
+- Lot: each card enters the lot branch as one readable commit (conventional title + why/what) (69ffa38)
+- A lot PR of several cards merges by rebase; a single card squashes under a human message (69ffa38)
+- Rebase merge disallowed on the repo: falls back to squash, noted on the card, no failure (69ffa38)
+- At most one release a day, grouping the waiting changes; `CHANGELOG.md` now starts at 0.390.0 (21e9f78)
+- "Waiting for you": validate and view buttons share one row under the phase; the acceptance list link is plain text. (4ebb20a)
+- Plugin description (shown in the Herdr marketplace) now says what Herdwise does today. (edfdabd)
+- Orchestrator drawer: the header's kelpie with its blue working ring replaces the separate signal and the visible name. (d19c106)
+- The orchestrator drawer has a single header row: no more duplicated title, more room for the thread. (9563354)
+- A phase panel on the Project page shows 10 cards, the rest behind « See N more ». (2e739c1)
+
+### Fixed
+
+- The voice no longer speaks the orchestrator's written closing lines ("Nothing, I've got it", "Waiting on you: …", "Action needed") (2126d1f)
+- The scheduled release publishes the newest green commit of main, waits up to 30 min for a running CI, and says in the job summary why a day had nothing to release (315e27f)
+- A short network loss no longer replaces the page with the error screen: a fetch aborted by the browser (not by the router) is an outage, shown as "Reconnecting…" on the same page (8ae7b23)
+- Settings: the bottom of every tab no longer slides under the tab bar on a phone (6cdd606)
+- A button offered by an agent now fires on the first tap even while the composer is open (it no longer takes the focus away first). (4a3b8c8)
+- Rollback guard now refuses only releases up to 0.398.2 (last Collie Board), so 0.399.0 and later can be rolled back to (59fe24f)
+- `setup` no longer crashes without Tailscale when a `.env` exists (unbound variable under `set -u`) (6597024)
+- Installer: checks `unzip` (Bun's installer needs it), confirms the plugin install without a pipe-eaten stdin, waits for each plugin action and prints its log on failure, `open` without a browser is not a failure (6597024)
+
 ## [0.398.2] - 2026-12-05
 
 ### Added
