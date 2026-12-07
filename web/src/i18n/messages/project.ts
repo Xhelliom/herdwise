@@ -655,6 +655,8 @@ export const project = defineMessages({
   "lot.tag.next": { en: "Next", fr: "Ensuite" },
   "lot.tag.empty": { en: "Empty", fr: "Vides" },
   "lot.cards": { en: { one: "{count} card", other: "{count} cards" }, fr: { one: "{count} carte", other: "{count} cartes" } },
+  "lot.cardsMore": { en: { one: "See {count} more", other: "See {count} more" }, fr: { one: "Voir {count} autre", other: "Voir les {count} autres" } },
+  "lot.cardsLess": { en: "Show less", fr: "Réduire" },
   "lot.more": { en: "More actions on lot {name}", fr: "Plus d'actions sur le lot {name}" },
   "lot.delete": { en: "Delete lot {name}", fr: "Supprimer le lot {name}" },
   "lot.deleteConfirm": { en: "Tap again to delete", fr: "Toucher encore pour supprimer" },
