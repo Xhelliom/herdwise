@@ -41,6 +41,8 @@ interface SheetShellProps {
   title?: string;
   /** Optional action(s) rendered in the header, to the left of the close (✕) button. */
   headerAction?: React.ReactNode;
+  /** Takes the visible title's place in the header row; `title` stays for screen readers. */
+  header?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
@@ -54,6 +56,7 @@ function SheetShell({
   direction,
   title,
   headerAction,
+  header,
   footer,
   children,
   className,
@@ -132,9 +135,10 @@ function SheetShell({
                 <GrabHandle />
               </div>
             )}
-            <div className="flex items-center justify-between">
-              <Drawer.Title className="text-sm font-semibold">{title}</Drawer.Title>
-              <div className="flex items-center gap-1">
+            <div className="flex items-center justify-between gap-1">
+              <Drawer.Title className={header ? "sr-only" : "text-sm font-semibold"}>{title}</Drawer.Title>
+              {header}
+              <div className="flex shrink-0 items-center gap-1">
                 {headerAction}
                 <Drawer.Close asChild>
                   <Button variant="ghost" size="icon" className="size-8" aria-label={t("common.close")}>
@@ -171,6 +175,8 @@ interface BottomSheetProps {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** Takes the visible title's place in the header row (the drag zone); `title` stays for screen readers. */
+  header?: React.ReactNode;
   /** Pinned below the scroller — a form's confirm action goes here, not at the end of the body. */
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -186,7 +192,7 @@ interface BottomSheetProps {
 //
 // The breakpoint is a matchMedia read, not a CSS class, because `direction` is a prop Vaul uses to
 // pick the drag axis and the enter/exit transform — CSS can't switch that.
-export function BottomSheet({ open, onClose, title, footer, children, className, initialFocus }: BottomSheetProps) {
+export function BottomSheet({ open, onClose, title, header, footer, children, className, initialFocus }: BottomSheetProps) {
   const desktop = useIsDesktop();
   return (
     <SheetShell
@@ -194,6 +200,7 @@ export function BottomSheet({ open, onClose, title, footer, children, className,
       onClose={onClose}
       direction={desktop ? "right" : "bottom"}
       title={title}
+      header={header}
       footer={footer}
       initialFocus={initialFocus}
       // No top border: the panel already reads as a separate surface against the dimmed backdrop, and

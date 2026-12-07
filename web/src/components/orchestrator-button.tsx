@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { KelpieAvatar } from "@/components/kelpie";
-import { OrchestratorPanel } from "@/components/orchestrator-panel";
-import { BottomSheet } from "@/components/ui/sheet";
+import { OrchestratorPanel, OrchestratorSheet } from "@/components/orchestrator-panel";
 import { useT } from "@/i18n";
 import { fetchOrchestrator, type OrchestratorState } from "@/lib/board";
 import { orchestratorConversation } from "@/lib/board-loaders";
@@ -90,21 +89,19 @@ export function OrchestratorButton({
         )}
       </button>
       {own && (
-        <BottomSheet open={open} onClose={() => setOpen(false)} title={t("orch.title")} className="h-[94dvh] max-h-[94dvh]">
-          <div className="flex h-full min-h-0 flex-col">
-            {open && !view?.full && <p className="p-4 text-sm text-muted-foreground">…</p>}
-            {open && view?.full && (
-              <OrchestratorPanel
-                repo={repo}
-                state={view.orchestrator}
-                entries={view.orchestratorEntries}
-                memory={view.orchestratorMemory}
-                onLeave={() => setOpen(false)}
-                onChanged={refresh}
-              />
-            )}
-          </div>
-        </BottomSheet>
+        <OrchestratorSheet open={open} onClose={() => setOpen(false)} hasRow={Boolean(view?.full && view.orchestrator?.paneId)}>
+          {open && !view?.full && <p className="p-4 text-sm text-muted-foreground">…</p>}
+          {open && view?.full && (
+            <OrchestratorPanel
+              repo={repo}
+              state={view.orchestrator}
+              entries={view.orchestratorEntries}
+              memory={view.orchestratorMemory}
+              onLeave={() => setOpen(false)}
+              onChanged={refresh}
+            />
+          )}
+        </OrchestratorSheet>
       )}
     </>
   );

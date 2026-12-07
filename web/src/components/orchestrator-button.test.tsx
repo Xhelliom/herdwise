@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -46,5 +46,24 @@ describe("OrchestratorButton (outside Project)", () => {
     expect(ring).toHaveClass("animate-spin", "motion-reduce:animate-none", "motion-reduce:border-signal-working");
     expect(btn.querySelector("[role=status], [data-status]")).toBeNull();
     expect(btn).toHaveTextContent("Working");
+  });
+
+  it("shows one header row in the drawer: the panel's, with the title kept for screen readers", async () => {
+    server.use(
+      http.get("*/api/orchestrator", () => HttpResponse.json({ paneId: "w1:p2", running: true, working: false })),
+      http.get("*/api/panes/*", () => HttpResponse.json({ available: false })),
+    );
+    mount();
+    await userEvent.click(await screen.findByRole("button", { name: "Open the orchestrator chat" }));
+    const menu = await screen.findByRole("button", { name: "Orchestrator actions" });
+    const dialog = screen.getByRole("dialog", { name: "Orchestrator" });
+    expect(screen.getByRole("heading", { name: "Orchestrator" })).toHaveClass("sr-only");
+    // The row sits in the drag zone, outside the no-drag body, beside the ✕.
+    expect(menu.closest("[data-vaul-no-drag]")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open full screen" }).closest("[data-vaul-no-drag]")).toBeNull();
+    await userEvent.click(menu);
+    expect(screen.getByRole("menu")).toHaveAttribute("data-vaul-no-drag");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
   });
 });

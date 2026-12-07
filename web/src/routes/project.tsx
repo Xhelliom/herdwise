@@ -13,7 +13,7 @@ import { BottomSheet } from "@/components/ui/sheet";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { usePanelWidth } from "@/hooks/use-panel-width";
 import { useIsDesktop } from "@/hooks/use-media-query";
-import { OrchestratorPanel } from "@/components/orchestrator-panel";
+import { OrchestratorPanel, OrchestratorSheet } from "@/components/orchestrator-panel";
 import { ScopeCost } from "@/components/scope-cost";
 import { ProjectOpen } from "@/components/project-open";
 import { MigrateAllHc } from "@/components/migrate-hc-button";
@@ -864,14 +864,9 @@ export function ProjectRoute() {
           {filterChips}
         </div>
       </BottomSheet>
-      {/* A definite height, so the thread scrolls INSIDE the sheet and the composer stays pinned: with
-          the height left to the content the sheet was half-empty on a short thread and, on a long one,
-          scrolled as a whole with the composer below the fold. */}
-      <BottomSheet open={chatOpen} onClose={() => setChatOpen(false)} title={t("orch.title")} className="h-[94dvh] max-h-[94dvh]">
-        <div className="flex h-full min-h-0 flex-col">
-          <OrchestratorPanel repo={repo} state={data.orchestrator} entries={data.orchestratorEntries ?? []} memory={data.orchestratorMemory} deliverables={deliverables} initialDraft={chatDraft} key={chatDraft} onLeave={() => setChatOpen(false)} />
-        </div>
-      </BottomSheet>
+      <OrchestratorSheet open={chatOpen} onClose={() => setChatOpen(false)} hasRow={Boolean(repo && data.orchestrator?.paneId)}>
+        <OrchestratorPanel repo={repo} state={data.orchestrator} entries={data.orchestratorEntries ?? []} memory={data.orchestratorMemory} deliverables={deliverables} initialDraft={chatDraft} key={chatDraft} onLeave={() => setChatOpen(false)} />
+      </OrchestratorSheet>
     </div>
   );
 }
