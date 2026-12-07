@@ -9,16 +9,21 @@ import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { PANE_HEADER, type BoardContext } from "./board-routes.ts";
+import { langOf, type VoiceLang } from "./voice-context.ts";
 
 export interface Transcriber {
   id: string;
   available(): boolean;
-  transcribe(wav: Uint8Array): Promise<string>;
+  transcribe(wav: Uint8Array, lang?: VoiceLang): Promise<string>;
 }
 
 const BINARIES = ["whisper-cli", "whisper-cpp"];
 const MODEL_DIRS = [join(homedir(), ".local/share/herdwise/models"), join(homedir(), ".local/share/loquivox/models")];
-const PROMPT = "git, pull request, merge, lot, carte, Herdwise";
+/** French keeps whisper's own detection, as before; an English app pins English. */
+export const WHISPER: Record<VoiceLang, { language: string; prompt: string }> = {
+  fr: { language: "auto", prompt: "git, pull request, merge, lot, carte, Herdwise" },
+  en: { language: "en", prompt: "git, pull request, merge, run, card, Herdwise" },
+};
 const MAX_WAV_BYTES = 32 * 1024 * 1024; // ~16 min of 16 kHz mono
 const WHISPER_TIMEOUT_MS = 120_000;
 
@@ -87,7 +92,7 @@ export function cleanTranscript(raw: string): string {
 export const whisperCpp: Transcriber = {
   id: "whisper.cpp",
   available: () => !!BINARIES.some((b) => Bun.which(b)) && !!findModel(),
-  async transcribe(wav) {
+  async transcribe(wav, lang = "fr") {
     const bin = BINARIES.map((b) => Bun.which(b)).find(Boolean);
     const model = findModel();
     if (!bin || !model) throw new Error("whisper.cpp unavailable");
@@ -95,7 +100,7 @@ export const whisperCpp: Transcriber = {
     try {
       const file = join(dir, "in.wav");
       await writeFile(file, wav);
-      const proc = Bun.spawn([bin, "-m", model, "-f", file, "-l", "auto", "-nt", "-np", "--prompt", PROMPT], {
+      const proc = Bun.spawn([bin, "-m", model, "-f", file, "-l", WHISPER[lang].language, "-nt", "-np", "--prompt", WHISPER[lang].prompt], {
         stdout: "pipe",
         stderr: "ignore",
         timeout: WHISPER_TIMEOUT_MS,
@@ -137,7 +142,7 @@ export async function handleTranscribeRoute(
   const wav = new Uint8Array(await req.arrayBuffer());
   if (wav.length < 44 || wav.length > MAX_WAV_BYTES) return ctx.text("bad audio", 400);
   try {
-    return ctx.json({ text: await serial(() => engine.transcribe(wav)) });
+    return ctx.json({ text: await serial(() => engine.transcribe(wav, langOf(new URL(req.url).searchParams.get("lang")))) });
   } catch {
     return ctx.text("transcription failed", 500);
   }

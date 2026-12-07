@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { BoardDb } from "./db.ts";
 import { orchestratorLabel } from "./orchestrator.ts";
 import { handleVoiceRoute, liveSessionBody, vocalLine } from "./voice-live.ts";
-import { changeVoiceSelf, loadVoiceSelf, MAX_DRAWER, MAX_MEMORY, type VoiceSelf } from "./voice-persona.ts";
+import { voiceNotes, changeVoiceSelf, loadVoiceSelf, MAX_DRAWER, MAX_MEMORY, type VoiceSelf } from "./voice-persona.ts";
 
 const state = mkdtempSync(join(tmpdir(), "persona-"));
 const repo = join(state, "app");
@@ -314,4 +314,20 @@ describe("hanging up by voice", () => {
       Date.now = () => now() + 121_000;
       expect((await raccroche("ok merci").finally(() => (Date.now = now))).confirm).toBe(true);
     });
+});
+
+describe("the app's language", () => {
+  const notes = (lang: "en" | "fr") => voiceNotes({ key: "k", stateDir: state, project: "app", text: "call me Sam", talk: "", lang });
+
+  it("briefs the note-taker and confirms in that language", async () => {
+    for (const [lang, prompt, tool, said] of [
+      ["en", "You keep the notes", "Hangs up THIS call", "I've noted that in my memory."],
+      ["fr", "Tu tiens les notes", "Raccroche CET appel", "C'est noté dans ma mémoire."],
+    ] as const) {
+      const seen = model([["write_memory", { text: "likes it short" }]]) as unknown as { messages: { content: string }[]; tools: object[] }[];
+      expect((await notes(lang)).say).toBe(said);
+      expect(seen[0]!.messages[0]!.content).toContain(prompt);
+      expect(JSON.stringify(seen[0]!.tools)).toContain(tool);
+    }
+  });
 });

@@ -36,7 +36,7 @@ formerly Collie Board, born as a fork of [AltanS/collie](https://github.com/Alta
 
 1. **Orchestrator** — one agent per project that you talk to: it reads the board and prepares cards, phases, batches and the roadmap.
 2. **Project** — a roadmap (vision, steps, later ideas), phases that group cards, and goals you declare reached.
-3. **GPT Live** — a live voice call with the orchestrator or any agent (needs your own paid OpenAI key; the voice speaks French today).
+3. **GPT Live** — a live voice call with the orchestrator or any agent (needs your own paid OpenAI key; the voice speaks English or French, following the app's language).
 4. **Autonomy** — off by default; allow it per project and the orchestrator launches the next planned batch itself, within your limits.
 5. **Batches** — pick a set of cards: each gets its own git worktree and agent, a lead agent checks the work and PRs are opened; it halts to you when stuck.
 6. **Collaboration** — opt in per repository to share its board with other people through git, with profiles, assignees, discussions and mentions.

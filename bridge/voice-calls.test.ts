@@ -134,3 +134,13 @@ describe("plafond du jour", () => {
     expect(r.types()).toContain("session.close");
   });
 });
+
+it("prévient et explique la fin dans la langue de l'appel", async () => {
+  for (const [lang, warn, notice] of [["en", "Warn them now", "Daily limit of 1 voice minutes"], ["fr", "Préviens maintenant", "Plafond de 1 min"]] as const) {
+    const r = rig();
+    await r.calls.open({ id: lang, repo: "/r", key: "k", db: r.db, capMin: 1, lang });
+    r.advance(60_000);
+    expect(JSON.stringify(r.sent)).toContain(warn);
+    expect(r.calls.ended(lang)).toContain(notice);
+  }
+});

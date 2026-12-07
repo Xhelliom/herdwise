@@ -4,6 +4,7 @@
 
 import type { BoardDb } from "./db.ts";
 import { samePath } from "./paths.ts";
+import type { VoiceLang } from "./voice-context.ts";
 
 export const VOICE_CALL_EVENT = "voice.call";
 export const DEFAULT_CAP_MIN = 30;
@@ -46,6 +47,7 @@ interface Call {
   repo: string;
   db: BoardDb;
   capMin: number;
+  lang: VoiceLang;
   sock: Sock;
   startedAt: number;
   /** A speech-woken session starts on standby: when the current stretch began, and what the past ones add up to. */
@@ -85,7 +87,13 @@ export function voiceCost(db: BoardDb, repo: string, since: number): (Duration &
   return { activeSeconds, pausedSeconds, usd };
 }
 
-export const capMessage = (capMin: number) => `Plafond de ${capMin} min de voix par jour atteint (Réglages › Dictée).`;
+export const capMessage = (capMin: number, lang: VoiceLang = "fr") =>
+  lang === "en" ? `Daily limit of ${capMin} voice minutes reached (Settings › Dictation).` : `Plafond de ${capMin} min de voix par jour atteint (Réglages › Dictée).`;
+/** What the bridge says on its own: the first to the voice, the other two on the phone. */
+const SAID = {
+  fr: { warn: "Préviens maintenant : le plafond de minutes du jour est atteint, tu vas raccrocher.", standby: "Appel raccroché après 5 min en veille.", over: "Appel terminé." },
+  en: { warn: "Warn them now: the day's minute limit is reached, you are about to hang up.", standby: "Call ended after 5 min on standby.", over: "Call ended." },
+};
 
 export class VoiceCalls {
   // shortcut: open calls are memory only — a bridge restart mid-call loses that call's count.
@@ -108,7 +116,7 @@ export class VoiceCalls {
   }
 
   /** Attaches to the session; false when the sideband cannot be had — a call nothing counts is not opened. */
-  async open({ id, repo, key, db, capMin }: { id: string; repo: string; key: string; db: BoardDb; capMin: number }): Promise<boolean> {
+  async open({ id, repo, key, db, capMin, lang = "fr" }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang }): Promise<boolean> {
     const sock = this.deps.connect(`wss://api.openai.com/v1/live/sessions/${encodeURIComponent(id)}/attach`, key);
     const attached = await new Promise<boolean>((resolve) => {
       const stop = this.deps.after(ATTACH_WAIT_MS, () => resolve(false));
@@ -121,7 +129,7 @@ export class VoiceCalls {
       return false;
     }
     const now = this.deps.now();
-    const call: Call = { id, repo, db, capMin, sock, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false, stopStandby: () => {}, stopCap: () => {} };
+    const call: Call = { id, repo, db, capMin, lang, sock, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false, stopStandby: () => {}, stopCap: () => {} };
     this.open_.set(id, call);
     sock.onmessage = (e) => this.event(call, String(e.data));
     sock.onerror = () => {};
@@ -176,7 +184,7 @@ export class VoiceCalls {
 
   private armStandby(call: Call): void {
     call.stopStandby();
-    call.stopStandby = call.paused ? this.deps.after(STANDBY_HANGUP_MS, () => this.hangUp(call.id, "Appel raccroché après 5 min en veille.")) : () => {};
+    call.stopStandby = call.paused ? this.deps.after(STANDBY_HANGUP_MS, () => this.hangUp(call.id, SAID[call.lang].standby)) : () => {};
   }
 
   /** The calls open at once share what is left of the day: re-armed whenever one opens or closes. */
@@ -188,8 +196,8 @@ export class VoiceCalls {
       call.stopCap = this.deps.after(Math.max(0, left - WARN_MS), () => {
         call.closing = true;
         // shortcut: a session on standby may not speak this; the phone shows the reason either way.
-        this.send(call, { type: "session.commentary.append", delegation_id: null, content: "Préviens maintenant : le plafond de minutes du jour est atteint, tu vas raccrocher." });
-        call.stopCap = this.deps.after(Math.min(left, WARN_MS), () => this.hangUp(call.id, capMessage(call.capMin)));
+        this.send(call, { type: "session.commentary.append", delegation_id: null, content: SAID[call.lang].warn });
+        call.stopCap = this.deps.after(Math.min(left, WARN_MS), () => this.hangUp(call.id, capMessage(call.capMin, call.lang)));
       });
     }
   }
@@ -205,7 +213,7 @@ export class VoiceCalls {
       activeSeconds: seconds(usage?.active_seconds, call.activeMs),
       pausedSeconds: seconds(usage?.paused_seconds, call.pausedMs),
     });
-    if (!this.why.has(call.id)) this.why.set(call.id, "Appel terminé.");
+    if (!this.why.has(call.id)) this.why.set(call.id, SAID[call.lang].over);
     try {
       call.sock.close();
     } catch {}

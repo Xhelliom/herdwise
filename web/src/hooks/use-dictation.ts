@@ -3,7 +3,7 @@ import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
-import { useT } from "@/i18n";
+import { getLocale, useT } from "@/i18n";
 import { dictationPrefs, rms, silenceDetector } from "@/lib/dictation-vad";
 import { encodeWav } from "@/lib/wav";
 
@@ -26,7 +26,7 @@ const post = async (url: string, body: BodyInit): Promise<{ text?: string; id?: 
 };
 
 async function transcribe(wav: Uint8Array, final: boolean): Promise<string> {
-  const res = await fetch(`/api/transcribe${final ? "?final=1" : ""}`, { method: "POST", headers: { "content-type": "audio/wav" }, body: wav as BodyInit });
+  const res = await fetch(`/api/transcribe?lang=${getLocale()}${final ? "&final=1" : ""}`, { method: "POST", headers: { "content-type": "audio/wav" }, body: wav as BodyInit });
   if (!res.ok) throw new Error(String(res.status));
   return ((await res.json()) as { text: string }).text;
 }
@@ -124,7 +124,7 @@ export function useDictation(onFinal: (text: string) => void) {
     };
     /** Sends what was said since the last push; resolves to the segment's running text. */
     const push = async (s: Segment, final: boolean): Promise<string> => {
-      s.sid ??= (await post("/api/transcribe/stream", "")).id!;
+      s.sid ??= (await post(`/api/transcribe/stream?lang=${getLocale()}`, "")).id!;
       const fresh = s.chunks.slice(s.sent);
       s.sent = s.chunks.length;
       // PCM16 at 24 kHz is what Realtime takes: the WAV encoder resamples, its 44-byte header is dropped.

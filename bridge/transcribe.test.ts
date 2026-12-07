@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { cleanTranscript, findModel, handleTranscribeRoute, type Transcriber } from "./transcribe.ts";
+import { cleanTranscript, findModel, handleTranscribeRoute, WHISPER, type Transcriber } from "./transcribe.ts";
 
 const ctx = {
   guard: () => null,
@@ -31,5 +31,15 @@ describe("transcribe", () => {
       new Request("http://x/api/transcribe/models/download", { method: "POST", headers, body: JSON.stringify({ name }) });
     expect((await handleTranscribeRoute("/api/transcribe/models/download", mk({ "x-herdwise-pane": "p1" }, "tiny"), ctx))!.status).toBe(403);
     expect((await handleTranscribeRoute("/api/transcribe/models/download", mk({}, "../evil"), ctx))!.status).toBe(400);
+  });
+});
+
+describe("the app's language", () => {
+  it("reaches the engine; French keeps whisper's own detection", async () => {
+    const got: unknown[] = [];
+    const engine: Transcriber = { id: "fake", available: () => true, transcribe: async (_, lang) => (got.push(lang), "") };
+    for (const q of ["?lang=en", "?lang=fr", ""]) await handleTranscribeRoute("/api/transcribe", new Request(`http://x/api/transcribe${q}`, { method: "POST", body: new Uint8Array(100) }), ctx, engine);
+    expect(got).toEqual(["en", "fr", "fr"]);
+    expect([WHISPER.en.language, WHISPER.fr.language]).toEqual(["en", "auto"]);
   });
 });

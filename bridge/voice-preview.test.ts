@@ -34,7 +34,7 @@ const socket = (heard: string) => () => {
   queueMicrotask(() => sock.onopen?.());
   return sock;
 };
-const listen = (body: object, heard = SAMPLE) =>
+const listen = (body: object, heard = SAMPLE.fr) =>
   handleVoicePreview("/api/voice/preview", new Request("http://x/api/voice/preview", { method: "POST", body: JSON.stringify(body) }), ctx, { connect: socket(heard), tickMs: 2, quietMs: 10, capMs: 200 });
 
 describe("voice preview", () => {
@@ -44,12 +44,19 @@ describe("voice preview", () => {
     const bytes = (await first!.arrayBuffer()).byteLength;
     expect(bytes).toBeGreaterThanOrEqual(4800);
     expect(sent[0].session.audio.output.voice).toBe("brise");
-    expect(sent.find((e) => e.type === "session.instructions.append").content).toContain(SAMPLE);
+    expect(sent.find((e) => e.type === "session.instructions.append").content).toContain(SAMPLE.fr);
     expect(sent.at(-1).type).toBe("session.close");
     const again = await listen({ kind: "live", voice: "brise" });
     expect((await again!.arrayBuffer()).byteLength).toBe(bytes);
     expect(opened).toBe(1);
     expect(readFileSync(join(dir, "voice-previews", "live-brise.pcm")).length).toBe(bytes);
+  });
+  it("records an English sample apart from the French one", async () => {
+    sent = [];
+    expect((await listen({ kind: "live", voice: "brise", lang: "en" }, SAMPLE.en))!.status).toBe(200);
+    expect(sent[0].session.instructions).toContain("in English");
+    expect(sent.find((e) => e.type === "session.instructions.append").content).toContain(SAMPLE.en);
+    expect(readFileSync(join(dir, "voice-previews", "live-brise-en.pcm")).length).toBeGreaterThan(0);
   });
   it("shares one generation between two taps", async () => {
     opened = 0;

@@ -25,7 +25,8 @@ describe("openai read-aloud", () => {
     let push!: ReadableStreamDefaultController<Uint8Array>;
     const body = new ReadableStream<Uint8Array>({ start: (c) => void (push = c) });
     vi.stubGlobal("AudioContext", FakeAudio);
-    vi.stubGlobal("fetch", async () => new Response(body));
+    let sent = "";
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => ((sent = String(init.body)), new Response(body)));
     const reading = toggleSpeak("a", "Bonjour", { code: "code", table: "table" });
     const first = new Uint8Array(9601);
     first[9600] = 0x00;
@@ -35,5 +36,6 @@ describe("openai read-aloud", () => {
     push.close();
     await reading;
     expect(started[1]).toEqual([0.5]);
+    expect(JSON.parse(sent).lang).toBe("en");
   });
 });

@@ -1,13 +1,19 @@
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setPreference } from "@/i18n";
 import { addTickPull } from "@/lib/tick";
 import { startLiveCall } from "@/lib/voice-live";
 import { server } from "@/test/setup";
 
 vi.mock("@/lib/tick", () => ({ addTickPull: vi.fn(() => () => {}) }));
 
-afterEach(() => vi.unstubAllGlobals());
+// Les scénarios ci-dessous sont dits en français.
+beforeEach(() => setPreference("fr"));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setPreference("en");
+});
 
 describe("micro coupé pendant l'appel", () => {
   it("coupe la piste et envoie session.input_audio.mute puis unmute à GPT-Live", async () => {
@@ -357,6 +363,75 @@ describe("écran allumé pendant l'appel", () => {
     if (request) stubWakeLock(request);
     const call = await start();
     visibility("visible");
+    call.hangUp();
+  });
+});
+
+describe("la langue de l'appel", () => {
+  it.each([
+    ["en", "See you!", "\nOperator: yes"],
+    ["fr", "À plus !", "\nOpérateur : yes"],
+  ] as const)("%s : part avec l'ouverture et chaque demande, et la voix prend congé dans cette langue", async (lang, bye, talk) => {
+    setPreference(lang);
+    const bodies: { lang?: string; talk?: string }[] = [];
+    const sent: { content?: string }[] = [];
+    let dc: { onmessage?: (e: { data: string }) => void } = {};
+    vi.stubGlobal("Audio", class {});
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ enabled: true, stop: () => {} }] }) } });
+    vi.stubGlobal(
+      "RTCPeerConnection",
+      class {
+        addTrack() {}
+        createDataChannel = () => (dc = { readyState: "open", send: (s: string) => void sent.push(JSON.parse(s)) } as typeof dc);
+        createOffer = async () => ({ sdp: "o" });
+        setLocalDescription = async () => {};
+        setRemoteDescription = async () => {};
+        close() {}
+      },
+    );
+    server.use(
+      http.post("*/api/voice/session", async ({ request }) => (bodies.push((await request.json()) as object), HttpResponse.json({ sdp: "a", call: "c" }))),
+      http.get("*/api/voice/replies", () => HttpResponse.json({ cursor: 0, replies: [] })),
+      http.post("*/api/voice/ask", async ({ request }) => (bodies.push((await request.json()) as object), HttpResponse.json({ ok: true, hangup: true }))),
+      http.post("*/api/voice/hangup", () => HttpResponse.json({})),
+    );
+    const call = await startLiveCall({ repo: "/g/app" }, { onLine: () => {}, onLive: () => {}, onStandby: () => {}, onThinking: () => {}, onEnd: () => {} });
+    dc.onmessage!({ data: JSON.stringify({ type: "session.input_transcript.delta", delta: "yes" }) });
+    dc.onmessage!({ data: JSON.stringify({ type: "session.delegation.created", delegation: { id: "d" } }) });
+    await vi.waitFor(() => expect(sent.map((e) => e.content)).toContain(bye), { timeout: 4000 });
+    expect(bodies.map((b) => b.lang)).toEqual([lang, lang]);
+    expect(bodies[1]!.talk).toBe(talk);
+    call.hangUp();
+  });
+});
+
+describe("un au revoir anglais que la voix ne délègue pas", () => {
+  it("est soumis au bridge", async () => {
+    setPreference("en");
+    const asks: { text: string; ending?: boolean }[] = [];
+    let dc: { onmessage?: (e: { data: string }) => void } = {};
+    vi.stubGlobal("Audio", class {});
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ enabled: true, stop: () => {} }] }) } });
+    vi.stubGlobal(
+      "RTCPeerConnection",
+      class {
+        addTrack() {}
+        createDataChannel = () => (dc = { readyState: "open", send: () => {} } as typeof dc);
+        createOffer = async () => ({ sdp: "o" });
+        setLocalDescription = async () => {};
+        setRemoteDescription = async () => {};
+        close() {}
+      },
+    );
+    server.use(
+      http.post("*/api/voice/session", () => HttpResponse.json({ sdp: "a", call: "c" })),
+      http.get("*/api/voice/replies", () => HttpResponse.json({ cursor: 0, replies: [] })),
+      http.post("*/api/voice/ask", async ({ request }) => (asks.push((await request.json()) as { text: string }), HttpResponse.json({}))),
+      http.post("*/api/voice/hangup", () => HttpResponse.json({})),
+    );
+    const call = await startLiveCall({ repo: "/g/app" }, { onLine: () => {}, onLive: () => {}, onStandby: () => {}, onThinking: () => {}, onEnd: () => {} });
+    dc.onmessage!({ data: JSON.stringify({ type: "session.input_transcript.delta", delta: "Okay, talk to you later." }) });
+    await vi.waitFor(() => expect(asks).toMatchObject([{ ending: true }]), { timeout: 4000 });
     call.hangUp();
   });
 });
