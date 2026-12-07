@@ -46,10 +46,21 @@ const NOISE: [RegExp, string][] = [
   [/\b(?:w\w*:p\w+|[a-z]+_(?=\w*\d)\w{6,})\b/g, " "],
 ];
 
-/** The agent's closing « rien, je gère » says nothing aloud and sounds like a goodbye: cut from the end, unless it is the whole answer. */
-const NOTHING_DUE =
-  /(?<=[.!?…\n])\s*(\**(ce qui t['’]attend|à toi)\**\s*:\s*rien(\s*[,;—–-]\s*je (gère|m['’]en occupe))?|rien\s*[,;—–-]\s*je (gère|m['’]en occupe)|\**(waiting on you|your move|for you)\**\s*:\s*nothing(\s*[,;—–-]\s*I(['’]ve got it|['’]m on it| have it))?|nothing (for you|on your side)\s*[,;—–-]\s*I(['’]ve got it|['’]m on it| have it))[\s.!…*]*$/iu;
-export const unclosed = (say: string) => say.replace(NOTHING_DUE, "").trim();
+/**
+ * The orchestrator's written closing — « Rien, je gère », « Ce qui t'attend : … », « Action attendue » — is for the
+ * screen, never for the ear: cut wherever it stands, a line or a sentence of its own, even when it is the whole answer.
+ */
+const CLOSING_HEAD = String.raw`ce qui t['’]attend|action(?:s)? attendue(?:s)?(?: de (?:ta|votre) part)?|à toi|waiting (?:on|for) you|your move|action (?:needed|expected|required)(?: from you)?`;
+const NOTHING_DUE = String.raw`rien\s*[,;—–-]\s*je (?:gère|m['’]en occupe)|nothing(?: (?:for you|on your side))?\s*[,;—–-]\s*I(?:['’]ve got it|['’]m on it| have it)`;
+const CLOSING = [
+  new RegExp(String.raw`(?:^|(?<=[.!?…]))[ \t]*[*_]*(?:${CLOSING_HEAD})[*_]*[ \t]*(?::|—|–|$)[^\n]*`, "gimu"),
+  new RegExp(String.raw`(?:^|(?<=[.!?…]))[ \t]*[*_]*(?:${NOTHING_DUE})[*_]*[ \t]*[.!…]*[*_]*`, "gimu"),
+];
+export const unclosed = (say: string) =>
+  CLOSING.reduce((t, re) => t.replace(re, ""), say)
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 
 export function cleanForSpeech(text: string): string {
   return NOISE.reduce((t, [re, by]) => t.replace(re, by), text)

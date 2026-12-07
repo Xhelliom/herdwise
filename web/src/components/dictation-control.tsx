@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { VoiceJournalBlock } from "@/components/voice-journal-block";
 import { VoicePersonaBlock } from "@/components/voice-persona-block";
 import { getLocale, useT } from "@/i18n";
 import { apiRequest } from "@/lib/api";
@@ -155,6 +156,7 @@ function OpenAiBlock({ readOnly }: { readOnly: boolean }) {
     </div>
     {state.liveVoices && <LiveVoiceBlock state={state} disabled={readOnly || !state.keyConfigured} onPick={(liveVoice) => void save({ liveVoice })} />}
     <VoicePersonaBlock readOnly={readOnly} />
+    <VoiceJournalBlock />
     <div className="space-y-3 border-t p-4">
       <div className="font-medium text-sm">{t("settings.speech.title")}</div>
       {(

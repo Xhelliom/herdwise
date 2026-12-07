@@ -43,6 +43,7 @@ const PERSISTENCE: Record<string, string> = {
   "update.ts": "state dir file — walked by collectFiles",
   "voice-persona.ts": "state dir file (voice-persona.json) — walked by collectFiles",
   "voice-preview.ts": "voice-previews/ under the state dir — a regenerable audio cache, skipped by collectFiles",
+  "voice-journal.ts": "voice-journal/ under the state dir — call transcripts kept 7 days on this machine only, skipped by collectFiles on purpose",
 };
 
 const dirs: string[] = [];

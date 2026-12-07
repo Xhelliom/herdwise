@@ -79,7 +79,8 @@ export async function collectFiles(dir: string, prefix = ""): Promise<BackupFile
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      if (!prefix && (entry.name === BACKUPS_DIR || entry.name === "voice-previews")) continue; // the latter: a regenerable audio cache
+      // voice-previews: a regenerable audio cache; voice-journal: what was said in calls, local and gone after 7 days.
+      if (!prefix && (entry.name === BACKUPS_DIR || entry.name === "voice-previews" || entry.name === "voice-journal")) continue;
       out.push(...(await collectFiles(join(dir, entry.name), path)));
       continue;
     }

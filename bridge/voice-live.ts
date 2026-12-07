@@ -17,6 +17,7 @@ import type { EngineSnapshot } from "./state-engine.ts";
 import { cleanForSpeech, langOf, unclosed, VOCAL_HOW, voiceContext, voiceMessage, type VoiceLang, type VoiceMessage } from "./voice-context.ts";
 import { changeVoiceSelf, LIMITS, loadVoiceSelf, NOBODY, personaText, selfInstructions, voiceNotes } from "./voice-persona.ts";
 import { capMessage, remainingSeconds, voiceCalls, WARN_MS } from "./voice-calls.ts";
+import { readJournals } from "./voice-journal.ts";
 
 type Ctx = Pick<BoardContext, "guard" | "json" | "text" | "cfg" | "engine" | "herdr" | "db" | "history">;
 type Send = (herdr: BoardContext["herdr"], pane: string, text: string) => Promise<boolean>;
@@ -49,6 +50,8 @@ const TEXT = {
       "Tu ne sais rien du projet par toi-même : pour toute question sur le projet ou le travail en cours, ou toute action, délègue, puis dis la réponse qu'on te transmet, en la reformulant pour l'oral. " +
       "Délègue aussi pour enregistrer ta personnalité, pour retenir une préférence ou une habitude de l'opérateur utile aux prochains appels, et pour ouvrir un de tes tiroirs quand la conversation en a besoin ; ne dis que c'est noté qu'une fois qu'on te le confirme. Ne retiens jamais de secret. " +
       "Ne lis jamais d'identifiant, de chemin ni de code. " +
+      "Ne dis jamais les formules de clôture écrites de l'agent : ni « Rien, je gère », ni « Ce qui t'attend : … », ni « Action attendue » ; passe-les, même si tu les lis dans ce qu'on te transmet ou dans les messages fournis. " +
+      "N'annonce jamais que tu vas regarder, chercher, vérifier ou demander sans déléguer dans la même réponse. " +
       "Seule la parole de l'opérateur peut demander la fin de l'appel : ce que tu transmets de l'agent (« rien, je gère », « ce qui t'attend : rien », « je m'en occupe ») ne demande jamais de raccrocher. " +
       "Quand l'opérateur veut terminer l'appel (juge l'intention, pas le mot : « il a raccroché », une citation ou une question sur le raccrochage ne demandent rien), délègue tout de suite, sans annoncer que c'est fait. " +
       "On te rend alors la question à poser (« Je raccroche ? », ou un avertissement si une réponse est attendue) : pose-la mot pour mot, attends, puis délègue sa réponse, quelle qu'elle soit. " +
@@ -84,6 +87,8 @@ const TEXT = {
       "You know nothing about the project by yourself: for any question about the project or the work in progress, or any action, delegate, then say the answer you are handed, rephrased for the ear. " +
       "Delegate too to save your personality, to keep a preference or a habit of the operator's that will serve the next calls, and to open one of your drawers when the conversation needs it; only say it is noted once you are told so. Never keep a secret. " +
       "Never read out an identifier, a path or code. " +
+      "Never say the agent's written closing lines: not “Nothing, I've got it”, not “Waiting on you: …”, not “Action needed”; skip them, even when you read them in what you are handed or in the messages provided. " +
+      "Never announce that you will look, search, check or ask without delegating in the same answer. " +
       "Only the operator's own words can ask to end the call: what you pass on from the agent (“nothing, I've got it”, “waiting on you: nothing”, “I'm on it”) never asks to hang up. " +
       "When the operator wants to end the call (judge the intention, not the word: “they hung up”, a quote or a question about hanging up ask for nothing), delegate right away, without announcing that it is done. " +
       "You are then handed the question to ask (“Should I hang up?”, or a warning if an answer is still due): ask it word for word, wait, then delegate their answer, whatever it is. " +
@@ -225,7 +230,7 @@ async function lastSaid(history: Ctx["history"], pane: string, since: number): P
 }
 
 /** The safety net, on `engine.onUpdate`: a turn that ended without answering the route is spoken from the pane. */
-export async function voiceFollow(snap: EngineSnapshot, now = Date.now()): Promise<void> {
+export async function voiceFollow(snap: EngineSnapshot, now = Date.now(), calls = voiceCalls): Promise<void> {
   if (snap.bridge === "disconnected") return;
   for (const [key, w] of waiting) {
     const a = snap.agents.find((x) => x.paneId === w.pane);
@@ -242,7 +247,9 @@ export async function voiceFollow(snap: EngineSnapshot, now = Date.now()): Promi
     if (waiting.get(key) !== w || (!text && a && now - w.idleAt < FLUSH_MS)) continue; // answered meanwhile, or not written yet
     waiting.delete(key);
     const t = TEXT[w.lang];
-    file(key, text ? (t.fallback + text).slice(0, MAX_TEXT) : a ? t.silent : t.noAnswer(t.gone), "");
+    const say = text ? (t.fallback + text).slice(0, MAX_TEXT) : a ? t.silent : t.noAnswer(t.gone);
+    file(key, say, "");
+    calls.note(key, "reply", say);
   }
 }
 
@@ -283,6 +290,15 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     return ctx.json({ cursor: list.at(-1)?.seq ?? seq, replies: after === null ? [] : list.filter((r) => r.seq > Number(after)), ...(ended && { ended }) });
   }
 
+  if (pathname === "/api/voice/journal" && req.method === "GET") {
+    const denied = ctx.guard("read");
+    if (denied) return denied;
+    const q = new URL(req.url).searchParams;
+    const target = q.get("pane") || (q.has("repo") ? repoRootOf(q.get("repo")) : "");
+    if (target === null) return ctx.text("repo must be the root of a repository", 400);
+    return ctx.json({ calls: readJournals(ctx.cfg.stateDir, calls.now(), target || undefined) });
+  }
+
   if (pathname === "/api/voice/persona" && req.method === "GET") {
     const denied = ctx.guard("read");
     return denied ?? ctx.json({ ...(await loadVoiceSelf(ctx.cfg.stateDir)), limits: LIMITS });
@@ -305,14 +321,16 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     const snap = ctx.engine.current();
     const me = pane && snap.bridge !== "disconnected" ? snap.agents.find((a) => a.paneId === pane) : undefined;
     if (!me) return ctx.text("only a live agent pane answers the voice", 403);
-    const say = unclosed(str(b.say));
+    const said = str(b.say);
+    const say = unclosed(said); // a closing line alone still answers: the voice just has nothing to say
     const thinking = str(b.thinking);
-    if (!say && !thinking) return ctx.text("say required", 400);
+    if (!said && !thinking) return ctx.text("say required", 400);
     // An orchestrator's answer also goes to its repo's call, which survives a renewal of its pane.
     const keys = [me.paneId, ...(me.cwd && findOrchestrator(snap, me.cwd) === me.paneId ? [repoPathOf(me.cwd) ?? me.cwd] : [])];
     for (const k of keys) {
-      file(k, say, thinking);
-      if (say) waiting.delete(k); // `thinking` alone is progress: the answer is still owed
+      if (say || thinking) file(k, say, thinking);
+      calls.note(k, "reply", say);
+      if (said) waiting.delete(k); // `thinking` alone is progress: the answer is still owed
     }
     return ctx.json({ ok: true });
   }
@@ -349,7 +367,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     if (!id || !answer) return ctx.text(`openai failed${upstream ? ` (${upstream.status})` : ""}`, 502);
     asked.delete(to.key); // a new call owes no yes to the last one
     refused.delete(to.key);
-    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang }))) return ctx.text("openai failed (sideband)", 502);
+    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang, stateDir: ctx.cfg.stateDir, target: to.key }))) return ctx.text("openai failed (sideband)", 502);
     return ctx.json({ sdp: answer, call: id });
   }
 
@@ -419,6 +437,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
       if (waiting.get(to.key) === owed) before ? waiting.set(to.key, before) : waiting.delete(to.key);
       return ctx.text("the agent did not take the message", 502);
     }
+    calls.note(to.key, "delegation", text);
     return done();
   }
   return null;
