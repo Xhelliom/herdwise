@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider, useLoaderData } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OrchestratorPanel } from "@/components/orchestrator-panel";
+import { OrchestratorPanel, OrchestratorSheet } from "@/components/orchestrator-panel";
 import type { OrchestratorMemory, OrchestratorState } from "@/lib/board";
 import type { TranscriptEntry } from "@/lib/types";
 import { server } from "@/test/setup";
@@ -384,5 +384,25 @@ describe("OrchestratorPanel — avatar", () => {
     mount("/g/app", { paneId: "w1:p2", running: true }, [turn("Bonjour")]);
     await screen.findByText("Bonjour");
     expect(document.querySelector('img[src="/herdwise-mascot-head.svg"]')).not.toBeNull();
+  });
+});
+
+describe("OrchestratorSheet", () => {
+  it("puts the row in the drawer header, where the deliverables chip still opens its list", async () => {
+    const router = createMemoryRouter([
+      {
+        path: "/",
+        element: (
+          <OrchestratorSheet open onClose={() => {}} hasRow>
+            <OrchestratorPanel repo="/g/app" state={{ paneId: "w1:p2", running: true }} entries={[]} deliverables={[{ cardId: "a", cardTitle: "Carte", name: "capture.png", size: 1, ts: 1 }]} />
+          </OrchestratorSheet>
+        ),
+      },
+    ]);
+    render(<RouterProvider router={router} />);
+    const chip = await screen.findByRole("button", { name: /livrable/i });
+    expect(chip.closest("[data-vaul-no-drag]")).toBeNull();
+    await userEvent.click(chip);
+    expect(await screen.findByRole("dialog", { name: "Livrables" })).toBeInTheDocument();
   });
 });

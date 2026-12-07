@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { StatusSignal } from "@/components/status-signal";
 import { Link, useRevalidator } from "react-router";
 import { Ellipsis, ImagePlus, Loader2, Maximize2, Package } from "lucide-react";
@@ -33,6 +34,38 @@ import type { TranscriptEntry } from "@/lib/types";
 //
 // Shown docked on a wide screen and inside a sheet on a phone — the same content, so everything below
 // the header is marked `data-vaul-no-drag`: a touch in the field or the mirror is theirs, not the sheet's.
+// In the sheet (`OrchestratorSheet`) the panel's row is portalled into the sheet's header: one header, one drag zone.
+const HeaderSlot = createContext<HTMLElement | null>(null);
+
+export function OrchestratorSheet({
+  open,
+  onClose,
+  hasRow,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The panel has a header row to show (it exists); otherwise the sheet keeps its visible title. */
+  hasRow: boolean;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  return (
+    // A definite height, so the thread scrolls INSIDE the sheet and the composer stays pinned.
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={t("orch.title")}
+      header={hasRow ? <div ref={setSlot} className="min-w-0 flex-1" /> : undefined}
+      className="h-[94dvh] max-h-[94dvh]"
+    >
+      <HeaderSlot.Provider value={slot}>
+        <div className="flex h-full min-h-0 flex-col">{children}</div>
+      </HeaderSlot.Provider>
+    </BottomSheet>
+  );
+}
 
 /** The context occupancy from which the panel proposes a hand-over (ADR 0023). */
 export const HANDOVER_PCT = 50;
@@ -80,6 +113,7 @@ export function OrchestratorPanel({
   onChanged?: () => void;
 }) {
   const t = useT();
+  const slot = useContext(HeaderSlot);
   const revalidator = useRevalidator();
   const reload = () => {
     void revalidator.revalidate();
@@ -191,116 +225,125 @@ export function OrchestratorPanel({
     );
   }
 
-  return (
-    <div data-vaul-no-drag className="flex min-h-0 flex-1 flex-col gap-2 p-3 max-lg:p-0">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2 overflow-hidden text-xs text-muted-foreground">
-          <KelpieAvatar className="size-6" />
-          <StatusSignal status={state.working ? "working" : "idle"} decorative />
-          <span className="text-sm font-semibold text-foreground">{t("orch.title")}</span>
-          <ModelTag model={state.model} effort={state.effort} className="font-mono text-[11px] normal-case tracking-normal" />
+  const waiting = asked !== null && (state.memoryUpdatedAt ?? 0) <= asked.base && (
+    <span className="text-[11px] text-muted-foreground">{t("orch.waitingNote")}</span>
+  );
+
+  const row = (
+    <div className="flex items-center justify-between gap-2">
+      <span className={cn("flex min-w-0 items-center overflow-hidden text-xs text-muted-foreground", slot ? "gap-1.5" : "gap-2")}>
+        <KelpieAvatar className="size-6" />
+        <StatusSignal status={state.working ? "working" : "idle"} decorative />
+        <span className="shrink-0 text-sm font-semibold text-foreground">{t("orch.title")}</span>
+        <span className={slot ? "flex min-w-0 flex-col items-start leading-tight" : "contents"}>
+          <ModelTag model={state.model} effort={state.effort} className={cn("font-mono text-[11px] normal-case tracking-normal", slot && "max-w-full shrink truncate")} />
           {typeof state.ctxPct === "number" && (
             <span
               role="img"
               aria-label={t("orch.ctxFull", { pct: Math.round(state.ctxPct) })}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mono text-[11px] normal-case tracking-normal"
             >
-              <span aria-hidden="true" className="h-1 w-12 overflow-hidden rounded-full bg-border">
+              <span aria-hidden="true" className={cn("h-1 w-12 overflow-hidden rounded-full bg-border", slot && "hidden")}>
                 <i className={cn("block h-full", state.ctxPct >= 50 ? "bg-status-info" : "bg-status-done")} style={{ width: `${Math.min(100, state.ctxPct)}%` }} />
               </span>
               ctx {Math.round(state.ctxPct)}%
             </span>
           )}
         </span>
-        <span className="flex shrink-0 items-center gap-3">
-          {deliverables.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                saveSeen(repo, deliverables[0]!.ts);
-                setDelivOpen(true);
-              }}
-              aria-label={t(fresh > 0 ? "orch.deliverablesNew" : "orch.deliverablesCount", { count: deliverables.length, fresh })}
-              className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "relative text-xs")}
-            >
-              <Package className="size-3.5" />
-              <span className="tabular-nums">{deliverables.length}</span>
-              {fresh > 0 && <span data-testid="deliverables-new" aria-hidden="true" className="absolute -right-1.5 top-0.5 size-2 rounded-full bg-status-info" />}
-            </button>
-          )}
-          <Link
-            to={panePath(state.paneId)}
-            aria-label={t("orch.fullscreen")}
-            title={t("orch.fullscreen")}
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+      </span>
+      <span className={cn("flex shrink-0 items-center", slot ? "gap-1.5" : "gap-3")}>
+        {deliverables.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              saveSeen(repo, deliverables[0]!.ts);
+              setDelivOpen(true);
+            }}
+            aria-label={t(fresh > 0 ? "orch.deliverablesNew" : "orch.deliverablesCount", { count: deliverables.length, fresh })}
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "relative text-xs", slot && "gap-1 px-2")}
           >
-            <Maximize2 className="size-3.5" />
-          </Link>
-          {asked !== null && (state.memoryUpdatedAt ?? 0) <= asked.base && (
-            <span className="text-[11px] text-muted-foreground">{t("orch.waitingNote")}</span>
+            <Package className="size-3.5" />
+            <span className="tabular-nums">{deliverables.length}</span>
+            {fresh > 0 && <span data-testid="deliverables-new" aria-hidden="true" className="absolute -right-1.5 top-0.5 size-2 rounded-full bg-status-info" />}
+          </button>
+        )}
+        <Link
+          to={panePath(state.paneId)}
+          aria-label={t("orch.fullscreen")}
+          title={t("orch.fullscreen")}
+          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+        >
+          <Maximize2 className="size-3.5" />
+        </Link>
+        {!slot && waiting}
+        {/* Same hand-rolled menu as pane-menu.tsx: an absolute list plus a click-outside layer. */}
+        <span className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={t("orch.menu")}
+            className={cn("-my-2 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/60", slot ? "-mx-2" : "-mr-2")}
+          >
+            <Ellipsis className="size-4" />
+          </button>
+          {menuOpen && (
+            <>
+              <div data-vaul-no-drag className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+              <div data-vaul-no-drag role="menu" className="absolute right-0 top-full z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-card p-1.5 text-sm shadow-(--shadow-3)">
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy || asked !== null}
+                  onClick={() => (setMenuOpen(false), void renew("ask"))}
+                  className="min-h-11 rounded-lg px-2.5 text-left font-medium hover:bg-muted/60 disabled:opacity-50"
+                >
+                  {t("orch.askNote")}
+                </button>
+                {/* Never gated on the note: an orchestrator with nothing new to record writes nothing, and the
+                    last note it wrote is then what its successor reads. */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => (setMenuOpen(false), void renew("restart"))}
+                  className="min-h-11 rounded-lg px-2.5 text-left font-medium text-brand hover:bg-muted/60 disabled:opacity-50"
+                >
+                  {t("orch.restart")}
+                </button>
+                {/* Still under herdr 0.9: the same conversation, resumed under hc — it stays this repo's orchestrator. */}
+                <MigrateHcButton
+                  paneId={state.paneId}
+                  onDone={(message, ok) => {
+                    setMenuOpen(false);
+                    setStatus(message, ok ? "success" : "error");
+                    reload();
+                  }}
+                />
+                <details className="border-t border-border/60 px-2.5 pt-1.5">
+                  <summary className="flex min-h-11 cursor-pointer select-none items-center text-xs font-semibold text-muted-foreground">
+                    {memory ? t("orch.memoryNoted", { ago: ago(memory.updatedAt) }) : t("orch.memory")}
+                  </summary>
+                  {memory ? (
+                    <p className="mb-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-muted-foreground">{memory.note}</p>
+                  ) : (
+                    <p className="mb-1.5 text-muted-foreground">{t("orch.memoryEmpty")}</p>
+                  )}
+                </details>
+              </div>
+            </>
           )}
-          {/* Same hand-rolled menu as pane-menu.tsx: an absolute list plus a click-outside layer. */}
-          <span className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              aria-label={t("orch.menu")}
-              className="-my-2 -mr-2 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/60"
-            >
-              <Ellipsis className="size-4" />
-            </button>
-            {menuOpen && (
-              <>
-                <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setMenuOpen(false)} />
-                <div role="menu" className="absolute right-0 top-full z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-card p-1.5 text-sm shadow-(--shadow-3)">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={busy || asked !== null}
-                    onClick={() => (setMenuOpen(false), void renew("ask"))}
-                    className="min-h-11 rounded-lg px-2.5 text-left font-medium hover:bg-muted/60 disabled:opacity-50"
-                  >
-                    {t("orch.askNote")}
-                  </button>
-                  {/* Never gated on the note: an orchestrator with nothing new to record writes nothing, and the
-                      last note it wrote is then what its successor reads. */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={busy}
-                    onClick={() => (setMenuOpen(false), void renew("restart"))}
-                    className="min-h-11 rounded-lg px-2.5 text-left font-medium text-brand hover:bg-muted/60 disabled:opacity-50"
-                  >
-                    {t("orch.restart")}
-                  </button>
-                  {/* Still under herdr 0.9: the same conversation, resumed under hc — it stays this repo's orchestrator. */}
-                  <MigrateHcButton
-                    paneId={state.paneId}
-                    onDone={(message, ok) => {
-                      setMenuOpen(false);
-                      setStatus(message, ok ? "success" : "error");
-                      reload();
-                    }}
-                  />
-                  <details className="border-t border-border/60 px-2.5 pt-1.5">
-                    <summary className="flex min-h-11 cursor-pointer select-none items-center text-xs font-semibold text-muted-foreground">
-                      {memory ? t("orch.memoryNoted", { ago: ago(memory.updatedAt) }) : t("orch.memory")}
-                    </summary>
-                    {memory ? (
-                      <p className="mb-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-muted-foreground">{memory.note}</p>
-                    ) : (
-                      <p className="mb-1.5 text-muted-foreground">{t("orch.memoryEmpty")}</p>
-                    )}
-                  </details>
-                </div>
-              </>
-            )}
-          </span>
         </span>
-      </div>
+      </span>
+    </div>
+  );
+
+  return (
+    <div data-vaul-no-drag className="flex min-h-0 flex-1 flex-col gap-2 p-3 max-lg:p-0">
+      {slot ? createPortal(row, slot) : row}
+      {slot && waiting}
       <BottomSheet open={delivOpen} onClose={() => setDelivOpen(false)} title={t("orch.deliverables")}>
         <div data-vaul-no-drag className="overflow-y-auto">
           <DeliverableLinks items={deliverables} onLeave={() => (setDelivOpen(false), onLeave?.())} />
