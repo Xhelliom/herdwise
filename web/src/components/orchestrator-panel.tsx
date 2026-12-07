@@ -1,9 +1,8 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { StatusSignal } from "@/components/status-signal";
 import { Link, useRevalidator } from "react-router";
 import { Ellipsis, ImagePlus, Loader2, Maximize2, Package } from "lucide-react";
-import { KelpieAvatar } from "@/components/kelpie";
+import { OrchestratorAvatar } from "@/components/kelpie";
 
 import { useT } from "@/i18n";
 import { ago } from "@/lib/project-facts";
@@ -232,9 +231,9 @@ export function OrchestratorPanel({
   const row = (
     <div className="flex items-center justify-between gap-2">
       <span className={cn("flex min-w-0 items-center overflow-hidden text-xs text-muted-foreground", slot ? "gap-1.5" : "gap-2")}>
-        <KelpieAvatar className="size-6" />
-        <StatusSignal status={state.working ? "working" : "idle"} decorative />
-        <span className="shrink-0 text-sm font-semibold text-foreground">{t("orch.title")}</span>
+        <OrchestratorAvatar working={Boolean(state.working)} stopped={!state.running} />
+        {/* In the drawer the face is name enough; screen readers keep the word. */}
+        <span className={slot ? "sr-only" : "shrink-0 text-sm font-semibold text-foreground"}>{t("orch.title")}</span>
         <span className={slot ? "flex min-w-0 flex-col items-start leading-tight" : "contents"}>
           <ModelTag model={state.model} effort={state.effort} className={cn("font-mono text-[11px] normal-case tracking-normal", slot && "max-w-full shrink truncate")} />
           {typeof state.ctxPct === "number" && (

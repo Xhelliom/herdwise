@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { KelpieAvatar } from "@/components/kelpie";
+import { OrchestratorAvatar } from "@/components/kelpie";
 import { OrchestratorPanel, OrchestratorSheet } from "@/components/orchestrator-panel";
 import { useT } from "@/i18n";
 import { fetchOrchestrator, type OrchestratorState } from "@/lib/board";
@@ -64,29 +64,13 @@ export function OrchestratorButton({
         title={`${t("orch.title")} — ${status}`}
         data-orch={working ? "working" : stopped ? "stopped" : "idle"}
         className={cn(
-          "relative inline-flex size-9 shrink-0 items-center justify-center rounded-sm hover:bg-accent hover:text-foreground",
+          "inline-flex size-9 shrink-0 items-center justify-center rounded-sm hover:bg-accent hover:text-foreground",
           stopped ? "text-muted-foreground/50" : "text-muted-foreground",
           pressed && "bg-accent text-foreground",
         )}
       >
-        {/* A profile picture among line icons: round, in colour; grey only while stopped. */}
-        <KelpieAvatar
-          className={cn(
-            "size-6 rounded-full bg-muted p-px ring-1 ring-border",
-            stopped && "opacity-60 grayscale",
-          )}
-        />
-        {/* An arc turning round the avatar while it works (linear: constant motion); a full fixed ring under reduced motion. */}
-        {working && (
-          <>
-            <span
-              aria-hidden
-              data-orch-ring
-              className="pointer-events-none absolute inset-1 rounded-full border-2 border-transparent border-t-signal-working animate-spin [animation-duration:1s] motion-reduce:animate-none motion-reduce:border-signal-working"
-            />
-            <span className="sr-only">{status}</span>
-          </>
-        )}
+        <OrchestratorAvatar working={working} stopped={stopped} />
+        {working && <span className="sr-only">{status}</span>}
       </button>
       {own && (
         <OrchestratorSheet open={open} onClose={() => setOpen(false)} hasRow={Boolean(view?.full && view.orchestrator?.paneId)}>
