@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { handleOpenAiRoute } from "./transcribe-openai.ts";
+import { handleOpenAiRoute, transcriptionConfig } from "./transcribe-openai.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "oai-"));
 const ctx = {
@@ -46,5 +46,12 @@ describe("openai dictation settings", () => {
     expect((await handleOpenAiRoute("/api/transcribe/openai", post({ liveCapMin: -1 }), ctx))!.status).toBe(400);
     await handleOpenAiRoute("/api/transcribe/openai", post({ liveCapMin: 45 }), ctx);
     expect(await get()).toBe(45);
+  });
+});
+
+describe("the app's language", () => {
+  it("tells the model to expect English, and nothing more than before in French", () => {
+    expect(transcriptionConfig("en")).toMatchObject({ languages: ["en"] });
+    expect(Object.keys(transcriptionConfig("fr"))).toEqual(["model"]);
   });
 });

@@ -6,7 +6,7 @@ import { orchestratorLabel } from "./orchestrator.ts";
 import { BoardDb } from "./db.ts";
 import { VoiceCalls, voiceCost } from "./voice-calls.ts";
 import { handleVoiceRoute, liveSessionBody, vocalLine, voiceFollow } from "./voice-live.ts";
-import { cleanForSpeech } from "./voice-context.ts";
+import { cleanForSpeech, unclosed } from "./voice-context.ts";
 
 const state = mkdtempSync(join(tmpdir(), "voice-"));
 const repo = join(state, "app");
@@ -273,5 +273,52 @@ describe("an answer is owed", () => {
     await answer({ say: "ok" });
     await ask("et alors ?");
     expect(typed).toHaveLength(2);
+  });
+});
+
+describe("the app's language", () => {
+  const sessionFor = async (lang?: string) => {
+    let sent: any;
+    globalThis.fetch = (async (_: unknown, init: RequestInit) => ((sent = JSON.parse(String(init.body))), new Response("{}", { status: 500 }))) as never;
+    writeFileSync(join(state, "voice-persona.json"), JSON.stringify({ persona: { name: "Léa" } }));
+    await call("/api/voice/session", { repo, sdp: "v=0", lang });
+    return sent.session as { instructions: string; input: { content: { text: string }[] }[] };
+  };
+
+  it("opens the call in English or in French, French when the phone says nothing known", async () => {
+    const en = await sessionFor("en");
+    expect(en.instructions).toContain("You speak English");
+    expect(en.instructions).toContain("your name is Léa");
+    expect(en.instructions).not.toContain("français");
+    expect(en.input.at(-1)!.content[0]!.text).toContain("“Hi”");
+    for (const lang of ["fr", undefined, "de"]) {
+      const fr = await sessionFor(lang);
+      expect(fr.instructions).toContain("Tu parles français");
+      expect(fr.input.at(-1)!.content[0]!.text).toContain("« Salut »");
+    }
+  });
+
+  it("asks the agent for a spoken answer in English, and keeps that order out of the ear", async () => {
+    await call("/api/voice/ask", { repo, text: "where is the run?", lang: "en" });
+    expect(typed).toEqual([["p-orch", vocalLine("where is the run?", 8788, "en")]]);
+    expect(typed[0]![1]).toContain("spoken sentences in English");
+    expect(cleanForSpeech(typed[0]![1])).toBe("where is the run?");
+  });
+
+  it("reads an English nudge and an English yes to the hang-up question", async () => {
+    writeFileSync(keyFile, "{}");
+    const ask = async (body: object) => (await (await call("/api/voice/ask", { repo, lang: "en", ...body }))!.json()) as { say?: string; hangup?: boolean; confirm?: boolean };
+    await ask({ text: "where is the run?" });
+    typed.length = 0;
+    expect((await ask({ text: "Any news?" })).say).toContain("still waiting");
+    expect(typed).toEqual([]);
+    writeFileSync(keyFile, JSON.stringify({ key: "sk-test-12345" }));
+    globalThis.fetch = (async () => Response.json({ choices: [{ message: { tool_calls: [{ id: "1", function: { name: "hang_up", arguments: "{}" } }] } }] })) as never;
+    expect(await ask({ text: "okay, hang up", ending: true })).toMatchObject({ confirm: true, say: expect.stringContaining("should I hang up anyway?") });
+    expect((await ask({ text: "yeah, go ahead please", confirm: true })).hangup).toBe(true);
+  });
+
+  it("drops the agent's closing « waiting on you: nothing »", () => {
+    expect(unclosed("Two cards merged. Waiting on you: nothing, I've got it.")).toBe("Two cards merged.");
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { TranscriptEntry } from "./transcript.ts";
-import { cleanForSpeech, MAX_MESSAGES, MAX_CHARS, voiceContext } from "./voice-context.ts";
+import { cleanForSpeech, langOf, VOCAL_HOW, MAX_MESSAGES, MAX_CHARS, voiceContext } from "./voice-context.ts";
 
 const say = (role: TranscriptEntry["role"], text: string): TranscriptEntry => ({ uuid: text.slice(0, 8), ts: "", role, parts: [{ kind: "text", text }] });
 
@@ -38,5 +38,14 @@ describe("voiceContext", () => {
     expect(big.reduce((n, m) => n + m.content[0]!.text.length, 0)).toBeLessThanOrEqual(MAX_CHARS);
     expect(big.at(-1)!.content[0]!.text.startsWith("n19 ")).toBe(true);
     expect(big.length).toBeGreaterThan(1);
+  });
+});
+
+describe("the app's language", () => {
+  it("reads en and fr, French for anything else", () => {
+    expect(["en", "fr", undefined, "de"].map(langOf)).toEqual(["en", "fr", "fr", "fr"]);
+  });
+  it("never speaks the how-to-answer typed after a request, in either language", () => {
+    for (const how of Object.values(VOCAL_HOW)) expect(cleanForSpeech(`[vocal] status?${how} curl -s x`)).toBe("status?");
   });
 });

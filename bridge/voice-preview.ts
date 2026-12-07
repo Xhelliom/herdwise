@@ -1,4 +1,4 @@
-// « Écouter » in Settings → Dictation: a fixed French sentence per voice. GPT-Live has no sample to
+// « Écouter » in Settings → Dictation: a fixed sentence per voice, in the app's language. GPT-Live has no sample to
 // download, so the bridge opens a short WebSocket session of its own, has the voice say the sentence and
 // hangs up; the read-aloud voices come from the TTS endpoint. Either way the PCM is kept in the state dir:
 // a voice is paid for once.
@@ -9,10 +9,23 @@ import type { BoardContext } from "./board-routes.ts";
 import { TTS_INSTRUCTIONS, ttsModel } from "./speech.ts";
 import { isLiveVoice, openAiSpeech, VOICES } from "./transcribe-openai.ts";
 import type { Sock } from "./voice-calls.ts";
+import { langOf, type VoiceLang } from "./voice-context.ts";
 
 type Ctx = Pick<BoardContext, "guard" | "json" | "text" | "cfg">;
 
-export const SAMPLE = "Bonjour, je suis la voix de ton orchestrateur.";
+export const SAMPLE: Record<VoiceLang, string> = { fr: "Bonjour, je suis la voix de ton orchestrateur.", en: "Hello, I am the voice of your orchestrator." };
+const TAKE = {
+  fr: {
+    instructions: "Tu enregistres un extrait de ta voix, en français. Tu ne dis que la phrase demandée, puis tu te tais.",
+    order: `Dis immédiatement, exactement et en entier, cette phrase, sans rien ajouter : « ${SAMPLE.fr} »`,
+    lastWord: /orchestrateur/i,
+  },
+  en: {
+    instructions: "You are recording a sample of your voice, in English. You only say the sentence asked for, then you stay silent.",
+    order: `Say this sentence right now, exactly and in full, adding nothing: “${SAMPLE.en}”`,
+    lastWord: /orchestrator/i,
+  },
+};
 const LIVE_WS = "wss://api.openai.com/v1/live/sessions";
 const RATE = 24_000;
 
@@ -37,8 +50,8 @@ function trim(pcm: Buffer): Buffer {
   return pcm.subarray(Math.max(0, a - pad), Math.min(pcm.length, b + 2 + pad));
 }
 
-/** One GPT-Live session that says SAMPLE; null unless its transcript shows the whole sentence was said. */
-function liveSample(key: string, voice: string, deps: Deps): Promise<Buffer | null> {
+/** One GPT-Live session that says the sample; null unless its transcript shows the whole sentence was said. */
+function liveSample(key: string, voice: string, lang: VoiceLang, deps: Deps): Promise<Buffer | null> {
   return new Promise((resolve) => {
     const sock = deps.connect(LIVE_WS, key);
     const chunks: Buffer[] = [];
@@ -62,8 +75,8 @@ function liveSample(key: string, voice: string, deps: Deps): Promise<Buffer | nu
         if (String(e.data).includes('"session.closed"')) (clearTimeout(release), sock.close());
       };
       sock.onclose = () => clearTimeout(release);
-      // The last word of SAMPLE: a cut or improvised take is not kept for ever.
-      resolve(lastLoud && /orchestrateur/i.test(heard) ? trim(Buffer.concat(chunks)) : null);
+      // The last word of the sample: a cut or improvised take is not kept for ever.
+      resolve(lastLoud && TAKE[lang].lastWord.test(heard) ? trim(Buffer.concat(chunks)) : null);
     };
     const cap = setTimeout(finish, deps.capMs);
     sock.onopen = () =>
@@ -71,7 +84,7 @@ function liveSample(key: string, voice: string, deps: Deps): Promise<Buffer | nu
         type: "session.start",
         session: {
           model: process.env.HERDWISE_OPENAI_LIVE_MODEL || "gpt-live-1.1",
-          instructions: "Tu enregistres un extrait de ta voix, en français. Tu ne dis que la phrase demandée, puis tu te tais.",
+          instructions: TAKE[lang].instructions,
           audio: { format: { type: "audio/pcm", rate: RATE }, output: { voice } },
           delegation: { type: "client" },
         },
@@ -85,7 +98,7 @@ function liveSample(key: string, voice: string, deps: Deps): Promise<Buffer | nu
         return;
       }
       if (ev.type === "session.started") {
-        send({ type: "session.instructions.append", event_id: "sample", delegation_id: null, content: `Dis immédiatement, exactement et en entier, cette phrase, sans rien ajouter : « ${SAMPLE} »` });
+        send({ type: "session.instructions.append", event_id: "sample", delegation_id: null, content: TAKE[lang].order });
         const silence = Buffer.alloc((RATE * 2 * deps.tickMs) / 1000).toString("base64");
         tick = setInterval(() => {
           if (lastLoud && Date.now() - lastLoud >= deps.quietMs) return finish();
@@ -101,11 +114,11 @@ function liveSample(key: string, voice: string, deps: Deps): Promise<Buffer | nu
   });
 }
 
-async function ttsSample(key: string, voice: string): Promise<Buffer | null> {
+async function ttsSample(key: string, voice: string, lang: VoiceLang): Promise<Buffer | null> {
   const res = await fetch("https://api.openai.com/v1/audio/speech", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model: ttsModel(), voice, instructions: TTS_INSTRUCTIONS, input: SAMPLE, response_format: "pcm" }),
+    body: JSON.stringify({ model: ttsModel(), voice, instructions: TTS_INSTRUCTIONS[lang], input: SAMPLE[lang], response_format: "pcm" }),
     signal: AbortSignal.timeout(30_000),
   }).catch(() => null);
   const pcm = res?.ok ? Buffer.from(await res.arrayBuffer().catch(() => new ArrayBuffer(0))) : null;
@@ -138,14 +151,15 @@ export async function handleVoicePreview(pathname: string, req: Request, ctx: Ct
   if (pathname !== "/api/voice/preview" || req.method !== "POST") return null;
   const denied = ctx.guard("write"); // a first listen spends the operator's quota
   if (denied) return denied;
-  const b = ((await req.json().catch(() => null)) ?? {}) as { kind?: unknown; voice?: unknown };
+  const b = ((await req.json().catch(() => null)) ?? {}) as { kind?: unknown; voice?: unknown; lang?: unknown };
   const { kind, voice } = b;
   // The catalogue check is also what keeps the file name ours.
   if (typeof voice !== "string" || !(kind === "live" ? isLiveVoice(voice) : kind === "tts" && VOICES.includes(voice))) return ctx.text("bad voice", 400);
+  const lang = langOf(b.lang);
   const { key } = await openAiSpeech(ctx);
   if (!key) return ctx.text("openai key not configured", 503);
   // shortcut: these seconds are outside the day's call cap — bounded by one generation per voice.
-  const pcm = await sample(join(ctx.cfg.stateDir, "voice-previews", `${kind}-${voice}.pcm`), () => (kind === "live" ? liveSample(key, voice, { ...REAL, ...deps }) : ttsSample(key, voice)));
+  const pcm = await sample(join(ctx.cfg.stateDir, "voice-previews", `${kind}-${voice}${lang === "en" ? "-en" : ""}.pcm`), () => (kind === "live" ? liveSample(key, voice, lang, { ...REAL, ...deps }) : ttsSample(key, voice, lang)));
   if (!pcm) return ctx.text("openai failed", 502);
   return new Response(new Uint8Array(pcm), { headers: { "content-type": `audio/pcm;rate=${RATE}`, "cache-control": "no-store" } });
 }

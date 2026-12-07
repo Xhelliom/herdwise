@@ -7,6 +7,7 @@ import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PANE_HEADER, type BoardContext } from "./board-routes.ts";
 import { DEFAULT_CAP_MIN } from "./voice-calls.ts";
+import { langOf, type VoiceLang } from "./voice-context.ts";
 
 type Ctx = Pick<BoardContext, "guard" | "json" | "text" | "cfg">;
 const URL_ = "wss://api.openai.com/v1/realtime?intent=transcription";
@@ -81,7 +82,10 @@ function end(id: string) {
   } catch {}
 }
 
-function open(id: string, key: string): Session {
+/** French keeps the model's own detection, as before; an English app tells it to expect English. */
+export const transcriptionConfig = (lang: VoiceLang) => ({ model: model(), ...(lang === "en" && { languages: ["en"] }) });
+
+function open(id: string, key: string, lang: VoiceLang): Session {
   const ws = new WebSocket(URL_, { headers: { Authorization: `Bearer ${key}` } } as never);
   let settle!: () => void;
   const finished = new Promise<void>((r) => (settle = r));
@@ -93,7 +97,7 @@ function open(id: string, key: string): Session {
           type: "session.update",
           session: {
             type: "transcription",
-            audio: { input: { format: { type: "audio/pcm", rate: 24000 }, transcription: { model: model() }, turn_detection: null } },
+            audio: { input: { format: { type: "audio/pcm", rate: 24000 }, transcription: transcriptionConfig(lang), turn_detection: null } },
           },
         }),
       );
@@ -176,7 +180,7 @@ export async function handleOpenAiRoute(pathname: string, req: Request, ctx: Ctx
 
   if (pathname === "/api/transcribe/stream") {
     const id = crypto.randomUUID();
-    const s = open(id, key);
+    const s = open(id, key, langOf(new URL(req.url).searchParams.get("lang")));
     sessions.set(id, s);
     try {
       await s.ready;

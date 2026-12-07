@@ -199,7 +199,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · la voix en anglais (launched)
 
-- **GPT Live parle la langue de l app (anglais ou français)** — working
+- **GPT Live parle la langue de l app (anglais ou français)** — done
 
   GPT Live (la voix) ne parle que français : les consignes sont écrites en dur en français dans bridge/voice-live.ts (l.40, l.96…), bridge/voice-persona.ts (l.118…), bridge/voice-context.ts, bridge/voice-preview.ts, et sans doute la transcription bridge/transcribe-openai.ts. Avant l annonce publique (public anglophone : HN, r/ClaudeAI), la voix doit suivre la langue choisie dans l app (en | fr, le réglage i18n de web/src/i18n).
   
@@ -211,7 +211,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - Fragment changes/ bump minor. Recette : 1-2 étapes (passer l app en anglais, lancer un appel, la voix ouvre en anglais).
   - La clé OpenAI reste côté bridge, rien ne change là.
 
-  - [ ] App en anglais : la voix ouvre l appel et répond en anglais
-  - [ ] App en français : comportement identique à aujourd hui
-  - [ ] La transcription suit la même langue
-  - [ ] Tests bridge et web verts
+  - [x] App en anglais : la voix ouvre l appel et répond en anglais
+  - [x] App en français : comportement identique à aujourd hui
+  - [x] La transcription suit la même langue
+  - [x] Tests bridge et web verts
