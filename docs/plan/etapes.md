@@ -270,3 +270,38 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Le bouton déplie tout, puis « Réduire »
   - [x] Les chiffres de la phase restent ceux de toutes ses cartes
   - [x] Tests web verts
+
+### Lot — Connaître · kelpie à anneau dans le tiroir (launched)
+
+- **Tiroir de l orchestrateur : le kelpie à anneau bleu, sans le mot « Orchestrateur »** — done
+
+  Dans l en-tête de l app, l orchestrateur est un seul élément : l avatar kelpie avec un arc bleu qui tourne autour quand il travaille (web/src/components/orchestrator-button.tsx l.~70-90, data-orch-ring, anneau fixe en reduced-motion). Dans la rangée d en-tête du panneau (web/src/components/orchestrator-panel.tsx l.~235-236), c est encore KelpieAvatar + un StatusSignal séparé à côté, suivis du mot « Orchestrateur ».
+  
+  Voulu (validé par l opérateur) :
+  - Extraire l avatar + anneau de orchestrator-button.tsx en un petit composant partagé (même fichier ou kelpie.tsx, le plus simple) et l utiliser dans la rangée du panneau à la place de KelpieAvatar + StatusSignal. Même rendu et même comportement (tourne quand working, fixe sous reduced-motion).
+  - Dans le TIROIR seulement (rangée devenue l en-tête du tiroir, PR #717), le mot « Orchestrateur » est masqué visuellement (sr-only, l accessibilité garde le nom). En plein écran et sur grand écran, le mot reste.
+  - Les autres agents (fils de panes, agent d aide…) gardent leur nom : ne rien changer chez eux.
+  - Tests web existants du bouton et du panneau ajustés ; un test : dans le tiroir, le nom est sr-only et l anneau est présent quand working. Fragment changes/ bump patch. Recette 1-2 étapes avec capture 412 px.
+
+  - [x] Le tiroir montre le même avatar à anneau que l en-tête, plus de signal séparé
+  - [x] Le mot « Orchestrateur » est sr-only dans le tiroir, visible ailleurs
+  - [x] Les autres agents gardent leur nom
+  - [x] Tests web verts
+
+### Lot — Connaître · fiabiliser la voix (launched)
+
+- **GPT Live : journal de l appel, relance quand la voix annonce sans déléguer, plus de « Rien, je gère »** — done
+
+  Constat sur l appel GPT Live du projet elber le 07/12 (~11:02-11:10 UTC ; session orchestrateur ~/.claude/projects/-home-swetterwald-git-perso-elber/7e3fbfb4-….jsonl) : les 9 messages [vocal] délégués ont tous reçu une réponse say de l orchestrateur. Mais l opérateur entend parfois la voix annoncer « je vais chercher / je regarde » SANS déléguer (rien n arrive à l orchestrateur), et la voix dit parfois « Rien, je gère » — la formule de clôture ÉCRITE de l orchestrateur, jamais présente dans ses say : la voix la reprend de ce qu elle lit (repli « fallback » qui résume la vue de l agent, et/ou l historique fourni). Le bridge ne garde rien de ce que dit la voix (seul journal : « [voice] raccrocher … »), donc le premier cas est invérifiable aujourd hui.
+  
+  Fichiers : bridge/voice-live.ts (consignes TEXT fr/en, /api/voice/ask, replies, fallback), bridge/voice-calls.ts (canal latéral WebSocket vers l appel : event(call, raw) voit déjà les événements de la session), bridge/voice-persona.ts, bridge/voice-context.ts ; côté app web/src/lib/voice-live.ts, web/src/components/voice-call.tsx.
+  
+  1. Journal de l appel, local : pour chaque appel, garder les tours dans l ordre — ce que l opérateur a dit (transcription), ce que la voix a dit, chaque délégation (texte envoyé) et chaque réponse say reçue, horodatés. Stockage local du bridge (table ou fichier sous l état), effacé automatiquement après 7 jours, jamais envoyé ailleurs. Lisible par une route GET (documentée dans skills/herdwise/SKILL.md, test skill.test.ts) et visible depuis l app, là où l appel se voit déjà (fil de l appel / historique) — le plus simple qui marche. Pas de nouvelle boucle de poll (CLAUDE.md).
+  2. Annonce sans délégation : quand une réponse de la voix se termine (événement du canal latéral) avec une annonce d action (« je regarde », « je vais chercher », « je vérifie », « je lui demande », équivalents en anglais) et AUCUN appel de délégation dans cette réponse, le bridge relance la voix (response.create ciblée / tool_choice forcé ou consigne courte) pour qu elle délègue vraiment ce qu elle vient d annoncer. Une seule relance par tour, journalisée. Tests purs sur la détection (fr et en).
+  3. Formules de clôture : la voix ne dit jamais « Rien, je gère », « Ce qui t attend : … », « Action attendue », ni l équivalent anglais. Consigne explicite dans TEXT fr/en ET filtrage côté bridge de ce que la voix lit (fallback qui résume la vue de l agent, historique) : retirer ces lignes de clôture. Tests.
+  - Aucune régression du raccrocher (HEARD, asked) ni de la langue. Fragment changes/ bump minor. Recette 2-3 étapes. Ne pas toucher à la clé OpenAI (reste côté bridge).
+
+  - [x] Chaque appel laisse un journal local des deux côtés et des délégations, effacé après 7 jours, visible dans l app
+  - [x] Une annonce d action sans délégation déclenche une relance unique, journalisée
+  - [x] La voix ne prononce plus les formules de clôture de l orchestrateur
+  - [x] Raccrocher et langue inchangés ; tests bridge et web verts
