@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { TranscriptEntry } from "./transcript.ts";
-import { cleanForSpeech, langOf, VOCAL_HOW, MAX_MESSAGES, MAX_CHARS, voiceContext } from "./voice-context.ts";
+import { cleanForSpeech, langOf, VOCAL_HOW, MAX_MESSAGES, MAX_CHARS, unclosed, voiceContext } from "./voice-context.ts";
 
 const say = (role: TranscriptEntry["role"], text: string): TranscriptEntry => ({ uuid: text.slice(0, 8), ts: "", role, parts: [{ kind: "text", text }] });
 
@@ -47,5 +47,21 @@ describe("the app's language", () => {
   });
   it("never speaks the how-to-answer typed after a request, in either language", () => {
     for (const how of Object.values(VOCAL_HOW)) expect(cleanForSpeech(`[vocal] status?${how} curl -s x`)).toBe("status?");
+  });
+});
+
+describe("formules de clôture de l'orchestrateur", () => {
+  it("les retire où qu'elles soient, même seules", () => {
+    expect(unclosed("La carte est fusionnée.\n\nCe qui t'attend : valider la recette.")).toBe("La carte est fusionnée.");
+    expect(unclosed("Deux cartes en revue. **Action attendue** : choisir A ou B.\n\nAutre chose ?")).toBe("Deux cartes en revue.\n\nAutre chose ?");
+    expect(unclosed("Rien, je gère.")).toBe("");
+    expect(unclosed("L'inventaire tourne.\n\nRien, je gère.")).toBe("L'inventaire tourne.");
+    expect(unclosed("Two cards merged. Waiting on you: approve the PR.")).toBe("Two cards merged.");
+    expect(unclosed("Nothing, I've got it.")).toBe("");
+    expect(unclosed("Done.\nAction needed: none")).toBe("Done.");
+  });
+  it("laisse ce qui n'est pas une clôture", () => {
+    expect(unclosed("Rien ne bloque, je m'en occupe demain.")).toBe("Rien ne bloque, je m'en occupe demain.");
+    expect(unclosed("Je te dis ce qui t'attend demain.")).toBe("Je te dis ce qui t'attend demain.");
   });
 });

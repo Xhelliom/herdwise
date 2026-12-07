@@ -792,7 +792,10 @@ gone or blocked agent; answers `waiting` while a reply is owed, and a bare nudge
 remembers, for the whole install; `POST` takes `{persona? | null, memory?, drawer?: {name, text}}` (empty text deletes the drawer; 400 past a cap:
 memory 1000 characters, drawer 2000) — the operator's, **403 to any pane**. It keeps how to talk with them, not the project's memory: that is yours;
 `GET /api/voice/replies?repo=<repo>|pane=<pane>&after=<seq>[&call=<id>]` hands your answers to the phone, from memory
-only (`ended`: why the bridge hung that call up).
+only (`ended`: why the bridge hung that call up);
+`GET /api/voice/journal[?repo=<repo>|pane=<pane>]` → `{calls: [{call, target, at, turns: [{at, who, text}]}]}` — the last 20 calls, newest
+first, each in order: `who` is `operator`, `voice`, `delegation` (the text typed to the agent), `reply` (a `say` it got) or `nudge` (the
+bridge pushed the voice to delegate an action it had only announced). Kept on this machine, out of the backup, deleted after 7 days.
 
 ### Buttons in your messages — orchestrator only (ADR 0042)
 
