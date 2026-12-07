@@ -32,6 +32,18 @@ const SEND_OPTIONS = { TTL: 21_600, topic: "collie-herd", urgency: "high" } as c
 // update stays relevant far longer than a transient "needs you".
 const UPDATE_SEND_OPTIONS = { TTL: 259_200, topic: "collie-update" } as const;
 
+// A retraction on a slot nothing uses: the service worker shows nothing, the push service says whether
+// the subscription still exists. Own topic, so it never collapses a queued alert.
+const PROBE_OPTIONS = { TTL: 60, topic: "collie-probe" } as const;
+
+const isGone = (err: unknown) => [404, 410].includes((err as { statusCode?: number }).statusCode ?? 0);
+
+/** The push service's host: the rest of an endpoint is a capability URL and stays out of the logs. */
+const hostOf = (endpoint: string) => URL.parse(endpoint)?.host ?? "unknown host";
+
+const logPruned = (endpoints: string[]) =>
+  console.log(`[push] pruned ${endpoints.length} (${[...new Set(endpoints.map(hostOf))].join(", ")})`);
+
 /** web-push delivery options (collapse topic + TTL + urgency), derived per message from its `type`. */
 export type SendOptions = { TTL: number; topic: string; urgency?: "very-low" | "low" | "normal" | "high" };
 
@@ -124,10 +136,24 @@ export class Push {
     console.log(`[push] enabled (${this.subs.size} saved subscription(s))`);
   }
 
-  async addSubscription(sub: PushSubscription): Promise<void> {
-    if (!this.enabled) return;
+  /** False when the push service has dropped this subscription: the app must make a new one. */
+  async addSubscription(sub: PushSubscription): Promise<boolean> {
+    if (!this.enabled) return true;
+    // A browser keeps handing out a subscription its push service has dropped, and the app re-sends it
+    // on every open: one we don't hold (new, or pruned earlier) is tried before it is taken back.
+    if (!this.subs.has(sub.endpoint)) {
+      try {
+        await this.sender(sub, JSON.stringify({ type: "clear", tag: "collie:probe" }), PROBE_OPTIONS);
+      } catch (err) {
+        if (isGone(err)) {
+          logPruned([sub.endpoint]);
+          return false;
+        }
+      }
+    }
     this.subs.set(sub.endpoint, sub);
     await this.save();
+    return true;
   }
 
   /** Send a notification instruction (render, clear, or update) to every subscribed device. */
@@ -162,12 +188,11 @@ export class Push {
         } catch (err) {
           // 404/410 mean the subscription is gone — prune it. Anything else (network, 5xx) is a
           // real failure worth a log line rather than vanishing silently.
-          const code = (err as { statusCode?: number }).statusCode;
-          if (code === 404 || code === 410) {
+          if (isGone(err)) {
             dead.push(sub.endpoint);
           } else {
             console.warn(
-              `[push] send failed for ${sub.endpoint}: ${err instanceof Error ? err.message : String(err)}`,
+              `[push] send failed for ${hostOf(sub.endpoint)}: ${err instanceof Error ? err.message : String(err)}`,
             );
           }
         }
@@ -175,6 +200,7 @@ export class Push {
     );
     if (dead.length) {
       for (const e of dead) this.subs.delete(e);
+      logPruned(dead);
       await this.save();
     }
   }
