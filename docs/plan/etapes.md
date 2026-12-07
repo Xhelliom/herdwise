@@ -215,3 +215,58 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] App en français : comportement identique à aujourd hui
   - [x] La transcription suit la même langue
   - [x] Tests bridge et web verts
+
+### Lot — Connaître · essayer comme un nouvel utilisateur (launched)
+
+- **Essayer l installation comme un nouvel utilisateur, dans un conteneur gardé** — done
+
+  L opérateur veut vivre l installation comme un nouvel utilisateur et VOIR l app (accueil, aide du premier lancement, premier projet), pas seulement un test qui répond 200. scripts/test-fresh-install.sh rejoue déjà l installation vierge dans Docker (Debian, utilisateur non root, Herdr officiel, one-liner du README --local --yes) mais supprime le conteneur à la fin.
+  
+  Créer scripts/try-fresh-install.sh (réutiliser test-fresh-install.sh : factoriser les étapes communes dans un fichier partagé ou faire que l un appelle l autre — pas de copie qui dérive) :
+  - Même installation vierge, mais le conteneur RESTE allumé et l app est joignable depuis le navigateur du PC sur un port distinct de l installation réelle (défaut 8789, surchargeable). La vraie installation (port 8788, service herdwise, ~/.local/state/herdwise) n est jamais touchée. Garder la posture : le bridge écoute en loopback ; si le conteneur est en --network host, régler HERDWISE_PORT dans son .env ; sinon trouver un moyen qui ne lie pas le bridge à 0.0.0.0. Vérifier que l allowlist d hôtes et la garde same-origin acceptent l URL affichée.
+  - À la fin, afficher l URL à ouvrir et, pour que l agent d aide réponde, la commande à lancer par l opérateur pour installer et connecter Claude Code dans le conteneur (docker exec -it … ; la connexion est faite par l opérateur, le script ne touche à aucun identifiant).
+  - --stop supprime le conteneur ; relancer sans --stop alors qu il existe le dit clairement (ou propose --stop).
+  - HERDWISE_REF comme l autre script. shellcheck propre.
+  - Documenter en 3-4 lignes dans docs/dev (ou là où test-fresh-install est documenté). Fragment changes/ bump patch. Recette : 1-3 étapes (lancer, ouvrir l URL, voir l accueil d un nouvel utilisateur ; --stop).
+  - Lancer le script une fois vraiment pour prouver que l URL répond, puis --stop.
+
+  - [x] scripts/try-fresh-install.sh installe dans un conteneur vierge et le laisse allumé
+  - [x] L app répond depuis le navigateur du PC sur un port distinct, base vide, accueil du premier lancement
+  - [x] L installation réelle n est pas touchée
+  - [x] --stop supprime le conteneur
+  - [x] Aucun identifiant manipulé par le script
+
+### Lot — Connaître · un seul en-tête dans le tiroir (launched)
+
+- **Tiroir de l orchestrateur : un seul en-tête pour laisser la place au texte** — review
+
+  Sur téléphone, le tiroir de l orchestrateur empile deux en-têtes : celui du tiroir (poignée, « Orchestrateur », ✕ — web/src/components/ui/sheet.tsx, BottomSheet ouvert par web/src/components/orchestrator-button.tsx l.93) puis la rangée du panneau (avatar, « Orchestrateur », modèle « Opus 5.5 · medium », puce livrables, plein écran, ⋯ — web/src/components/orchestrator-panel.tsx). « Orchestrateur » est écrit deux fois et ~70 px de hauteur sont perdus pour le texte.
+  
+  Voulu (validé par l opérateur) : une seule rangée d en-tête dans le tiroir. Poignée au-dessus, puis : avatar, nom, modèle (tronqué en premier quand la place manque), puce livrables, plein écran, ⋯, ✕. Le titre visible « Orchestrateur » du tiroir disparaît, mais Drawer.Title reste pour l accessibilité (sr-only). L en-tête reste la zone de glisser de Vaul (ADR 0003 : data-vaul-no-drag sous l en-tête ; les boutons de la rangée restent touchables sans fermer le tiroir).
+  - BottomSheet n accepte pas headerAction aujourd hui (seul SideSheet) : ajouter le minimum à SheetShell/BottomSheet pour qu un contenu remplace le titre visible, sans changer les autres tiroirs.
+  - Le panneau, hors tiroir (plein écran, grand écran), garde sa rangée actuelle.
+  - Appliquer la même chose aux autres tiroirs qui contiennent un fil d agent avec sa propre rangée d en-tête (chercher : agent d aide, fil d un pane), seulement s ils ont le même doublon.
+  - Aucune action supprimée. Tests web : la rangée est dans l en-tête du tiroir, ✕ ferme, ⋯ et livrables marchent. Fragment changes/ bump patch. Recette 1-2 étapes, avec capture 412 px publiée.
+
+  - [ ] Sur téléphone, une seule rangée d en-tête dans le tiroir de l orchestrateur
+  - [ ] « Orchestrateur » n est plus écrit deux fois, Drawer.Title reste en sr-only
+  - [ ] ✕, ⋯, livrables, plein écran toujours là et fonctionnels
+  - [ ] Glisser l en-tête ferme toujours le tiroir
+  - [ ] Tests web verts
+
+### Lot — Connaître · Sans phase limité à 10 (launched)
+
+- **Tous les projets : la liste « Sans phase » s arrête à 10 cartes, avec « Voir les N autres »** — working
+
+  Page Projet en vue « Tous les projets » (web/src/routes/project.tsx, sans repo choisi) : le panneau de phase en cours « Sans phase » (p.title vide → project.noPhase, section l.~657) liste toutes les cartes sans phase de tous les dépôts : une très longue liste, qui repousse tout le reste.
+  
+  Voulu (validé par l opérateur) : dans un panneau de phase en cours, la liste des cartes/étapes n affiche que les 10 premières (dans l ordre actuel), puis un bouton « Voir les N autres » qui déplie le reste ; une fois déplié, « Réduire ». Règle générale pour tout panneau de phase (une phase normale dépasse rarement 10, elle ne change donc pas), pas un cas spécial pour « Sans phase ». L état déplié n a pas besoin d être retenu au rechargement.
+  - Si les lots de la phase sont affichés groupés, appliquer la limite à l endroit le plus simple qui casse la longue liste (dire lequel dans la PR).
+  - Libellés i18n en et fr (web/src/i18n/messages/project.ts). Cible tactile ≥ 44 px.
+  - Aucune carte retirée de la page : le compte et les chiffres de la phase restent ceux de toutes les cartes.
+  - Test web : 15 cartes sans phase → 10 visibles + « Voir les 5 autres » ; clic → 15. Fragment changes/ bump patch. Recette 1-2 étapes avec capture.
+
+  - [ ] Un panneau de phase en cours montre 10 cartes au plus, puis « Voir les N autres »
+  - [ ] Le bouton déplie tout, puis « Réduire »
+  - [ ] Les chiffres de la phase restent ceux de toutes ses cartes
+  - [ ] Tests web verts
