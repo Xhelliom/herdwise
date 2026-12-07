@@ -603,7 +603,7 @@ export function startServer(opts: {
           return text("bad subscription", 400);
         }
         if (!isPushSubscription(body)) return text("bad subscription", 400);
-        await push.addSubscription(body);
+        if (!(await push.addSubscription(body))) return text("subscription gone", 410);
         return secure(new Response(null, { status: 204 }));
       }
       if (pathname === "/api/notifications/snooze" && req.method === "POST") {

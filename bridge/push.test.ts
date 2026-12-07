@@ -110,6 +110,50 @@ describe("Push — broadcast delivery & pruning", () => {
   });
 });
 
+describe("Push — a subscription the push service has dropped", () => {
+  async function logged(run: () => Promise<unknown>): Promise<string> {
+    const lines: string[] = [];
+    const orig = console.log;
+    console.log = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+    try {
+      await run();
+    } finally {
+      console.log = orig;
+    }
+    return lines.join("\n");
+  }
+  const url = "https://push.example.com/send/SECRET";
+  const dead: PushSender = () => Promise.reject(gone(url));
+
+  test("pruning is logged with the service's host only", async () => {
+    const push = new Push(await tempCfg(), dead);
+    enable(push, [sub(url)]);
+    expect(await logged(() => push.notify("hi", "there"))).toBe("[push] pruned 1 (push.example.com)");
+  });
+
+  test("re-registering it is refused, so the app knows to make a new one", async () => {
+    const push = new Push(await tempCfg(), dead);
+    const subs = enable(push, []);
+    let accepted: boolean | undefined;
+    const out = await logged(async () => (accepted = await push.addSubscription(sub(url))));
+    expect(accepted).toBe(false);
+    expect(subs.size).toBe(0);
+    expect(out).toBe("[push] pruned 1 (push.example.com)");
+  });
+
+  test("only an unknown subscription is probed, silently and off the herd topic", async () => {
+    const sends: { payload: string; topic: string }[] = [];
+    const push = new Push(await tempCfg(), (_s, payload, options) => {
+      sends.push({ payload, topic: options.topic });
+      return Promise.resolve();
+    });
+    enable(push, []);
+    expect(await push.addSubscription(sub("one"))).toBe(true);
+    expect(await push.addSubscription(sub("one"))).toBe(true);
+    expect(sends).toEqual([{ payload: '{"type":"clear","tag":"collie:probe"}', topic: "collie-probe" }]);
+  });
+});
+
 describe("Push — persistence", () => {
   // Windows has no POSIX mode: the file inherits its directory ACL and stat reports 0o666.
   test.skipIf(process.platform === "win32")("addSubscription persists with owner-only (0600) permissions", async () => {

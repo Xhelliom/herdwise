@@ -2,7 +2,7 @@ import { fetchConfig } from "@/lib/api";
 import type { BridgeConfig } from "@/lib/types";
 
 // Client-side control of Web Push: the browser subscription plus a per-device preference. The bridge
-// just stores whatever subscriptions it's told about and prunes dead ones on its own — a browser
+// stores the subscriptions it's told about (refusing a dead one with 410) and prunes on its own — a browser
 // `unsubscribe()` makes the endpoint return 410 on the next send, so the server drops it (there's no
 // unsubscribe endpoint to call). We persist the user's choice so we don't re-subscribe on next load.
 
@@ -93,17 +93,20 @@ export async function enablePush(): Promise<EnableResult> {
     await sub.unsubscribe();
     sub = null;
   }
-  if (!sub) {
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: serverKey,
+  const subscribe = () =>
+    reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey });
+  const register = (s: PushSubscription) =>
+    fetch("/api/subscribe", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(s),
     });
+  sub ??= await subscribe();
+  // 410: the push service dropped it, though the browser still hands it out. Replace it, once.
+  if ((await register(sub)).status === 410) {
+    await sub.unsubscribe();
+    await register(await subscribe());
   }
-  await fetch("/api/subscribe", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(sub),
-  });
   setUserDisabled(false);
   return { ok: true };
 }
