@@ -20,6 +20,9 @@ its Herdwise panel; at the end it offers to start Herdwise and open it
 (`herdr plugin action invoke open --plugin herdr.herdwise` does that any time: the tailnet address if
 published, else `http://127.0.0.1:<port>`).
 
+To live it yourself without touching your install: `scripts/try-fresh-install.sh` keeps that container running
+and serves the app on `http://127.0.0.1:8789` (`HERDWISE_TRY_PORT`); `--stop` removes it.
+
 Replayed from a blank Debian container by `scripts/test-fresh-install.sh` (CI: *Fresh install*, weekly). What it
 taught, in case your box is just as blank:
 

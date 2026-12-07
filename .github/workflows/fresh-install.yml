@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - scripts/install.sh
+      - scripts/fresh-install-common.sh
       - scripts/test-fresh-install.sh
       - scripts/herdwise-ctl.sh
       - herdr-plugin.toml
@@ -24,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Shellcheck
-        run: shellcheck scripts/install.sh scripts/test-fresh-install.sh
+        run: shellcheck -x scripts/install.sh scripts/fresh-install-common.sh scripts/test-fresh-install.sh scripts/try-fresh-install.sh
       - name: Install in a blank container
         # The commit under test (a PR's head, not the merge ref the checkout sits on).
         env:
