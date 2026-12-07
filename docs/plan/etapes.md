@@ -172,3 +172,46 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] la cloche montre des notifications variées avec des non-lus
   - [x] Documents liste des docs lisibles et un livrable
   - [x] captures publiées, tests de la démo verts
+
+### Lot — Connaître · aligner les boutons de validation (launched)
+
+- **« Ce qui t attend » : aligner Valider et Voir la phase sur une rangée** — done
+
+  Dans « Ce qui t attend » (web/src/routes/project.tsx, la ligne `ripe.map` d une phase à valider, ~l.605-622, et le lien recette juste après), les boutons ne sont alignés sur rien : « Voir la phase » est à droite du titre, « Valider cette phase » dessous, et le lien vers la recette ressemble à un troisième bouton (variant secondary).
+  
+  Disposition voulue, validée par l opérateur :
+  ```
+  Faire connaître Herdwise à valider
+  6 lots, 8 cartes · 127 à tester
+  [ ✓ Valider cette phase ] [ Voir la phase ]
+  127 tests à faire dans la recette ›
+  ```
+  - Le titre (le bouton texte qui ouvre la validation) prend toute la largeur.
+  - Une seule rangée de deux boutons, même hauteur (ACT) : Valider (variant success) d abord, puis Voir la phase (outline). Sous ~360 px, ils passent l un sous l autre en pleine largeur, toujours alignés (flex-wrap / grid, pas de largeur fixe).
+  - Le lien recette devient un lien texte discret (text-sm, souligné ou chevron, cible tactile ≥ 44 px), plus un bouton.
+  - Ne pas changer les autres lignes (ready, awaiting) sauf si la classe LINE partagée l exige ; dans ce cas garder leur rendu identique.
+  - Aucune action supprimée. Fragment changes/ en bump patch. Recette : 1-2 étapes.
+
+  - [x] Valider et Voir la phase sont côte à côte, même hauteur, sous le texte de la phase
+  - [x] Sur écran étroit ils s empilent en pleine largeur
+  - [x] Le lien recette est un lien texte, plus un bouton
+  - [x] Tests web verts
+
+### Lot — Connaître · la voix en anglais (launched)
+
+- **GPT Live parle la langue de l app (anglais ou français)** — done
+
+  GPT Live (la voix) ne parle que français : les consignes sont écrites en dur en français dans bridge/voice-live.ts (l.40, l.96…), bridge/voice-persona.ts (l.118…), bridge/voice-context.ts, bridge/voice-preview.ts, et sans doute la transcription bridge/transcribe-openai.ts. Avant l annonce publique (public anglophone : HN, r/ClaudeAI), la voix doit suivre la langue choisie dans l app (en | fr, le réglage i18n de web/src/i18n).
+  
+  À faire :
+  - Le client (web/src/lib/voice-live.ts et l endroit qui ouvre l appel) transmet la langue de l app au bridge à l ouverture de l appel (champ de requête, validé côté bridge : en|fr, défaut en si absent ou inconnu… ou défaut = comportement actuel si plus sûr pour l existant, à justifier).
+  - Le bridge choisit les consignes (persona, ouverture d appel, contexte, aperçu, transcription/langue Whisper) dans cette langue. Garder le français mot pour mot pour fr ; écrire l anglais avec le même sens et le même ton. Pas de troisième langue, pas de réglage séparé « langue de la voix ».
+  - Le commentaire l.26 de voice-live.ts (~4 caractères/token en français) : vérifier que le plafond reste juste en anglais.
+  - Tests : un test par fichier touché qui vérifie que la langue choisie se retrouve dans la consigne envoyée (en et fr).
+  - Fragment changes/ bump minor. Recette : 1-2 étapes (passer l app en anglais, lancer un appel, la voix ouvre en anglais).
+  - La clé OpenAI reste côté bridge, rien ne change là.
+
+  - [x] App en anglais : la voix ouvre l appel et répond en anglais
+  - [x] App en français : comportement identique à aujourd hui
+  - [x] La transcription suit la même langue
+  - [x] Tests bridge et web verts
