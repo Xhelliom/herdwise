@@ -9,3 +9,5 @@
 {"v":1,"hlc":"1796633324579.0003.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
 {"v":1,"hlc":"1796633324579.0004.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796633320650}}
 {"v":1,"hlc":"1796633324579.0005.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":4005},"ts":1796633321102}}
+{"v":1,"hlc":"1796633502124.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"deliverable.published","payload":{"cardId":"3a2d417b-bdff-4fbe-bc1a-bb59c35b28ca","name":"accueil-nouvel-utilisateur.png","size":54929,"by":"agent","pane":"t20y"},"ts":1796633500307}}
+{"v":1,"hlc":"1796633502125.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"deliverable.published","payload":{"cardId":"3a2d417b-bdff-4fbe-bc1a-bb59c35b28ca","name":"premier-projet.png","size":52543,"by":"agent","pane":"t20y"},"ts":1796633500349}}
