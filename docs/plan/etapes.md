@@ -256,7 +256,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · Sans phase limité à 10 (launched)
 
-- **Tous les projets : la liste « Sans phase » s arrête à 10 cartes, avec « Voir les N autres »** — working
+- **Tous les projets : la liste « Sans phase » s arrête à 10 cartes, avec « Voir les N autres »** — done
 
   Page Projet en vue « Tous les projets » (web/src/routes/project.tsx, sans repo choisi) : le panneau de phase en cours « Sans phase » (p.title vide → project.noPhase, section l.~657) liste toutes les cartes sans phase de tous les dépôts : une très longue liste, qui repousse tout le reste.
   
@@ -266,7 +266,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - Aucune carte retirée de la page : le compte et les chiffres de la phase restent ceux de toutes les cartes.
   - Test web : 15 cartes sans phase → 10 visibles + « Voir les 5 autres » ; clic → 15. Fragment changes/ bump patch. Recette 1-2 étapes avec capture.
 
-  - [ ] Un panneau de phase en cours montre 10 cartes au plus, puis « Voir les N autres »
-  - [ ] Le bouton déplie tout, puis « Réduire »
-  - [ ] Les chiffres de la phase restent ceux de toutes ses cartes
-  - [ ] Tests web verts
+  - [x] Un panneau de phase en cours montre 10 cartes au plus, puis « Voir les N autres »
+  - [x] Le bouton déplie tout, puis « Réduire »
+  - [x] Les chiffres de la phase restent ceux de toutes ses cartes
+  - [x] Tests web verts

@@ -182,6 +182,19 @@ describe("ProjectRoute", () => {
     expect(within(panel).queryByText("Current phase")).toBeNull();
   });
 
+  it("shows ten cards of a long phase, the rest behind one button, the figures counting them all", async () => {
+    setPreference("fr");
+    mount(Array.from({ length: 15 }, (_, i) => card({ id: `c${i}`, title: `Carte ${i}` })), {}, "/board/project");
+    const panel = await screen.findByRole("region", { name: "Sans phase" });
+    const rows = () => within(panel).queryAllByRole("link", { name: /^Carte / });
+    expect(rows()).toHaveLength(10);
+    expect(within(panel).getByRole("link", { name: "15 à démarrer" })).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Voir les 5 autres" }));
+    expect(rows()).toHaveLength(15);
+    await userEvent.click(within(panel).getByRole("button", { name: "Réduire" }));
+    expect(rows()).toHaveLength(10);
+  });
+
   it("opens a next phase in place, with its gestures and its cards", async () => {
     mount([card({ id: "x", phaseId: "P1" }), card({ id: "y", title: "Later", phaseId: "P2" }), card({ id: "z", phaseId: "P3" })], {
       phases: [phase("P1", 0), phase("P2", 1), phase("P3", 2)],

@@ -155,12 +155,16 @@ const SECTION = "flex min-w-0 flex-col gap-1 py-2.5 first:pt-0 last:pb-0";
 const ROW = "flex flex-wrap items-center gap-x-3 gap-y-2 px-1";
 const LotWord = ({ label }: { label: string }) => <span className="text-xs font-semibold text-muted-foreground">{label}</span>;
 const SMALL = "h-11 shrink-0 rounded-sm px-3 text-sm font-semibold sm:h-8";
+/** The card rows a phase shows before « See N more ». */
+const SHOWN = 10;
 
 /**
  * A phase's lots, in order, each labelled (v2, 13/11): the running and halted ones with their cards, the
  * READY one (the next to launch) with its cards and how each will start, the ones NEXT in one line each,
  * the EMPTY ones — planned with no card, nothing to launch — to delete, then the finished ones in one line.
  * The cards no lot has taken come last.
+ * Past {@link SHOWN} rows the rest waits behind one button; lot headers stay. A lot opened by hand is
+ * not counted: its click must show its cards.
  */
 export function PhaseLots({
   lots,
@@ -180,6 +184,7 @@ export function PhaseLots({
   const t = useT();
   const ids = useIdentities();
   const [showDone, setShowDone] = useState(false);
+  const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const { pending, confirm } = usePendingConfirm();
   const shown = new Set(steps.map((s) => s.id));
@@ -193,6 +198,15 @@ export function PhaseLots({
   const [ready, ...later] = withCards.filter((g) => lotState(g.pl).planned);
   const empty = groups.filter((g) => g.pl.cards.length === 0 && lotState(g.pl).planned);
   const done = withCards.filter((g) => lotState(g.pl).finished);
+
+  const capped = [...live, ...(ready ? [ready] : [])].reduce((n, g) => n + g.own.length, loose.length);
+  // Spent in render order: running lots, the ready one, then the cards in no lot.
+  let room = all ? Infinity : SHOWN;
+  const take = (cards: CardView[]) => {
+    const head = cards.slice(0, room);
+    room -= head.length;
+    return head;
+  };
 
   const remove = async (lotIds: string[], key: string) => {
     if (!confirm(key)) return;
@@ -270,7 +284,7 @@ export function PhaseLots({
             <span>{t("lot.ownedBy", { name: ownerName })}</span>
           </p>
         )}
-        <ul className="flex flex-col pl-4 sm:pl-6">{own.map((c) => renderStep(c, true, planned ? startNote(pl, c.id, t) : undefined))}</ul>
+        <ul className="flex flex-col pl-4 sm:pl-6">{(finished || tag === "next" ? own : take(own)).map((c) => renderStep(c, true, planned ? startNote(pl, c.id, t) : undefined))}</ul>
       </section>
     );
   };
@@ -330,8 +344,13 @@ export function PhaseLots({
       {loose.length > 0 && (
         <div className={SECTION}>
           {groups.length > 0 && <span className="px-1 text-xs font-semibold text-muted-foreground">{t("lot.notIn", { count: loose.length })}</span>}
-          <ul className="flex flex-col">{loose.map((c) => renderStep(c, false))}</ul>
+          <ul className="flex flex-col">{take(loose).map((c) => renderStep(c, false))}</ul>
         </div>
+      )}
+      {capped > SHOWN && (
+        <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "h-11 self-start")}>
+          {all ? t("lot.cardsLess") : t("lot.cardsMore", { count: capped - SHOWN })}
+        </button>
       )}
     </div>
   );
