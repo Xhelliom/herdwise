@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import { server } from "@/test/setup";
+import { setPreference } from "@/i18n";
+import { MergePolicySettings } from "./merge-policy-settings";
+
+// The project's « Fusion » block: the branches the board never merges into.
+describe("MergePolicySettings", () => {
+  it("lists the protected branches, adds one and removes one", async () => {
+    setPreference("fr");
+    let saved: unknown = null;
+    server.use(
+      http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: ["master"] })),
+      http.post("/api/repos/merge-policy", async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json({ ok: true, protectedBranches: (saved as { protectedBranches: string[] }).protectedBranches });
+      }),
+    );
+    render(<MergePolicySettings repo="/repo" />);
+    expect(await screen.findByRole("group", { name: "Fusion" })).toBeTruthy();
+    expect(screen.getByText("master")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Branche à protéger"), { target: { value: " prod " } });
+    fireEvent.click(screen.getByRole("button", { name: "Protéger" }));
+    await waitFor(() => expect(saved).toEqual({ path: "/repo", protectedBranches: ["master", "prod"] }));
+    expect(await screen.findByText("prod")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ne plus protéger master" }));
+    await waitFor(() => expect(saved).toEqual({ path: "/repo", protectedBranches: ["prod"] }));
+  });
+
+  it("says when nothing is protected", async () => {
+    setPreference("fr");
+    server.use(http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [] })));
+    render(<MergePolicySettings repo="/repo" />);
+    expect(await screen.findByText(/Aucune branche protégée/)).toBeTruthy();
+  });
+});

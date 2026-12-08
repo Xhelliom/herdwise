@@ -114,7 +114,12 @@ describe("parsePrView", () => {
       conflicting: false,
       mergeable: false,
       createdAt: null,
+      base: null,
     });
+  });
+
+  it("reads the base GitHub announces — merge-policy.ts tests it, not the card's", () => {
+    expect(parsePrView('{"state":"OPEN","url":"https://gh/o/r/pull/7","baseRefName":"master"}')?.base).toBe("master");
   });
 
   it("reads when the PR was opened — an empty rollup is judged against it", () => {
@@ -151,6 +156,7 @@ describe("parsePrView", () => {
       conflicting: false,
       mergeable: false,
       createdAt: null,
+      base: null,
     });
   });
 
@@ -168,7 +174,7 @@ describe("prStatusOf", () => {
       "pr view": { stdout: '{"state":"MERGED","mergedAt":"2026-08-24T15:37:36Z","url":"https://gh/o/r/pull/1"}' },
     });
     expect((await prStatusOf("/repo", "board/x", git))?.state).toBe("merged");
-    expect(calls[0]).toEqual(["pr", "view", "board/x", "--json", "state,mergedAt,url,mergeable,createdAt"]);
+    expect(calls[0]).toEqual(["pr", "view", "board/x", "--json", "state,mergedAt,url,mergeable,createdAt,baseRefName"]);
   });
 
   it("degrades to null rather than to an error — no gh, no auth, no remote, no PR", async () => {
@@ -1100,7 +1106,7 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
 
     it("a merge GitHub reports — auto-merge, a human — seen by a Check, a card screen, the follower", () => {
       const t = chain();
-      notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null });
+      notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null, base: null });
       expect(t.store.getCard(t.next.id)!.baseRef).toBe("main");
     });
 
@@ -1109,7 +1115,7 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
       t.store.patchCard(t.card.id, { branch: "board/x", baseRef: null });
       t.store.recordEvent(t.card.id, "card.pr_opened", { url: "u", base: "trunk" });
       const next = t.store.createCard({ title: "next", repoPath: "/repo", baseRef: "board/x", dependsOn: t.card.id });
-      notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null });
+      notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null, base: null });
       expect(t.store.getCard(next.id)!.baseRef).toBe("trunk");
     });
 
@@ -1117,7 +1123,7 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
       const t = chain();
       t.store.recordEvent(t.next.id, "card.worktree", { branch: "board/next", base: "board/x" });
       const idle = t.store.createCard({ title: "idle", repoPath: "/repo", baseRef: "board/x", dependsOn: t.card.id });
-      notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null });
+      notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null, base: null });
       expect(t.store.listEvents(t.next.id).find((e) => e.type === "card.base_moved")?.payload).toEqual({ from: "board/x", to: "main", reason: "predecessor PR merged" });
       expect(t.store.listEvents(idle.id).some((e) => e.type === "card.base_moved")).toBe(false);
     });
@@ -1138,7 +1144,7 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
       const t = chain();
       const racing: GitRunner = async (args, cwd) => {
         if (args[0] === "pr" && args[1] === "merge" && !args.includes("--auto")) {
-          notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null });
+          notePrOutcome(t.store, t.card.id, { state: "merged", url: "u", mergedAt: 1, conflicting: false, mergeable: false, createdAt: null, base: null });
         }
         return t.gh(args, cwd);
       };
@@ -1149,7 +1155,7 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
 
     it("not on a closed PR: nothing landed", () => {
       const t = chain();
-      notePrOutcome(t.store, t.card.id, { state: "closed", url: "u", mergedAt: null, conflicting: false, mergeable: false, createdAt: null });
+      notePrOutcome(t.store, t.card.id, { state: "closed", url: "u", mergedAt: null, conflicting: false, mergeable: false, createdAt: null, base: null });
       expect(t.store.getCard(t.next.id)!.baseRef).toBe("board/x");
     });
   });
@@ -1312,5 +1318,79 @@ describe("mergeCard: the PR when there is one, origin's version, and pushed", ()
     expect(git(t.repo, "rev-parse", "main")).toBe(before);
     expect(t.store.listEvents(t.card.id).some((e) => e.type === "card.merged")).toBe(false);
     await t.cleanup();
+  }, GIT_TIMEOUT);
+});
+
+describe("protected branches — the board never merges into one (merge-policy.ts)", () => {
+  const green = { runId: "r1", ok: true, why: "gate green" };
+  // The card says develop; GitHub says the PR was retargeted to master. GitHub's word is the one tested.
+  const setup = () => {
+    const store = new BoardDb(":memory:");
+    store.setRepoProtectedBranches("/repo", ["master"]);
+    const card = store.createCard({ title: "t", repoPath: "/repo", baseRef: "develop", branch: "board/x" });
+    store.recordEvent(card.id, "card.pr_opened", { url: "https://gh/o/r/pull/1" });
+    const { gh, calls } = ghDouble({ auto: true, view: () => ({ baseRefName: "master" }) });
+    const merges = () => calls.filter((a) => a[0] === "pr" && a[1] === "merge");
+    return { store, card, gh, merges };
+  };
+
+  it("armAutoMerge arms nothing on a protected base, and says why", async () => {
+    const t = setup();
+    expect(await armAutoMerge(t.store, t.card.id, "/repo", "board/x", t.gh, true)).toBe(false);
+    expect(t.merges()).toEqual([]);
+    expect(JSON.stringify(t.store.listEvents(t.card.id).find((e) => e.type === "card.automerge_refused")?.payload)).toContain("master is protected");
+  });
+
+  it("mergeWhenReady skips with the one-sentence reason: the lot halts on it, the PR stays open", async () => {
+    const t = setup();
+    await landPr(t.store, t.card.id, "/repo", "board/x", green, t.gh);
+    expect(t.merges()).toEqual([]);
+    const merge = t.store.listEvents(t.card.id).find((e) => e.type === "run.merge")?.payload as Record<string, unknown>;
+    expect(merge).toMatchObject({ merged: false, reason: expect.stringContaining("master is protected") });
+    expect(merge.wait).toBeUndefined();
+    expect(t.store.listEvents(t.card.id).some((e) => e.type === "card.pr_merged")).toBe(false);
+  });
+
+  it("the Merge tap on a card with an open PR is refused too", async () => {
+    const t = setup();
+    const r = await mergeCard(t.store, t.store.getCard(t.card.id)!, t.gh);
+    expect(r).toMatchObject({ ok: false, error: { kind: "refused", message: expect.stringContaining("master is protected") } });
+    expect(t.merges()).toEqual([]);
+  });
+
+  it("an unprotected base still merges", async () => {
+    const t = setup();
+    t.store.setRepoProtectedBranches("/repo", ["main"]);
+    expect(await armAutoMerge(t.store, t.card.id, "/repo", "board/x", t.gh, true)).toBe(true);
+  });
+
+  it("a local merge into a protected base is refused, the base untouched", async () => {
+    const git = (cwd: string, ...args: string[]) => {
+      const r = Bun.spawnSync(["git", ...args], { cwd, env: gitFreeEnv });
+      if (r.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr.toString()}`);
+      return r.stdout.toString().trim();
+    };
+    const repo = join(tmpdir(), `collie-protected-${Math.random().toString(36).slice(2)}`);
+    await mkdir(repo, { recursive: true });
+    git(repo, "init", "-q", "-b", "main");
+    git(repo, "config", "user.name", "t");
+    git(repo, "config", "user.email", "t@t");
+    git(repo, "config", "commit.gpgsign", "false");
+    await Bun.write(join(repo, "README"), "x\n");
+    git(repo, "add", ".");
+    git(repo, "commit", "-qm", "init");
+    git(repo, "checkout", "-q", "-b", "board/x");
+    await Bun.write(join(repo, "x.ts"), "export {};\n");
+    git(repo, "add", ".");
+    git(repo, "commit", "-qm", "x");
+    git(repo, "checkout", "-q", "main");
+    const before = git(repo, "rev-parse", "main");
+    const store = new BoardDb(":memory:");
+    store.setRepoProtectedBranches(repo, ["main"]);
+    const card = store.createCard({ title: "x", repoPath: repo, baseRef: "main", branch: "board/x" });
+    const r = await mergeCard(store, store.getCard(card.id)!, fakeGit({ "pr view": { ok: false, stderr: "no pull requests found" } }).git, { direct: true });
+    expect(r).toMatchObject({ ok: false, error: { kind: "refused", message: expect.stringContaining("main is protected") } });
+    expect(git(repo, "rev-parse", "main")).toBe(before);
+    await rm(repo, { recursive: true, force: true });
   }, GIT_TIMEOUT);
 });
