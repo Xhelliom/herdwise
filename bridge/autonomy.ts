@@ -10,6 +10,8 @@ import { sharedFile } from "./lot-overlap.ts";
 
 export const MAX_CHAIN_LIMIT = 1000;
 
+export const BUDGET_HOLD = "budget de l'objectif atteint — rien ne se lance avant que l'opérateur le reprenne, augmente le budget ou le ferme";
+
 /** `maxChain` as the operator may set it: a whole number from 1, or null for unlimited. */
 export const isMaxChain = (v: unknown): v is number | null =>
   v === null || (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= MAX_CHAIN_LIMIT);
@@ -54,7 +56,7 @@ export function redCards(db: BoardDb, run: Run): string[] {
  * the orchestrator to plan the rest; `claimed` — the objective waits on the operator, no wake at all;
  * `pause` — a bound is reached, the objective goes to paused and the operator hears it once.
  */
-export type Verdict = { go: true; next: Run; goalId?: string } | { go: false; why: string | null; goal?: { id: string; stop: "plan" | "claimed" | "pause" } };
+export type Verdict = { go: true; next: Run; goalId?: string } | { go: false; why: string | null; goal?: { id: string; stop: "plan" | "claimed" | "pause"; budget?: boolean } };
 
 /**
  * At the end of `run`: arm one launch of the next planned lot, or say which bound stops the chain.
@@ -66,25 +68,25 @@ export function endOfLot(db: BoardDb, run: Run, quotaPct: number | null = null, 
   const a = db.autonomyOf(run.repoPath);
   const g = openGoalOf(db, run.repoPath);
   if (g?.status === "claimed") return { go: false, why: null, goal: { id: g.id, stop: "claimed" } };
+  if (g?.held) return { go: false, why: BUDGET_HOLD, goal: { id: g.id, stop: "pause" } };
   const active = g?.status === "active" ? g : null;
   if (!a.enabled && !active) return { go: false, why: null };
+  // Red here is after the lot's own resume bound (ADR 0055): the lot ended with it.
+  const pause = (): Verdict | null => {
+    const spent = goalBound(db, active!, quotaPct, now);
+    const why = spent ?? (a.stopOnRed && redCards(db, run).length ? "un gate ou une CI est rouge" : null);
+    return why ? { go: false, why, goal: { id: active!.id, stop: "pause", budget: spent !== null } } : null;
+  };
   const planned = db.listRuns(run.repoPath).filter((r) => r.launchedAt === null && !doneOutsideLot(r, db.runMembers(r.id)));
   // ADR 0048 §7: only the pair that created a lot launches it — never offer another pair's.
   const next = planned.find((r) => db.ownsRun(r));
   if (!next) {
     const other = planned[0];
-    if (!other && active) {
-      const bound = goalBound(db, active, quotaPct, now) ?? (a.stopOnRed && redCards(db, run).length ? "un gate ou une CI est rouge" : null);
-      return bound ? { go: false, why: bound, goal: { id: active.id, stop: "pause" } } : { go: false, why: null, goal: { id: active.id, stop: "plan" } };
-    }
+    if (!other && active) return pause() ?? { go: false, why: null, goal: { id: active.id, stop: "plan" } };
     if (!other) return { go: false, why: null };
     return { go: false, why: `le prochain lot planifié « ${other.name ?? "sans nom"} » a été créé sur un autre poste (${other.createdBy ?? "pair"} ${other.createdPair}) — l'opérateur le lance depuis ce poste-là` };
   }
-  if (active) {
-    // Red here is after the lot's own resume bound (ADR 0055): the lot ended with it.
-    const bound = goalBound(db, active, quotaPct, now) ?? (a.stopOnRed && redCards(db, run).length ? "un gate ou une CI est rouge" : null);
-    return bound ? { go: false, why: bound, goal: { id: active.id, stop: "pause" } } : { go: true, next, goalId: active.id };
-  }
+  if (active) return pause() ?? { go: true, next, goalId: active.id };
   if (a.stopOnRed && redCards(db, run).length) return { go: false, why: "un gate ou une CI est rouge" };
   if (a.maxChain !== null && a.chained >= a.maxChain) return { go: false, why: `${a.chained} lot(s) enchaîné(s) sans toi — la borne est atteinte` };
   return { go: true, next };
@@ -114,11 +116,12 @@ export function idleRefusal(db: BoardDb, run: Run): string | null {
 /**
  * ADR 0056: may the orchestrator launch `run` under the repo's objective? Null: it may — the objective
  * is active, under budget, and fewer than `maxLots` lots of the repo are open, none citing a file of this one (ADR 0063). A string: why not.
- * Undefined: no active objective, autonomy (0030/0047) decides.
+ * A budget pause nobody answered refuses too (ADR 0077). Undefined: autonomy (0030/0047) decides.
  */
 export function goalLaunchRefusal(db: BoardDb, run: Run, quotaPct: number | null, now = Date.now()): string | null | undefined {
   const g = openGoalOf(db, run.repoPath);
   if (g?.status === "claimed") return "l'objectif est déclaré atteint — rien ne se lance avant la réponse de l'opérateur";
+  if (g?.held) return BUDGET_HOLD;
   if (g?.status !== "active") return undefined;
   return lotsRefusal(db, run) ?? goalBound(db, g, quotaPct, now);
 }
