@@ -1031,7 +1031,7 @@ describe("a predecessor filed on GitHub's auto-merge armed (ADR 0036)", () => {
       w.coord.update(snap());
       await flush();
     };
-    const open = (state: PrStatus["state"]): PrStatus => ({ state, url: "u", mergedAt: null, conflicting: false, mergeable: false, createdAt: null });
+    const open = (state: PrStatus["state"]): PrStatus => ({ state, url: "u", mergedAt: null, conflicting: false, mergeable: false, createdAt: null, base: null });
     return { db, a, b, w, tick, open };
   };
 

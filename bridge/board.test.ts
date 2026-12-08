@@ -5515,3 +5515,52 @@ describe("identities — .collie/people.toml (ADR 0064)", () => {
     expect(ids.names["Helene@Home"]).toEqual({ name: "Hélène Durand", initials: "HD", email: "me@pair" });
   });
 });
+
+// ── protected branches (merge-policy.ts) ─────────────────────────────────────
+
+describe("protected branches — the operator's setting, and an agent's card cannot aim at one", () => {
+  const req = (url: string, method: string, body?: unknown, pane?: string) =>
+    new Request(`http://x${url}`, {
+      method,
+      headers: { "content-type": "application/json", ...(pane ? { [PANE_HEADER]: pane } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  it("reads and writes the list; a pane may read it, never set it", async () => {
+    const store = db();
+    const post = (pane?: string) => handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy", "POST", { path: "/repo", protectedBranches: ["master", " master ", ""] }, pane), routeCtx(store));
+    expect((await post("w1:p2"))!.status).toBe(403);
+    expect(store.repoProtectedBranches("/repo")).toEqual([]);
+    expect((await post())!.status).toBe(200);
+    const got = await handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy?repo=/repo", "GET", undefined, "w1:p2"), routeCtx(store));
+    expect(await got!.json()).toEqual({ protectedBranches: ["master"] });
+    const bad = await handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy", "POST", { path: "/repo", protectedBranches: "master" }), routeCtx(store));
+    expect(bad!.status).toBe(400);
+  });
+
+  it("an agent's card asking for a protected base gets the default one, and the card says so", async () => {
+    const store = db();
+    store.setRepoProtectedBranches("/repo", ["master"]);
+    const res = await handleBoardRoute("/api/cards", req("/api/cards", "POST", { title: "agent", repoPath: "/repo", baseRef: "master" }, "w1:p2"), routeCtx(store));
+    expect(res!.status).toBe(200);
+    const card = store.listCards().find((c) => c.title === "agent")!;
+    expect(card.baseRef).not.toBe("master");
+    expect(store.listEvents(card.id).find((e) => e.type === "card.base_replaced")?.payload).toMatchObject({ asked: "master" });
+  });
+
+  it("a person may still start from a protected branch (the board just won't merge it)", async () => {
+    const store = db();
+    store.setRepoProtectedBranches("/repo", ["master"]);
+    await handleBoardRoute("/api/cards", req("/api/cards", "POST", { title: "hotfix", repoPath: "/repo", baseRef: "master" }), routeCtx(store));
+    expect(store.listCards().find((c) => c.title === "hotfix")!.baseRef).toBe("master");
+  });
+
+  it("an agent cannot retarget a card onto a protected branch either", async () => {
+    const store = db();
+    store.setRepoProtectedBranches("/repo", ["master"]);
+    const card = store.createCard({ title: "c", repoPath: "/repo", baseRef: "develop" });
+    const res = await handleBoardRoute(`/api/cards/${card.id}`, req(`/api/cards/${card.id}`, "PATCH", { baseRef: "master" }, "w1:p2"), routeCtx(store));
+    expect(res!.status).toBe(403);
+    expect(store.getCard(card.id)!.baseRef).toBe("develop");
+  });
+});

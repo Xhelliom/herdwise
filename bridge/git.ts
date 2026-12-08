@@ -1352,16 +1352,18 @@ export interface PrStatus {
   mergeable: boolean;
   /** When the PR was opened, epoch ms; null when GitHub did not say. An empty rollup is read against it. */
   createdAt: number | null;
+  /** The branch GitHub says the PR merges into (`baseRefName`); null when it did not say. merge-policy.ts tests it. */
+  base: string | null;
 }
 
 /**
- * Parse `gh pr view --json state,mergedAt,url,mergeable,createdAt`. Anything unrecognised is `null`, never a
+ * Parse `gh pr view --json state,mergedAt,url,mergeable,createdAt,baseRefName`. Anything unrecognised is `null`, never a
  * guess — the card then keeps saying only what its journal knows.
  *
  * Pure + exported: this is the fragile half, so it is the half with a test.
  */
 export function parsePrView(stdout: string): PrStatus | null {
-  let raw: { state?: unknown; mergedAt?: unknown; url?: unknown; mergeable?: unknown; createdAt?: unknown };
+  let raw: { state?: unknown; mergedAt?: unknown; url?: unknown; mergeable?: unknown; createdAt?: unknown; baseRefName?: unknown };
   try {
     raw = JSON.parse(stdout) as typeof raw;
   } catch {
@@ -1380,6 +1382,7 @@ export function parsePrView(stdout: string): PrStatus | null {
     conflicting: state === "open" && raw.mergeable === "CONFLICTING",
     mergeable: state === "open" && raw.mergeable === "MERGEABLE",
     createdAt: Number.isFinite(created) ? created : null,
+    base: typeof raw.baseRefName === "string" && raw.baseRefName ? raw.baseRefName : null,
   };
 }
 
@@ -1404,7 +1407,7 @@ export async function prStatusOf(
 ): Promise<PrStatus | null> {
   if (!branch || branch.startsWith("-")) return null;
   try {
-    const r = await gh(["pr", "view", branch, "--json", "state,mergedAt,url,mergeable,createdAt"], repoPath);
+    const r = await gh(["pr", "view", branch, "--json", "state,mergedAt,url,mergeable,createdAt,baseRefName"], repoPath);
     return r.ok ? parsePrView(r.stdout) : null;
   } catch {
     return null;
