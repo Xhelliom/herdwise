@@ -5516,6 +5516,38 @@ describe("identities — .collie/people.toml (ADR 0064)", () => {
   });
 });
 
+// ── work branch ──────────────────────────────────────────────────────────────
+
+describe("the work branch of a repo", () => {
+  const req = (url: string, method: string, body: unknown, pane?: string) =>
+    new Request(`http://x${url}`, { method, headers: { "content-type": "application/json", ...(pane ? { [PANE_HEADER]: pane } : {}) }, body: JSON.stringify(body) });
+  const post = (store: BoardDb, body: unknown, pane?: string) => handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy", "POST", body, pane), routeCtx(store));
+  const file = async (store: BoardDb, body: object, pane?: string) =>
+    (await (await handleBoardRoute("/api/cards", req("/api/cards", "POST", { title: "t", repoPath: "/repo", ...body }, pane), routeCtx(store)))!.json()) as { card: { baseRef: string | null } };
+
+  it("is the base of a card filed without one, and of an agent's card aiming at a protected branch", async () => {
+    const store = new BoardDb(":memory:");
+    expect((await post(store, { path: "/repo", protectedBranches: ["master"] }))!.status).toBe(200);
+    expect((await post(store, { path: "/repo", workBranch: " origin/develop " }))!.status).toBe(200);
+    expect(store.repoProtectedBranches("/repo")).toEqual(["master"]); // a field left out is kept
+    expect((await file(store, {})).card.baseRef).toBe("develop");
+    expect((await file(store, { baseRef: "master" }, "w1:p2")).card.baseRef).toBe("develop");
+    expect((await file(store, { baseRef: "hotfix" })).card.baseRef).toBe("hotfix");
+    const choices = await withDefaultBranches([{ path: "/repo", hidden: false } as never], undefined, (r) => store.repoWorkBranch(r));
+    expect(choices[0]!.defaultBranch).toBe("develop");
+    await post(store, { path: "/repo", workBranch: "" });
+    expect(store.repoWorkBranch("/repo")).toBeNull();
+  });
+
+  it("is the operator's setting, and refuses what is not a branch name", async () => {
+    const store = new BoardDb(":memory:");
+    expect((await post(store, { path: "/repo", workBranch: "develop" }, "w1:p2"))!.status).toBe(403);
+    expect((await post(store, { path: "/repo", workBranch: "--upload-pack=x" }))!.status).toBe(400);
+    expect((await post(store, { path: "/repo" }))!.status).toBe(400);
+    expect(store.repoWorkBranch("/repo")).toBeNull();
+  });
+});
+
 // ── protected branches (merge-policy.ts) ─────────────────────────────────────
 
 describe("protected branches — the operator's setting, and an agent's card cannot aim at one", () => {
@@ -5533,7 +5565,7 @@ describe("protected branches — the operator's setting, and an agent's card can
     expect(store.repoProtectedBranches("/repo")).toEqual([]);
     expect((await post())!.status).toBe(200);
     const got = await handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy?repo=/repo", "GET", undefined, "w1:p2"), routeCtx(store));
-    expect(await got!.json()).toEqual({ protectedBranches: ["master"] });
+    expect(await got!.json()).toEqual({ protectedBranches: ["master"], workBranch: null });
     const bad = await handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy", "POST", { path: "/repo", protectedBranches: "master" }), routeCtx(store));
     expect(bad!.status).toBe(400);
   });
