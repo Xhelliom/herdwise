@@ -323,6 +323,19 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] L élagage est journalisé sans URL ni clé
   - [x] Tests web et bridge verts
 
+### Lot — Connaître · sortie de l essai plus claire (launched)
+
+- **Essai d installation : plus d adresse :8788 ni d échec « open » trompeurs** — backlog
+
+  scripts/try-fresh-install.sh (et scripts/fresh-install-common.sh / scripts/install.sh si c est là que ça se règle) affiche pendant l installation deux lignes qui trompent l opérateur : « opening http://127.0.0.1:8788 » suivi de « ✗ action 'open' failed … could not launch a browser — open http://127.0.0.1:8788 yourself » (l action open de l installateur, dans un conteneur sans navigateur, avec l adresse vue de l intérieur — sur le PC, :8788 est la VRAIE app), et « ! restart Herdr from a new shell so it sees bun on its PATH ». L opérateur a ouvert :8788 et cru voir une install non vierge.
+  
+  Voulu : en mode essai (et dans test-fresh-install.sh), l installateur n essaie pas d ouvrir de navigateur (option existante ou nouvelle de install.sh, ex. --no-open, sans changer le comportement par défaut d un vrai utilisateur) et la remarque « restart Herdr » est tue ou ramenée à une ligne qui ne trompe pas. La seule adresse affichée est celle de la fin (:8789). Garder le reste de la sortie. shellcheck propre ; tests existants de install verts (scripts/install.test.ts). Fragment bump patch. Pas de recette (outil de dev).
+
+  - [ ] try-fresh-install n affiche plus que l adresse :8789
+  - [ ] Aucun « open failed » dans la sortie
+  - [ ] Comportement par défaut de install.sh inchangé pour un vrai utilisateur
+  - [ ] shellcheck et tests verts
+
 ## Phase 72 — Travailler en équipe : branches et fusion
 
 Un projet déclare sa branche de travail, ses branches protégées (jamais fusionnées par le board) et son mode de fusion (automatique seul, après relecture en équipe) ; la mise en prod reste un geste humain.
@@ -350,3 +363,54 @@ Un projet déclare sa branche de travail, ses branches protégées (jamais fusio
   - [x] Document publié sur la carte : existant, manques, plus petit ajout, pièges, pour chacun des 4 points
   - [x] Un projet d ADR
   - [x] Un découpage en lots ordonné, fichiers nommés, 1+2 d abord
+
+### Lot — Équipe · lot A protéger les branches (launched, one at a time)
+
+- **Branche de travail du projet : la base des cartes ne dépend plus de la machine** — backlog
+  - after: Branches protégées : le board refuse d y fusionner, par tous les chemins
+
+  Lot A, carte 2 de docs/revues/fusion-en-equipe.md (constat 2). Lis le document. Dépend de la carte « Branches protégées » (même route /api/repos/merge-policy, même bloc Fusion) : pars de son travail fusionné.
+  
+  Branche de travail par dépôt : repo_pref.work_branch (bridge/db.ts), lue en premier par withDefaultBaseRef à la création d une carte et par le sélecteur de dépôt (bridge/repos.ts:163, :264) ; vide = comportement actuel (origin/HEAD). bridge/plan-export.ts:238 lit le même réglage quand le lot n a pas de lotBase. Une carte d agent dont la base serait protégée est ramenée à la branche de travail (au lieu de la branche par défaut). Champ dans le bloc Fusion, même route, i18n en/fr, SKILL.md. Ne pas toucher aux lectures de docs (people.ts, docs.ts, page-tabs.ts). Fragment bump minor. Recette 1-2 étapes.
+
+  - [ ] Une carte créée sans base part de la branche de travail réglée
+  - [ ] Vide : comportement inchangé
+  - [ ] La PR docs(plan) vise la branche de travail
+  - [ ] Tests verts
+- **Branches protégées : le board refuse d y fusionner, par tous les chemins** — review
+
+  Lot A, carte 1 de docs/revues/fusion-en-equipe.md (constats 1 et 4, et le projet d ADR du document, à écrire dans .adr/ au prochain numéro libre). Lis le document en entier avant de commencer.
+  
+  Branches protégées par dépôt : repo_pref.protected_branches (liste), réglage de l opérateur (refusé à un pane, comme integration). Fonction pure protectedRefusal(protégées, base) dans un fichier neuf bridge/merge-policy.ts (+ test), appelée par les cinq chemins de fusion : bridge/integrate.ts mergeCard, mergeOpenPr, armAutoMerge, mergeWhenReady ; bridge/prs.ts prGesture. La base testée est celle que GitHub annonce pour la PR (baseRefName) : l ajouter à prStatusOf dans bridge/git.ts. Refus = une phrase, la PR reste ouverte ; dans un lot la carte s arrête avec cette raison. Ouvrir une PR vers une branche protégée reste permis. Une carte déposée par un agent (en-tête x-herdwise-pane) ne peut pas avoir une base protégée : remplacée par la branche par défaut et journalisé (bridge/board-routes.ts). Route de lecture/écriture /api/repos/merge-policy (bridge/board-routes.ts, documentée dans skills/herdwise/SKILL.md). Bloc « Fusion » dans les réglages du projet côté web (le composant qui porte aujourd hui integration, web/src/lib/board.ts, i18n en/fr). Vérifier aussi si la PR docs(plan) est fusionnée par un autre chemin (section « Non vérifié »). Fragment bump minor. Recette 1-2 étapes.
+
+  - [ ] Les cinq chemins de fusion refusent une base protégée, testée sur la base GitHub de la PR
+  - [ ] Refus en une phrase, PR laissée ouverte, lot arrêté sur la carte avec la raison
+  - [ ] Une carte d agent ne peut pas viser une branche protégée
+  - [ ] Réglage dans le bloc Fusion, refusé à un pane ; ADR écrite
+  - [ ] Tests bridge et web verts
+
+## Phase 73 — Réglages clairs et autonomie en un geste
+
+Des réglages organisés et compréhensibles : des niveaux d autonomie ou des préréglages en un geste, les options fines rangées en avancé, et une frontière nette entre autonomie globale du projet et objectif.
+
+### Lot — Réglages · revue UX (launched)
+
+- **Revue UX des réglages : organisation, niveaux d autonomie, frontière avec l objectif** — done
+
+  Revue UX (carte explore : livrable = document publié sur la carte, captures comprises ; aucun code). Regard neuf : ne pas partir de mes hypothèses.
+  
+  Remarque de l opérateur, telle quelle en substance : les réglages contiennent beaucoup de choses, on ne sait pas trop ce que fait chacune, il manque une organisation plus claire et des interrupteurs plus globaux. Ce qu il fait à CHAQUE projet : activer l autonomie, puis recocher derrière pour que tous les lots puissent partir, puis augmenter le nombre de lots en parallèle. Il trouve bien qu il y ait des garde-fous, mais veut que ce soit plus fluide et mieux catégorisé. Ses pistes (à évaluer, pas à appliquer telles quelles) : préréglages définis dans les réglages généraux et appliqués à un projet ; options rangées dans « Options avancées » ; trois grands niveaux d autonomie pour aller à fond d un coup. Autre point : l Objectif (GoalPanel, page Projet) borne l autonomie à un cadre défini ; on ne sait pas bien ce qui relève de l objectif et ce qui relève de l autonomie globale du projet : analyser cette frontière.
+  
+  À faire :
+  - Inventaire réel de tous les réglages : Réglages de l app (web/src/routes/ — la page Réglages et ses sections) et réglages d un projet (autonomie, intégration, gate, flow, modèle, partage, le bloc Fusion qui arrive avec le lot A en cours), et l Objectif. Pour chacun : où il est, ce qu il fait en une phrase d utilisateur, son défaut, qui l utilise vraiment (bridge : repo_pref (table des préférences par dépôt du bridge), ADR 0030 autonomie, ADR 0051, les ADR objectif).
+  - Parcourir l app en vrai sur téléphone (412 px) et grand écran : captures des écrans de réglages publiées sur la carte.
+  - Le parcours « je veux un projet autonome » : combien de gestes aujourd hui, où on hésite.
+  - Proposer une organisation : niveaux d autonomie (combien, nommés comment, ce que chacun règle exactement, garde-fous gardés), préréglages ou pas (dire honnêtement si c est trop pour un seul utilisateur), ce qui passe en avancé, libellés et aides d une phrase. Frontière autonomie / objectif clarifiée, avec la phrase qui l explique dans l app.
+  - Aucune action supprimée : tout réglage existant reste atteignable (règle « refonte sans perte »).
+  - Livrables : document « Réglages : revue UX » en français, court, avec maquettes ASCII des écrans proposés ; puis découpage en lots de cartes avec fichiers nommés, ordonné du plus utile au moins utile. Ne crée PAS les cartes.
+
+  - [x] Inventaire de chaque réglage : où, ce qu il fait, défaut
+  - [x] Captures des écrans actuels publiées
+  - [x] Proposition d organisation avec maquettes, niveaux d autonomie, avancé
+  - [x] Frontière autonomie / objectif expliquée
+  - [x] Découpage en lots ordonné, fichiers nommés
