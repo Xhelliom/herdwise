@@ -5,3 +5,6 @@
 {"v":1,"hlc":"1796723837952.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"run.halted","payload":{"runId":"c0508eae-2ecb-441f-a729-8de165864304","reason":"start failed: offline: the claim could not be pushed, and only a card assigned to you launches offline (fatal: unable to access 'https://github.com/Xhelliom/herdwise.git/': Connection timed out after 300001 milliseconds)"},"ts":1796723835866}}
 {"v":1,"hlc":"1796727020426.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"run.resumed","payload":{"runId":"c0508eae-2ecb-441f-a729-8de165864304"},"ts":1796727015945}}
 {"v":1,"hlc":"1796727020411.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796727057396.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/essai-d-installation-plus-d-adresse-8788-ni-d-ec"}}
+{"v":1,"hlc":"1796727057396.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796727057396.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796727052010}}
