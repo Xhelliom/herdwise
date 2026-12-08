@@ -3,3 +3,4 @@
 {"v":1,"hlc":"1796722727628.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"4dd8307e-1607-49de-993e-5cda5698931c"}}
 {"v":1,"hlc":"1796722727628.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Branches protégées : le board refuse d y fusionner, par tous les chemins","status":"backlog"},"ts":1796722718606}}
 {"v":1,"hlc":"1796722727632.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"fb45482f-bdac-44b7-ad7a-5bd706ab500a"}}
+{"v":1,"hlc":"1796722730650.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
