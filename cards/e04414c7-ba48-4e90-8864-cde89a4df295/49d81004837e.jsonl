@@ -5,3 +5,9 @@
 {"v":1,"hlc":"1796728630043.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"run.halted","payload":{"runId":"fb45482f-bdac-44b7-ad7a-5bd706ab500a","reason":"start failed: offline: the claim could not be pushed, and only a card assigned to you launches offline (fatal: unable to access 'https://github.com/Xhelliom/herdwise.git/': Connection timed out after 300046 milliseconds)"},"ts":1796727824279}}
 {"v":1,"hlc":"1796728773217.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"run.resumed","payload":{"runId":"fb45482f-bdac-44b7-ad7a-5bd706ab500a"},"ts":1796728769956}}
 {"v":1,"hlc":"1796728773109.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796729701164.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/branche-de-travail-du-projet-la-base-des-cartes"}}
+{"v":1,"hlc":"1796729701164.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796729701165.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796729122191}}
+{"v":1,"hlc":"1796729701165.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796729701165.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796729121994}}
+{"v":1,"hlc":"1796729701165.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":3091},"ts":1796729122227}}
