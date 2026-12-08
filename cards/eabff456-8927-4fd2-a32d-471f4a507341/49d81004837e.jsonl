@@ -3,3 +3,4 @@
 {"v":1,"hlc":"1796720284838.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"0f3afea0-51df-4c17-b7ab-1778481f2129"}}
 {"v":1,"hlc":"1796720284838.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Réflexion : branche de travail, branches protégées et fusion en équipe","status":"backlog"},"ts":1796720284684}}
 {"v":1,"hlc":"1796720284838.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"cf59fbda-a7e3-491d-a42d-59d48897308f"}}
+{"v":1,"hlc":"1796720286951.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
