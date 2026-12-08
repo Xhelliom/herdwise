@@ -17,3 +17,4 @@
 {"v":1,"hlc":"1796722855213.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"working","to":"blocked","reason":"agent blocked"},"ts":1796722855154}}
 {"v":1,"hlc":"1796722974302.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
 {"v":1,"hlc":"1796722974303.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"blocked","to":"working","reason":"agent working"},"ts":1796722974248}}
+{"v":1,"hlc":"1796723115436.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"deliverable.published","payload":{"cardId":"9deb6919-102a-4369-892f-24c7e55615ef","name":"tel-projet-reglages.png","size":588128,"by":"agent","pane":"t222"},"ts":1796723114980}}
