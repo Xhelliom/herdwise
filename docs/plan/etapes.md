@@ -322,3 +322,31 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Un abonnement élagué est remplacé au démarrage suivant sans geste
   - [x] L élagage est journalisé sans URL ni clé
   - [x] Tests web et bridge verts
+
+## Phase 72 — Travailler en équipe : branches et fusion
+
+Un projet déclare sa branche de travail, ses branches protégées (jamais fusionnées par le board) et son mode de fusion (automatique seul, après relecture en équipe) ; la mise en prod reste un geste humain.
+
+### Lot — Équipe · réflexion sur la fusion (launched)
+
+- **Réflexion : branche de travail, branches protégées et fusion en équipe** — done
+
+  Réflexion (carte explore, livrable = un document publié sur la carte + un projet d ADR), pas de code.
+  
+  Contexte opérateur : seul sur un projet, la fusion automatique du board lui va. Sur elber (/home/swetterwald/git/perso/elber), master part en prod : l équipe travaille sur develop et fait une PR develop → master ; il s interdit de fusionner dans master. Demain, plusieurs personnes (board partagé, ADR 0048 : profils, assignés) lanceront des agents sur le même dépôt. Il manque des réglages.
+  
+  Proposition de départ (validée en principe par l opérateur, à challenger) — un bloc « Fusion » par projet :
+  1. Branche de travail : où vont les PR des cartes (défaut = branche par défaut du dépôt ; elber → develop), surchargeable par phase.
+  2. Branches protégées : le board n y fusionne jamais, même si une carte le demande (refus clair). Garde-fou prod.
+  3. Mode de fusion : automatique (aujourd hui) | après relecture (le board ouvre la PR, demande une relecture à un autre membre, ne fusionne qu après approbation + CI verte ; relecture depuis l app).
+  4. Mise en prod humaine : le board peut préparer la PR develop → master (résumé), jamais la fusionner.
+  
+  À faire :
+  - Lire ce qui existe et le dire précisément, avec fichiers : baseRef des cartes et son défaut (origin/HEAD), lots à une PR (integration lot, lotBase, lotBranch — bridge/run.ts, bridge/lot.ts, ADR 0041), fusion par le board (ADR 0027, 0029, 0035 ; bridge/pr-follow.ts, mergeWhenReady, merge-plan.ts), respect des protections GitHub (reviews requises, checks), réglages par dépôt existants (node.toml / repo settings), partage (ADR 0048).
+  - Pour chaque point 1-4 : ce qui existe déjà, ce qui manque, le plus petit ajout, les pièges (un agent qui choisit baseRef master ; la PR develop→master ; conflits entre cartes de deux personnes ; qui relit quand on est seul ; GitHub refuse sans review).
+  - Pratiques courantes (git flow léger vs trunk-based, branche d intégration + staging, revue croisée) : 5 lignes max, et ce que le board doit en tirer.
+  - Livrables : (a) document « Fusion en équipe » publié sur la carte, en français, court ; (b) projet d ADR (dans le document, pas commité) ; (c) découpage en lots de cartes avec fichiers nommés, ordonné : d abord 1+2 (protéger elber vite), puis 3+4. Ne crée PAS les cartes : l orchestrateur les créera après lecture.
+
+  - [x] Document publié sur la carte : existant, manques, plus petit ajout, pièges, pour chacun des 4 points
+  - [x] Un projet d ADR
+  - [x] Un découpage en lots ordonné, fichiers nommés, 1+2 d abord
