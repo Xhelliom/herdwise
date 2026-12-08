@@ -2,3 +2,4 @@
 {"v":1,"hlc":"1796722727630.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"phase_id":"c8b4609f-9ca7-4d9d-9191-90ade3a7dd94"}}
 {"v":1,"hlc":"1796722727630.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Branche de travail du projet : la base des cartes ne dépend plus de la machine","status":"backlog"},"ts":1796722718641}}
 {"v":1,"hlc":"1796722727632.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"fb45482f-bdac-44b7-ad7a-5bd706ab500a"}}
+{"v":1,"hlc":"1796727524041.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
