@@ -374,17 +374,17 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · espace herdr propre (launched)
 
-- **Espace herdr : le renommer Herdwise et retirer les terminaux finis des cartes terminées** — review
+- **Espace herdr : le renommer Herdwise et retirer les terminaux finis des cartes terminées** — done
 
   Deux restes visibles par l opérateur dans herdr :
   1. L espace s appelle encore « Collie Board » (hc ls montre where = « Collie Board / … ») alors que APP_SPACE_NAME vaut « Herdwise » : nameAppTabs (bridge/mux/hc.ts ~l.92-110) ne nomme l espace que s il n a pas de nom (`!space.name`), donc celui créé avant le renommage le garde. Voulu : l ancien nom par défaut est remplacé par Herdwise ; un nom que l opérateur a choisi lui-même reste. Les anciens noms ne se lisent que dans bridge/legacy-names.ts (ADR 0076).
   2. Terminaux qui s accumulent : hc ls cachait 20 terminaux finis (cartes terminées, anciens leads et orchestrateurs). Mesurer lesquels le board a ouverts et ne retire pas (hc ls --all), puis retirer (hc rm via le mux) ceux d une carte terminée/archivée et les anciens leads remplacés. Jamais un terminal vivant, ni un shell ouvert par l opérateur, ni une carte encore ouverte (son terminal fini sert à comprendre). Pas de nouvelle boucle de poll.
   - Tests purs (renommage : ancien nom → Herdwise, nom choisi conservé ; choix des terminaux à retirer). Fragment bump patch. Recette 1-2 étapes.
 
-  - [ ] L espace s appelle Herdwise, un nom choisi par l opérateur est gardé
-  - [ ] Les terminaux finis des cartes terminées et les anciens leads sont retirés
-  - [ ] Aucun terminal vivant ni shell de l opérateur touché
-  - [ ] Tests bridge verts
+  - [x] L espace s appelle Herdwise, un nom choisi par l opérateur est gardé
+  - [x] Les terminaux finis des cartes terminées et les anciens leads sont retirés
+  - [x] Aucun terminal vivant ni shell de l opérateur touché
+  - [x] Tests bridge verts
 
 ### Lot — Connaître · choisir le modèle en mode lecture (launched)
 
@@ -400,9 +400,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Écran non reconnu : affichage actuel inchangé
   - [x] Tests web verts, écrits depuis une capture réelle
 
-### Lot — Connaître · questions et attente dans la fenêtre de l orchestrateur (planned)
+### Lot — Connaître · questions et attente dans la fenêtre de l orchestrateur (launched)
 
-- **Fenêtre de l orchestrateur : afficher ses questions en boutons et les messages en attente** — backlog
+- **Fenêtre de l orchestrateur : afficher ses questions en boutons et les messages en attente** — done
 
   Dans la fenêtre de l orchestrateur (web/src/components/orchestrator-panel.tsx : tiroir, plein écran, panneau grand écran), deux choses que le fil d un agent montre (web/src/components/reading-view.tsx) n apparaissent pas :
   1. Les questions à l écran du pane : oui/non, choix à liste, sélecteur /model, permission… Dans le fil d un agent elles sont rendues en boutons (blocs prompt-select, multi-select, preview-select, wizard — web/src/lib/harness/claude/, rendus via reading-view/ansi-output). Dans la fenêtre de l orchestrateur rien ne s affiche : l opérateur ne voit pas qu il attend une réponse et doit ouvrir le terminal.
@@ -411,21 +411,21 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   Voulu : la fenêtre de l orchestrateur affiche les deux, en réutilisant ce que reading-view fait déjà (extraire un morceau partagé plutôt que copier ; ou faire rendre le fil de l orchestrateur par le même composant si c est le plus simple — dire le choix dans la PR). Un toucher sur un bouton répond comme dans le fil d un agent. Pas de nouvelle boucle de poll : même tick (web/src/lib/tick.ts, addTickPull). Texte du pane en nœuds texte uniquement.
   Tests web : une question à l écran du pane de l orchestrateur → boutons dans le panneau ; un message en attente → visible. Fragment bump minor. Recette 2 étapes, capture 412 px.
 
-  - [ ] Une question à l écran de l orchestrateur s affiche en boutons dans sa fenêtre
-  - [ ] Un toucher y répond
-  - [ ] Les messages en attente sont visibles
-  - [ ] Code partagé avec le fil d un agent, tests web verts
+  - [x] Une question à l écran de l orchestrateur s affiche en boutons dans sa fenêtre
+  - [x] Un toucher y répond
+  - [x] Les messages en attente sont visibles
+  - [x] Code partagé avec le fil d un agent, tests web verts
 
-### Lot — Correctif · fusion et erreur 5xx de GitHub (planned)
+### Lot — Correctif · fusion et erreur 5xx de GitHub (launched)
 
-- **Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise** — backlog
+- **Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise** — done
 
   Le 10/12, un lot s est arrêté sur « PR not merged: merge refused: non-200 OK status code: 504 Gateway Timeout » alors que GitHub avait bien fusionné la PR (état MERGED relu une minute après). Deux défauts : 1) après un échec de la commande de fusion, le bridge ne relit pas l état de la PR — une PR déjà MERGED doit compter comme fusionnée (la carte passe à done, le lot continue) ; 2) une erreur réseau ou 5xx de GitHub à la fusion est classée « décision » (bridge/resume.ts), donc l orchestrateur ne peut pas reprendre : elle doit être mécanique, comme le « PR: » vide corrigé par la carte 05a11a46. Chercher où la fusion est faite (bridge/git.ts, bridge/integrate.ts, bridge/run.ts) ; garder « décision » pour les vrais refus (checks rouges, conflit, branche protégée). Tests bridge : fusion qui échoue en 504 puis état MERGED → done ; 504 puis état OPEN → arrêt mécanique reprenable par un pane. Fragment bump patch. Carte interne : pas de recette.
 
-  - [ ] Échec de fusion puis PR MERGED : la carte est done
-  - [ ] Erreur réseau ou 5xx : arrêt mécanique, reprenable par l orchestrateur
-  - [ ] Les vrais refus restent des décisions
-  - [ ] Tests bridge verts
+  - [x] Échec de fusion puis PR MERGED : la carte est done
+  - [x] Erreur réseau ou 5xx : arrêt mécanique, reprenable par l orchestrateur
+  - [x] Les vrais refus restent des décisions
+  - [x] Tests bridge verts
 
 ## Phase 72 — Travailler en équipe : branches et fusion
 
@@ -529,14 +529,14 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
 
 ### Lot — Réglages · autonomie et objectif dits clairement (launched, one at a time)
 
-- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — review
+- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — done
 
   Lot 2, carte 3 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 2, § Frontière autonomie / objectif). La phrase qui tranche, même explication dans le panneau Objectif et sous le niveau d autonomie : web/src/components/goal-panel.tsx, web/src/routes/project.tsx (~l.466 : la ligne fausse « Pas d objectif : l orchestrateur ne lance rien seul » devient « Pas d objectif · autonomie : <niveau> »), web/src/components/home-dashboard.tsx (~l.222), web/src/i18n/messages/goal.ts et project.ts, web/src/components/autonomy-settings.tsx (ligne « Objectif actif : il remplace le niveau » ; après le lot 1, réutiliser web/src/lib/autonomy-level.ts). Fragment bump patch. Recette 2 étapes.
 
-  - [ ] Sans objectif, la page Projet dit le niveau d autonomie réel
-  - [ ] Avec un objectif actif, l écran d autonomie dit qu il remplace le niveau
-  - [ ] Même explication dans le panneau Objectif
-  - [ ] Tests web verts
+  - [x] Sans objectif, la page Projet dit le niveau d autonomie réel
+  - [x] Avec un objectif actif, l écran d autonomie dit qu il remplace le niveau
+  - [x] Même explication dans le panneau Objectif
+  - [x] Tests web verts
 
 ### Lot — Réglages · le budget arrête tout (launched, one at a time)
 
@@ -562,3 +562,20 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Démarrage et reprise de l orchestrateur l utilisent
   - [x] Absent : comportement actuel
   - [x] Refusé à un pane ; tests verts
+
+### Lot — Réglages · le projet en quatre sections (planned)
+
+- **Réglages du projet rangés en quatre sections** — backlog
+
+  Lot 3 de la revue UX des réglages (livrable reglages-revue-ux.md de la carte « revue UX des réglages », section « Réglages du projet, en quatre sections » : la lire, la maquette y est). L onglet Réglages d un projet (web/src/routes/repo-settings.tsx) est une longue pile de blocs sans ordre. Le ranger en quatre sections titrées, dans cet ordre :
+  1. AUTONOMIE — web/src/components/autonomy-settings.tsx ne garde que l autonomie (niveaux Manuel/Prudent/À fond, phrase, objectif actif, règle Claude Code, Réglages fins).
+  2. RELECTURE ET FUSION — nouveau web/src/components/project-review-settings.tsx : allers-retours avant d appeler, barrière, fusionner sans PR, bloc Fusion (branches protégées, branche de travail), export du plan.
+  3. AGENTS DU PROJET — nouveau web/src/components/project-agents-settings.tsx : modèles (dont la ligne Orchestrateur), outils gardés, flux par défaut.
+  4. ÉQUIPE ET MACHINES — partage du board sur git, offrir le dépôt aux autres postes.
+  Sur téléphone, Modèles / Outils gardés / Barrière sont des lignes repliées qui montrent leur valeur et ouvrent le contrôle actuel tel quel ; sur grand écran tout est déplié sauf « Réglages fins ». Refonte sans perte : AUCUN réglage ni action ne disparaît, les contrôles existants sont déplacés, pas réécrits ; style et icônes d origine. i18n en/fr dans web/src/i18n/messages/project.ts. Web seul, aucune route du bridge.
+  Tests web : chaque réglage existant reste atteignable (adapter les tests en place) ; les quatre titres sont rendus dans l ordre. Fragment bump minor. Recette 2-3 étapes, capture 412 px.
+
+  - [ ] Quatre sections titrées dans l ordre de la maquette
+  - [ ] Aucun réglage ni action perdu
+  - [ ] Lignes repliées avec leur valeur sur téléphone
+  - [ ] Tests web verts, i18n en et fr
