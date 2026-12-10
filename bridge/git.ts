@@ -1328,7 +1328,10 @@ export async function enableAutoMerge(
   const text = mode !== "squash" ? [] : [...(message?.subject ? ["--subject", message.subject] : []), ...(message?.body !== undefined ? ["--body", message.body] : [])];
   try {
     const r = await gh(["pr", "merge", branch, ...flags, mode === "squash" ? AUTO_MERGE_STRATEGY : `--${mode}`, ...text], repoPath);
-    return r.ok ? { ok: true } : { ok: false, error: (r.stderr || r.stdout).trim().split("\n").slice(0, 4).join("\n") };
+    if (r.ok) return { ok: true };
+    // A 504 or a dropped link says nothing of the merge itself: GitHub may have done it. Its PR decides.
+    if (!flags.includes("--auto") && (await prStatusOf(repoPath, branch, gh))?.state === "merged") return { ok: true };
+    return { ok: false, error: (r.stderr || r.stdout).trim().split("\n").slice(0, 4).join("\n") };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

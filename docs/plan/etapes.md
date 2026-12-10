@@ -418,14 +418,14 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Correctif · fusion et erreur 5xx de GitHub (launched)
 
-- **Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise** — review
+- **Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise** — done
 
   Le 10/12, un lot s est arrêté sur « PR not merged: merge refused: non-200 OK status code: 504 Gateway Timeout » alors que GitHub avait bien fusionné la PR (état MERGED relu une minute après). Deux défauts : 1) après un échec de la commande de fusion, le bridge ne relit pas l état de la PR — une PR déjà MERGED doit compter comme fusionnée (la carte passe à done, le lot continue) ; 2) une erreur réseau ou 5xx de GitHub à la fusion est classée « décision » (bridge/resume.ts), donc l orchestrateur ne peut pas reprendre : elle doit être mécanique, comme le « PR: » vide corrigé par la carte 05a11a46. Chercher où la fusion est faite (bridge/git.ts, bridge/integrate.ts, bridge/run.ts) ; garder « décision » pour les vrais refus (checks rouges, conflit, branche protégée). Tests bridge : fusion qui échoue en 504 puis état MERGED → done ; 504 puis état OPEN → arrêt mécanique reprenable par un pane. Fragment bump patch. Carte interne : pas de recette.
 
-  - [ ] Échec de fusion puis PR MERGED : la carte est done
-  - [ ] Erreur réseau ou 5xx : arrêt mécanique, reprenable par l orchestrateur
-  - [ ] Les vrais refus restent des décisions
-  - [ ] Tests bridge verts
+  - [x] Échec de fusion puis PR MERGED : la carte est done
+  - [x] Erreur réseau ou 5xx : arrêt mécanique, reprenable par l orchestrateur
+  - [x] Les vrais refus restent des décisions
+  - [x] Tests bridge verts
 
 ## Phase 72 — Travailler en équipe : branches et fusion
 
@@ -562,3 +562,20 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Démarrage et reprise de l orchestrateur l utilisent
   - [x] Absent : comportement actuel
   - [x] Refusé à un pane ; tests verts
+
+### Lot — Réglages · le projet en quatre sections (planned)
+
+- **Réglages du projet rangés en quatre sections** — backlog
+
+  Lot 3 de la revue UX des réglages (livrable reglages-revue-ux.md de la carte « revue UX des réglages », section « Réglages du projet, en quatre sections » : la lire, la maquette y est). L onglet Réglages d un projet (web/src/routes/repo-settings.tsx) est une longue pile de blocs sans ordre. Le ranger en quatre sections titrées, dans cet ordre :
+  1. AUTONOMIE — web/src/components/autonomy-settings.tsx ne garde que l autonomie (niveaux Manuel/Prudent/À fond, phrase, objectif actif, règle Claude Code, Réglages fins).
+  2. RELECTURE ET FUSION — nouveau web/src/components/project-review-settings.tsx : allers-retours avant d appeler, barrière, fusionner sans PR, bloc Fusion (branches protégées, branche de travail), export du plan.
+  3. AGENTS DU PROJET — nouveau web/src/components/project-agents-settings.tsx : modèles (dont la ligne Orchestrateur), outils gardés, flux par défaut.
+  4. ÉQUIPE ET MACHINES — partage du board sur git, offrir le dépôt aux autres postes.
+  Sur téléphone, Modèles / Outils gardés / Barrière sont des lignes repliées qui montrent leur valeur et ouvrent le contrôle actuel tel quel ; sur grand écran tout est déplié sauf « Réglages fins ». Refonte sans perte : AUCUN réglage ni action ne disparaît, les contrôles existants sont déplacés, pas réécrits ; style et icônes d origine. i18n en/fr dans web/src/i18n/messages/project.ts. Web seul, aucune route du bridge.
+  Tests web : chaque réglage existant reste atteignable (adapter les tests en place) ; les quatre titres sont rendus dans l ordre. Fragment bump minor. Recette 2-3 étapes, capture 412 px.
+
+  - [ ] Quatre sections titrées dans l ordre de la maquette
+  - [ ] Aucun réglage ni action perdu
+  - [ ] Lignes repliées avec leur valeur sur téléphone
+  - [ ] Tests web verts, i18n en et fr
