@@ -3,3 +3,9 @@
 {"v":1,"hlc":"1796727075030.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit","status":"backlog"},"ts":1796727071107}}
 {"v":1,"hlc":"1796727075030.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"c7536306-5c61-4c0a-a79d-99f945d0d22f"}}
 {"v":1,"hlc":"1796916259205.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796916278413.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/bloc-autonomie-champs-qui-s-enregistrent-bien-pe"}}
+{"v":1,"hlc":"1796916278413.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796916278413.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796916264079}}
+{"v":1,"hlc":"1796916278413.0003.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796916278413.0004.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796916269270}}
+{"v":1,"hlc":"1796916278413.0005.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":3107},"ts":1796916269491}}
