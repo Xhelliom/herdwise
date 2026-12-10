@@ -9,6 +9,46 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [0.401.0] - 2026-12-10
+
+### Added
+
+- Per-project work branch: new cards start from it and the end-of-lot plan PR targets it. (05d0747)
+- The orchestrator's window shows the question on its screen as buttons, and answers it on tap. (219684c)
+- It also shows the messages waiting in its queue. (219684c)
+- A project can give its orchestrator its own model and effort, kept at start, resume and after a reboot. (b274787)
+- Autonomy in one tap: Manual, Careful or All out; other mixes show as Custom. (18738df)
+- The project's default flow can be set from its settings. (427272d)
+- Reading mode turns Claude Code's `/model` list into buttons: tap a model, current one marked, Cancel closes it. (c3b2d75)
+
+### Changed
+
+- Objective panel and autonomy settings explain autonomy vs objective; the settings say when the objective overrides the level. (7919b7f)
+- « Never » is a switch, the saved message is neutral, and « Lots at once » says that « Agents at once » caps it. (4fcb442)
+- The Claude Code rule shows before autonomy is on, folded. (4fcb442)
+- The detailed autonomy settings sit folded under « Fine settings », with plainer labels. (18738df)
+- First launch: each first step is an action with its own button; a « First steps » card on the home screen reopens the help. (75a9af6)
+- Settings: voice settings move to a new Voice tab. (c08e83f)
+- Settings: the open tab is in the address and survives a reload. (c08e83f)
+- Settings → Agents is split into Limits, Automations, Libraries and Per repo (54d47a4)
+- Per repo, only repos with a gate or a default flow are listed, one row each; the others fold under “All repositories” (54d47a4)
+- Project settings are grouped in four titled sections: autonomy, review and merge, project agents, team and machines; on a phone, models and kept tools fold to one line showing their value. (427272d)
+
+### Fixed
+
+- Project page without an objective says the real autonomy level instead of « launches nothing on its own ». (7919b7f)
+- Autonomy number fields save when you leave them, not at each keystroke, and can be emptied to retype. (4fcb442)
+- A card whose base branch exists only on origin now starts. (05d0747)
+- The herdr space still named « Collie Board » is renamed « Herdwise » at the next launch; a name you chose is kept. (87ff340)
+- Finished terminals of done or archived cards, and of replaced leads and orchestrators, are removed. (87ff340)
+- Trial installs in a container no longer try to open a browser or show the container's own address (`install.sh --no-open`). (e8af1b3)
+- A PR merge that GitHub answers with an error is re-read first: already merged counts as merged (110e69d)
+- A network or 5xx failure at merge halts the lot as mechanical, so the orchestrator may resume it (110e69d)
+- A lot halted on a slow network said « PR: » with nothing: a failed fetch or `gh` call now states its cause, gets 60 s instead of 15, and one more try. (9b98070)
+- The orchestrator may resume a PR halt caused by a timeout, the network or an empty message; a named GitHub rule stays yours. (9b98070)
+- An objective paused by its budget now holds the project's autonomy until you resume it, raise the budget or close it (b5fb416)
+- « Ask for help » without Claude Code signed in now says why and what to do, instead of timing out. (75a9af6)
+
 ## [0.400.0] - 2026-12-08
 
 ### Added
