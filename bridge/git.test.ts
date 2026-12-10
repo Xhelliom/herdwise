@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitFreeEnv } from "../scripts/test-env.ts";
 
-import { cardDiffStat, defaultBranchOf, diffStat, formatDiffStat, gitPush, isTransientPushRefusal, parseMergeTree, pushBranch, pushDir, tailOf, type DiffStat, type GitRunner } from "./git.ts";
+import { fetchBase, spawnCapped, cardDiffStat, defaultBranchOf, diffStat, formatDiffStat, gitPush, isTransientPushRefusal, parseMergeTree, pushBranch, pushDir, tailOf, type DiffStat, type GitRunner } from "./git.ts";
 import { normalizePath } from "./paths.ts";
 
 // Captured from git 2.55 (`merge-tree --write-tree --name-only origin/main <branch>`, LC_ALL=C).
@@ -231,5 +231,29 @@ describe("defaultBranchOf — read from disk, no git spawned (« Nouvelle carte 
   test("a path that is not a checkout still asks git", async () => {
     const git: GitRunner = async (args) => ({ ok: args[0] === "symbolic-ref", stdout: "origin/dev\n", stderr: "" });
     expect(await defaultBranchOf(mkdtempSync(join(tmpdir(), "defbranch-none-")), git)).toBe("dev");
+  });
+});
+
+describe("a failure says its cause", () => {
+  const opts = { cwd: "/", env: process.env };
+
+  test("a kill at the cap is named, though the process printed nothing", async () => {
+    const r = await spawnCapped(["sleep", "5"], 50, true, opts);
+    expect(r).toMatchObject({ ok: false, stderr: "sleep 5: timed out after 0.05 s" });
+  });
+
+  test("a silent network failure gives its exit code; a local one stays silent", async () => {
+    expect((await spawnCapped(["false"], 5000, true, opts)).stderr).toBe("false: exit code 1, no output");
+    expect((await spawnCapped(["false"], 5000, false, opts)).stderr).toBe("");
+  });
+
+  test("a fetch that timed out is tried once more; a missing ref is not", async () => {
+    let calls = 0;
+    const slow: GitRunner = async () => ({ ok: ++calls > 1, stdout: "", stderr: "git fetch: timed out after 60 s" });
+    expect(await fetchBase("/r", "main", slow)).toEqual({ ok: true });
+    calls = 0;
+    const gone: GitRunner = async () => (calls++, { ok: false, stdout: "", stderr: "fatal: couldn't find remote ref x" });
+    expect(await fetchBase("/r", "x", gone)).toMatchObject({ ok: false });
+    expect(calls).toBe(1);
   });
 });

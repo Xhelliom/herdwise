@@ -36,6 +36,12 @@ import { formatEvent, parseEvent } from "./journal.ts";
 const GIT_TIMEOUT_MS = 15_000;
 
 /**
+ * What talks to GitHub (`fetch`, every `gh` call): 2.8 s measured on a healthy network, and past
+ * {@link GIT_TIMEOUT_MS} on a slow one — the kill left no output at all, so a run halted on « PR: ».
+ */
+const NETWORK_TIMEOUT_MS = 60_000;
+
+/**
  * A push runs the repo's `pre-push` hook, which may typecheck and run a whole test suite — this
  * repo's takes about a minute. Under the 15 s cap the bridge killed every push mid-hook.
  */
@@ -72,11 +78,10 @@ export const runGit: GitRunner = async (args, cwd, stdin) => {
   // would run every card operation on the wrong repository. Drop the locating vars outright.
   const childEnv: Record<string, string | undefined> = { ...process.env };
   for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_INDEX_FILE"]) delete childEnv[key];
-  const proc = Bun.spawn(["git", ...args], {
+  const cap = args[0] === "push" ? PUSH_TIMEOUT_MS : args[0] === "fetch" ? NETWORK_TIMEOUT_MS : GIT_TIMEOUT_MS;
+  return spawnCapped(["git", ...args], cap, args[0] === "push" || args[0] === "fetch", {
     cwd,
     stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
-    stdout: "pipe",
-    stderr: "pipe",
     // A git subprocess must never wait on a credential prompt or a pager — both hang forever
     // under a service with no tty.
     //
@@ -93,18 +98,51 @@ export const runGit: GitRunner = async (args, cwd, stdin) => {
       LANG: "C",
     },
   });
-  const timer = setTimeout(() => proc.kill(), args[0] === "push" ? PUSH_TIMEOUT_MS : GIT_TIMEOUT_MS);
+};
+
+/**
+ * Spawn with a wall-clock cap. A failure says why: a kill at the cap is named on the first line (what
+ * truncation keeps), and a `network` command that printed nothing gives its exit code. Local commands
+ * stay silent there — a bare exit 1 is an answer (`merge-base --is-ancestor`).
+ */
+export async function spawnCapped(
+  argv: string[],
+  capMs: number,
+  network: boolean,
+  options: { cwd: string; stdin?: Uint8Array | "ignore"; env: Record<string, string | undefined> },
+): ReturnType<GitRunner> {
+  const proc = Bun.spawn(argv, { ...options, stdout: "pipe", stderr: "pipe" });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    proc.kill();
+  }, capMs);
   try {
     const [stdout, stderr, code] = await Promise.all([
       new Response(proc.stdout).text(),
       new Response(proc.stderr).text(),
       proc.exited,
     ]);
-    return { ok: code === 0, stdout, stderr };
+    const name = argv.slice(0, 2).join(" ");
+    const why =
+      code === 0 ? null
+      : timedOut ? `${name}: timed out after ${capMs / 1000} s`
+      : network && !stdout.trim() && !stderr.trim() ? `${name}: exit code ${code}, no output`
+      : null;
+    return { ok: code === 0, stdout, stderr: why ? `${why}\n${stderr}`.trim() : stderr };
   } finally {
     clearTimeout(timer);
   }
-};
+}
+
+/** The network failed, not the request: worth one more try. */
+const NETWORK_FAILURE = /timed out|Could not resolve host|Failed to connect|Empty reply from server|Connection (was )?reset|returned error: 5\d\d|error connecting to|TLS handshake|i\/o timeout/i;
+
+/** Run again ONCE after a network failure. Only for calls that are safe to repeat. */
+async function retryNetwork(run: () => ReturnType<GitRunner>): ReturnType<GitRunner> {
+  const r = await run();
+  return r.ok || !NETWORK_FAILURE.test(r.stderr) ? r : run();
+}
 
 /**
  * Parse `git worktree list --porcelain` into (path, branch) pairs.
@@ -942,8 +980,8 @@ export async function fetchBase(
   base: string,
   git: GitRunner = runGit,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const r = await git(["fetch", "origin", "--", base], repoPath);
-  return r.ok ? { ok: true } : { ok: false, error: (r.stderr || r.stdout).trim().split("\n").slice(0, 4).join("\n") };
+  const r = await retryNetwork(() => git(["fetch", "origin", "--", base], repoPath));
+  return r.ok ? { ok: true } : { ok: false, error: tailOf(r.stderr || r.stdout) || "git fetch failed" };
 }
 
 /** The repo has an `origin` to push to. Without one a local merge is the whole landing. */
@@ -1194,25 +1232,11 @@ export async function addWorktreeAt(
 }
 
 /** The real `gh` runner. Same rules as {@link runGit}: argv only, hard timeout, no tty. */
-export const runGh: GitRunner = async (args, cwd) => {
-  const proc = Bun.spawn(["gh", ...args], {
+export const runGh: GitRunner = (args, cwd) =>
+  spawnCapped(["gh", ...args], NETWORK_TIMEOUT_MS, true, {
     cwd,
-    stdout: "pipe",
-    stderr: "pipe",
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1", GH_PAGER: "cat" },
   });
-  const timer = setTimeout(() => proc.kill(), GIT_TIMEOUT_MS);
-  try {
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
-    return { ok: code === 0, stdout, stderr };
-  } finally {
-    clearTimeout(timer);
-  }
-};
 
 /** The PR url in `gh pr create`'s output, or null. It prints the url on its own line. Pure. */
 export function parsePrUrl(stdout: string): string | null {
@@ -1231,7 +1255,8 @@ export async function createPr(
   input: { branch: string; base: string; title: string; body: string },
   gh: GitRunner = runGh,
 ): Promise<{ ok: true; url: string | null; existed: boolean } | { ok: false; error: string }> {
-  const r = await gh(
+  // Safe to repeat: a first try that did land answers « already exists » below.
+  const r = await retryNetwork(() => gh(
     [
       "pr",
       "create",
@@ -1245,14 +1270,14 @@ export async function createPr(
       input.body,
     ],
     repoPath,
-  );
+  ));
   if (r.ok) return { ok: true, url: parsePrUrl(r.stdout), existed: false };
   const message = (r.stderr || r.stdout).trim();
   if (/already exists/i.test(message)) {
     const existing = await gh(["pr", "view", input.branch, "--json", "url", "--jq", ".url"], repoPath);
     return { ok: true, url: existing.ok ? existing.stdout.trim() || null : null, existed: true };
   }
-  return { ok: false, error: message.split("\n").slice(0, 4).join("\n") };
+  return { ok: false, error: tailOf(message) || "gh pr create failed" };
 }
 
 /** How a run's PR merges once GitHub says it may. A constant until something asks to choose. */
