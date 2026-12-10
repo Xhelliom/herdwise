@@ -10,8 +10,9 @@
 | **My profile** | name, initials, photo (visible to colleagues) |
 | **Notifications** | push, **Notify when**, **Do not disturb** ([09](./09-notifications.md)) |
 | **Agents** | **Agents at once**, **Follow-up cards**, **Auto handoff**, **Gate per repo**, agent templates, flows |
+| **Voice** | **Dictation**, **Reading aloud** and voice calls ([10](./10-dictation-read-aloud.md)) |
 | **Peers** | paired machines ([12](./12-machines-and-people.md)) |
-| **System** | **Updates**, **Dictation** ([10](./10-dictation-read-aloud.md)), **Backup**, **Connection**, **MCP server** |
+| **System** | **Updates**, **Backup**, **Connection**, **MCP server** |
 | **About** | bridge status: version, engine, service, push, copilot, lot |
 
 **Per-project** settings: the project's **Settings** tab (default model, autonomy, integration, offered environments).
