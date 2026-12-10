@@ -374,17 +374,17 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · espace herdr propre (launched)
 
-- **Espace herdr : le renommer Herdwise et retirer les terminaux finis des cartes terminées** — review
+- **Espace herdr : le renommer Herdwise et retirer les terminaux finis des cartes terminées** — done
 
   Deux restes visibles par l opérateur dans herdr :
   1. L espace s appelle encore « Collie Board » (hc ls montre where = « Collie Board / … ») alors que APP_SPACE_NAME vaut « Herdwise » : nameAppTabs (bridge/mux/hc.ts ~l.92-110) ne nomme l espace que s il n a pas de nom (`!space.name`), donc celui créé avant le renommage le garde. Voulu : l ancien nom par défaut est remplacé par Herdwise ; un nom que l opérateur a choisi lui-même reste. Les anciens noms ne se lisent que dans bridge/legacy-names.ts (ADR 0076).
   2. Terminaux qui s accumulent : hc ls cachait 20 terminaux finis (cartes terminées, anciens leads et orchestrateurs). Mesurer lesquels le board a ouverts et ne retire pas (hc ls --all), puis retirer (hc rm via le mux) ceux d une carte terminée/archivée et les anciens leads remplacés. Jamais un terminal vivant, ni un shell ouvert par l opérateur, ni une carte encore ouverte (son terminal fini sert à comprendre). Pas de nouvelle boucle de poll.
   - Tests purs (renommage : ancien nom → Herdwise, nom choisi conservé ; choix des terminaux à retirer). Fragment bump patch. Recette 1-2 étapes.
 
-  - [ ] L espace s appelle Herdwise, un nom choisi par l opérateur est gardé
-  - [ ] Les terminaux finis des cartes terminées et les anciens leads sont retirés
-  - [ ] Aucun terminal vivant ni shell de l opérateur touché
-  - [ ] Tests bridge verts
+  - [x] L espace s appelle Herdwise, un nom choisi par l opérateur est gardé
+  - [x] Les terminaux finis des cartes terminées et les anciens leads sont retirés
+  - [x] Aucun terminal vivant ni shell de l opérateur touché
+  - [x] Tests bridge verts
 
 ### Lot — Connaître · choisir le modèle en mode lecture (launched)
 
@@ -400,9 +400,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Écran non reconnu : affichage actuel inchangé
   - [x] Tests web verts, écrits depuis une capture réelle
 
-### Lot — Connaître · questions et attente dans la fenêtre de l orchestrateur (planned)
+### Lot — Connaître · questions et attente dans la fenêtre de l orchestrateur (launched)
 
-- **Fenêtre de l orchestrateur : afficher ses questions en boutons et les messages en attente** — backlog
+- **Fenêtre de l orchestrateur : afficher ses questions en boutons et les messages en attente** — working
 
   Dans la fenêtre de l orchestrateur (web/src/components/orchestrator-panel.tsx : tiroir, plein écran, panneau grand écran), deux choses que le fil d un agent montre (web/src/components/reading-view.tsx) n apparaissent pas :
   1. Les questions à l écran du pane : oui/non, choix à liste, sélecteur /model, permission… Dans le fil d un agent elles sont rendues en boutons (blocs prompt-select, multi-select, preview-select, wizard — web/src/lib/harness/claude/, rendus via reading-view/ansi-output). Dans la fenêtre de l orchestrateur rien ne s affiche : l opérateur ne voit pas qu il attend une réponse et doit ouvrir le terminal.
