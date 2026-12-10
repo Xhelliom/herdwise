@@ -223,6 +223,8 @@ export interface Mux {
   typePaneText?(paneId: string, text: string): Promise<void>;
   sendPaneKeys(paneId: string, keys: string[]): Promise<void>;
   closePane(paneId: string): Promise<void>;
+  /** The terminals the board opened, finished ones included — only an engine that keeps those (hc). */
+  ownTerminals?(): Promise<OwnTerminal[]>;
   renamePane(paneId: string, label: string | null): Promise<void>;
   reportPaneMetadata(opts: {
     paneId: string;
@@ -242,6 +244,13 @@ export interface Mux {
   getAgent(target: string): Promise<WireAgent>;
   /** hc says whether the prompt took (`started`; null = it can't tell); herdr 0.9 says nothing (void). */
   promptAgent(opts: { target: string; text: string; until?: AgentStatus[]; timeoutMs?: number }): Promise<boolean | null | void>;
+}
+
+/** A terminal the board opened; `tab` is its herdr-app tab (`collie-<card id>`, `collie-lead`, …). */
+export interface OwnTerminal {
+  paneId: string;
+  state: string;
+  tab: string | null;
 }
 
 /** What an hc core says of itself at `hello`: its release, and its protocol generation (ADR 0052 §8, criterion 1). */

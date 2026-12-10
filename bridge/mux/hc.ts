@@ -6,6 +6,7 @@ import {
   type BoardTab,
   type CreatedShell,
   type CreatedWorktree,
+  type OwnTerminal,
   type Mux,
   type PaneRead,
   type ReadSource,
@@ -16,6 +17,7 @@ import {
   type WireWorkspace,
 } from "./mux.ts";
 import { DEFAULT_TIMEOUT_MS } from "./herdr09.ts";
+import { isOldSpaceName } from "../legacy-names.ts";
 import { addWorktreeAt, runGit, worktreeDirFor, worktreePathFor, type GitRunner } from "../git.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -64,17 +66,19 @@ const SPACE_NAME_LABEL = "collie.space";
 
 /** herdr-app's space id for a name: « Herdwise » is the board's own, any other is `collie-<slug>`; null = no letter or digit in it. */
 export function appSpaceId(name?: string | null): string | null {
-  // « Collie Board » is the board's space under its name before Herdwise (ADR 0076).
-  if (!name || [APP_SPACE_NAME.toLowerCase(), "collie board"].includes(name.trim().toLowerCase())) return APP_SPACE;
+  if (!name || isOldSpaceName(name) || name.trim().toLowerCase() === APP_SPACE_NAME.toLowerCase()) return APP_SPACE;
   const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return slug ? `collie-${slug}` : null;
 }
+
+/** The name a space is shown under: the board's former default reads as today's. */
+const spaceTitle = (name?: string | null): string => (!name?.trim() || isOldSpaceName(name) ? APP_SPACE_NAME : name.trim());
 
 const appLabels = (show?: BoardTab): Record<string, string> =>
   show
     ? {
         [SPACE_LABEL]: appSpaceId(show.space) ?? APP_SPACE,
-        [SPACE_NAME_LABEL]: show.space?.trim() || APP_SPACE_NAME,
+        [SPACE_NAME_LABEL]: spaceTitle(show.space),
         [TAB_LABEL]: `collie-${show.tab}`,
         [TITLE_LABEL]: show.title,
       }
@@ -97,7 +101,7 @@ export function nameAppTabs(
 ): { changed: boolean; pending: boolean } {
   const space = doc?.spaces?.find((s) => s.id === spaceId);
   let changed = false;
-  if (space && !space.name) (space.name = spaceName), (changed = true);
+  if (space && (!space.name || isOldSpaceName(space.name))) (space.name = spaceTitle(spaceName)), (changed = true);
   let pending = false;
   for (const [id, title] of titles) {
     const tab = space?.tabs?.find((t) => t.id === id);
@@ -212,7 +216,7 @@ export function toWirePane(t: HcTerminal): WirePane {
     revision: t.turn ?? 0,
     ...(typeof t.turn === "number" ? { turn: t.turn } : {}),
     ...(t.labels?.[TITLE_LABEL]
-      ? { app_place: { space: t.labels[SPACE_NAME_LABEL] || APP_SPACE_NAME, tab: t.labels[TITLE_LABEL] } }
+      ? { app_place: { space: spaceTitle(t.labels[SPACE_NAME_LABEL]), tab: t.labels[TITLE_LABEL] } }
       : {}),
   };
 }
@@ -509,7 +513,7 @@ export class Hc implements Mux {
         const { terminals } = await this.request<{ terminals: HcTerminal[] }>("terminal.list", { labels: { [SPACE_LABEL]: spaceId } });
         const titles = new Map(terminals.filter((t) => t.state === "live").map((t) => [t.labels?.[TAB_LABEL] ?? "", t.labels?.[TITLE_LABEL] ?? ""]));
         const doc = await this.request<{ value: AppDoc | null; version: number }>("doc.get", { name: "herdr-app" });
-        const { changed, pending } = nameAppTabs(doc.value, titles, spaceId, spaceName?.trim() || APP_SPACE_NAME);
+        const { changed, pending } = nameAppTabs(doc.value, titles, spaceId, spaceTitle(spaceName));
         // `version` makes it a compare-and-set: the app writing at the same moment is a conflict, retried.
         if (changed) await this.request("doc.set", { name: "herdr-app", value: doc.value, version: doc.version });
         if (!pending) return;
@@ -625,6 +629,14 @@ export class Hc implements Mux {
         })
         .catch((e: Error) => finish(e.message || "connect failed"));
     });
+  }
+
+  /** Only the board labels its shells with their directory: an operator's shell and an agent's helpers carry none. */
+  async ownTerminals(): Promise<OwnTerminal[]> {
+    const r = await this.request<{ terminals: HcTerminal[] }>("terminal.list", { all: true });
+    return r.terminals
+      .filter((t) => t.labels?.[CWD_LABEL])
+      .map((t) => ({ paneId: t.address, state: t.state, tab: t.labels?.[TAB_LABEL] ?? null }));
   }
 
   /** `kill` refuses a program already gone; `rm` is what takes the terminal off the list. */
