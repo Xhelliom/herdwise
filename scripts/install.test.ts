@@ -64,6 +64,14 @@ describe("install.sh", () => {
     expect(readFileSync(join(w.cfg, ".env"), "utf8").match(/HERDWISE_SKIP_SERVE=1/g)?.length).toBe(1);
   });
 
+  it("--no-open starts without opening a browser", () => {
+    const r = world(["herdr", "git", "bun"]).run("--local", "--yes", "--no-open");
+    expect(r.code).toBe(0);
+    expect(r.calls).toContain("invoke start");
+    expect(r.calls).not.toContain("invoke open");
+    expect(r.out).not.toContain("127.0.0.1:");
+  });
+
   it("local trial on a fresh config dir creates the .env, before setup, without duplicating it", () => {
     const w = world(["herdr", "git", "bun"]);
     rmSync(w.cfg, { recursive: true });
