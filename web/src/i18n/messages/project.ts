@@ -657,7 +657,9 @@ export const project = defineMessages({
   },
   "project.tidy.sort": { en: "Sort them", fr: "Les trier" },
   "project.tidy.looseMore": { en: "More on the cards outside a phase", fr: "Plus sur les cartes hors phase" },
-  "project.tidy.noGoal": { en: "No objective: the orchestrator launches nothing on its own.", fr: "Pas d'objectif : l'orchestrateur ne lance rien seul." },
+  "project.tidy.noGoal": { en: "No objective.", fr: "Pas d'objectif." },
+  "project.tidy.noGoalManual": { en: "No objective · autonomy: Manual, the orchestrator launches nothing on its own.", fr: "Pas d'objectif · autonomie\u00a0: Manuel, l'orchestrateur ne lance rien seul." },
+  "project.tidy.noGoalLevel": { en: "No objective · autonomy: {level}.", fr: "Pas d'objectif · autonomie\u00a0: {level}." },
   "project.tidy.setGoal": { en: "Set an objective", fr: "Fixer un objectif" },
   "project.tidy.deliverables": {
     en: { one: "{count} deliverable published by the agents.", other: "{count} deliverables published by the agents." },

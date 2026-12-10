@@ -2,6 +2,19 @@ import { defineMessages } from "../define";
 
 // The repo's objective on the project page (ADR 0056): set, edited, paused, validated by the operator.
 export const goal = defineMessages({
+  // Said in the objective panel and under the autonomy level: the same words in both places.
+  "goal.frontier": {
+    en: "Autonomy says how far the orchestrator goes without you, on this project, all the time. The objective says what it works towards and on what budget, until you validate it.",
+    fr: "L'autonomie dit jusqu'où l'orchestrateur va sans toi, sur ce projet, tout le temps. L'objectif dit vers quoi il travaille et pour quel budget, jusqu'à ce que tu le valides.",
+  },
+  "goal.overLevel": {
+    en: "Active objective: it replaces the level. Lots at once and stop on red still apply.",
+    fr: "Objectif actif\u00a0: il remplace le niveau. Les lots de front et l'arrêt au rouge agissent toujours.",
+  },
+  "goal.stopsLevel": {
+    en: "The objective waits for you: nothing is launched, whatever the level.",
+    fr: "L'objectif attend ta réponse\u00a0: rien ne se lance, quel que soit le niveau.",
+  },
   "goal.title": { en: "Objective", fr: "Objectif" },
   "goal.none": {
     en: "No objective for this repo. Set one: what to reach, how to tell, how much the orchestrator may spend.",

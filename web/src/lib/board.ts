@@ -1706,6 +1706,8 @@ export interface Goal {
   criteria: string[];
   budget: GoalBudget;
   status: GoalStatus;
+  /** Paused by its budget, unanswered (ADR 0078). */
+  held?: boolean;
   /** `agent`: written by the orchestrator on the operator's spoken yes (ADR 0057). Absent from an older bridge. */
   origin?: "agent" | null;
   createdAt: number;

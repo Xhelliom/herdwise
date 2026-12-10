@@ -13,6 +13,8 @@ export const LEVEL_PATCH: Record<AutonomyLevel, Partial<Values>> = {
   full: { enabled: true, startWhenIdle: true, maxChain: null, maxLots: 3 },
 };
 
+export const LEVEL_NAME = { manual: "orch.levelManual", careful: "orch.levelCareful", full: "orch.levelFull" } as const;
+
 /** The level these values are, or null (« Custom »). Full keeps its name whatever the lots at once. */
 export function autonomyLevel(a: Values): AutonomyLevel | null {
   if (!a.enabled) return "manual";
