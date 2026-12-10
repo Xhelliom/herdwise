@@ -97,3 +97,4 @@ A superseded ADR is never deleted or edited into agreement with the present. Mar
 | [0075](./0075-un-commit-lisible-par-carte-pose-par-le-board-et-fusion-en-rebase.md) | Un commit lisible par carte, posé par le board dans `foldIntoLot` ; la PR d'un lot de plusieurs cartes fusionnée en rebase | Accepted — amends 0041 |
 | [0076](./0076-collie-board-devient-herdwise-anciens-noms-acceptes.md) | Collie Board devient Herdwise ; `COLLIE_BOARD_*`, `x-collie-pane` et l'ancien script restent acceptés, la mise à jour migre l'install | Accepted |
 | [0077](./0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md) | Le board ne fusionne jamais dans une branche protégée (base lue sur la PR GitHub, refus en une phrase, PR laissée ouverte) ; une carte d'agent ne vise pas une branche protégée | Accepted (en partie) |
+| [0078](./0078-une-pause-pour-budget-retient-aussi-l-autonomie.md) | Une pause d'objectif due au budget retient aussi l'autonomie | Accepted — amends 0056 |

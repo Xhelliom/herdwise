@@ -258,6 +258,7 @@ export class OrchestratorNudger {
       if (stop === "claimed") return null;
       // A bound pauses the objective; the pause moving from active is what makes the operator hear it once.
       const tell = !v.go && !!v.why && (stop !== "pause" || this.db.setGoalStatus(v.goal!.id, ["active"], "paused"));
+      if (tell && !v.go && v.goal?.budget) this.db.holdGoal(v.goal.id);
       // An objective's pause is its checkpoint (goal-mode.ts), said once; without one, the bell.
       if (tell && stop === "pause") pauseCheckpoint(this.db, v.goal!.id, v.why!, weekPercent(usageTracker.peek()));
       else if (tell) this.log?.add({ cwd: run.repoPath, status: "blocked", fact: { kind: "orchestratorStopped" }, pushed: false });

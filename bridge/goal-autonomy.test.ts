@@ -165,6 +165,41 @@ describe("the wake and the launch under an objective", () => {
     expect((await call(w.db, "POST", `/api/runs/${b.id}/launch`, undefined, PANE)).status).toBe(403);
   });
 
+  const IDLE = { enabled: true, maxChain: null, stopOnRed: true, startWhenIdle: true, maxRounds: 5 };
+  const launch = (db: BoardDb, id: string) => call(db, "POST", `/api/runs/${id}/launch`, undefined, PANE);
+
+  it("a budget pause holds autonomy: no end-of-lot grant, no idle start, until the operator answers (ADR 0078)", async () => {
+    for (const answer of ["abandon", "raise", "resume"]) {
+      const w = world({ maxLots: 1, quotaPct: 80, deadline: null });
+      w.db.setAutonomy(repo, IDLE);
+      const b = (await w.plan("b")).body.run;
+      await w.finish();
+      expect(endOfLot(w.db, w.lot1)).toMatchObject({ go: false, why: expect.stringContaining("budget de l'objectif atteint") });
+      expect((await launch(w.db, b.id)).status).toBe(403);
+      const direct = w.db.createCard({ title: "d", repoPath: repo, status: "ready" });
+      expect((await call(w.db, "POST", "/api/runs", { cardIds: [direct.id], foldInCap: 0 }, PANE)).status).toBe(403);
+      // An edit that raises nothing is no answer.
+      await call(w.db, "PATCH", `/api/goals/${w.goal.id}`, { text: "v1.1", budget: w.goal.budget });
+      expect((await launch(w.db, b.id)).status).toBe(403);
+      if (answer === "raise") await call(w.db, "PATCH", `/api/goals/${w.goal.id}`, { budget: { maxLots: 5 } });
+      else await call(w.db, "POST", `/api/goals/${w.goal.id}/${answer}`, {});
+      expect(w.db.getGoal(w.goal.id)!.held).toBe(false);
+      // Reopened without a raise, the objective's own bound still refuses.
+      expect((await launch(w.db, b.id)).status).toBe(answer === "resume" ? 403 : 200);
+    }
+  });
+
+  it("a pause the operator asked for leaves autonomy in charge", async () => {
+    const w = world({ maxLots: 1, quotaPct: 80, deadline: null });
+    w.db.setAutonomy(repo, IDLE);
+    const b = (await w.plan("b")).body.run;
+    await call(w.db, "POST", `/api/goals/${w.goal.id}/pause`);
+    await w.finish();
+    expect(w.db.getGoal(w.goal.id)!.held).toBe(false);
+    expect(w.db.autonomyOf(repo).armed).toBe(true);
+    expect((await launch(w.db, b.id)).status).toBe(200);
+  });
+
   it("a budget checkpoint already said is not repeated by the pause", async () => {
     const w = world({ maxLots: 1, quotaPct: 80, deadline: null });
     new GoalWatch(w.db, () => null).update(live);

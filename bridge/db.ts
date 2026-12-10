@@ -775,6 +775,8 @@ export interface Goal {
   criteria: string[];
   budget: { maxLots: number; quotaPct: number; deadline: number | null };
   status: GoalStatus;
+  /** ADR 0078: paused by its budget, not yet answered — autonomy launches nothing. */
+  held: boolean;
   /** `agent`: written by an agent pane, on the operator's spoken yes (ADR 0057). Derived from `x-herdwise-pane`, never declared. */
   origin: "agent" | null;
   createdAt: number;
@@ -801,6 +803,7 @@ interface GoalRow {
   quota_pct: number;
   deadline: number | null;
   status: string;
+  held: number;
   origin: string | null;
   created_at: number;
   updated_at: number;
@@ -1429,6 +1432,7 @@ CREATE TABLE IF NOT EXISTS goal (
   quota_pct  INTEGER NOT NULL DEFAULT 80, -- stop at this % of the week's quota
   deadline   INTEGER,                     -- epoch ms, optional
   status     TEXT NOT NULL DEFAULT 'active',
+  held       INTEGER NOT NULL DEFAULT 0,  -- 1: paused by its budget, unanswered (ADR 0078)
   origin     TEXT,                        -- 'agent' when a pane wrote it (ADR 0057); NULL: the operator
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -1983,6 +1987,7 @@ export class BoardDb {
       // ADR 0063: one lot at a time for every repo that had autonomy before it.
       { table: "repo_autonomy", column: "max_lots", ddl: "INTEGER NOT NULL DEFAULT 1" },
       { table: "goal", column: "origin", ddl: "TEXT" },
+      { table: "goal", column: "held", ddl: "INTEGER NOT NULL DEFAULT 0" },
     ];
     for (const { table, column, ddl } of additions) {
       const cols = this.db.query<{ name: string }, []>(`PRAGMA table_info(${table})`).all();
@@ -3288,6 +3293,7 @@ export class BoardDb {
       criteria: JSON.parse(r.criteria) as string[],
       budget: { maxLots: r.max_lots, quotaPct: r.quota_pct, deadline: r.deadline },
       status: r.status as GoalStatus,
+      held: r.held === 1,
       origin: r.origin === "agent" ? "agent" : null,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -3327,10 +3333,18 @@ export class BoardDb {
     const g = this.getGoal(id);
     if (!g) return null;
     const n = { ...g, ...p };
+    // A raised budget is the operator's answer to a budget pause; an edit that does not raise it is not.
+    const [was, is] = [g.budget, n.budget];
+    const raised = is.maxLots > was.maxLots || is.quotaPct > was.quotaPct || (was.deadline !== null && (is.deadline === null || is.deadline > was.deadline));
     this.db
-      .query("UPDATE goal SET text = ?, criteria = ?, max_lots = ?, quota_pct = ?, deadline = ?, updated_at = ? WHERE id = ?")
-      .run(n.text, JSON.stringify(n.criteria), n.budget.maxLots, n.budget.quotaPct, n.budget.deadline, this.now(), id);
+      .query("UPDATE goal SET text = ?, criteria = ?, max_lots = ?, quota_pct = ?, deadline = ?, held = ?, updated_at = ? WHERE id = ?")
+      .run(n.text, JSON.stringify(n.criteria), is.maxLots, is.quotaPct, is.deadline, g.held && !raised ? 1 : 0, this.now(), id);
     return this.getGoal(id);
+  }
+
+  /** The budget paused it (ADR 0078): held until a status move or a raised budget. */
+  holdGoal(id: string): void {
+    this.db.query("UPDATE goal SET held = 1 WHERE id = ? AND status = 'paused'").run(id);
   }
 
   /** Only a queued objective may be deleted: an opened one has lots and a journal pointing at it. */
@@ -3364,7 +3378,7 @@ export class BoardDb {
       return (
         this.db
           // A queued objective starts when it is activated: its lots are counted from then (`within`), not from when it was written.
-          .query(`UPDATE goal SET status = ?, updated_at = ?, ended_at = ?, created_at = CASE status WHEN 'queued' THEN ? ELSE created_at END WHERE id = ? AND status IN (${from.map(() => "?").join(", ")})`)
+          .query(`UPDATE goal SET status = ?, held = 0, updated_at = ?, ended_at = ?, created_at = CASE status WHEN 'queued' THEN ? ELSE created_at END WHERE id = ? AND status IN (${from.map(() => "?").join(", ")})`)
           .run(to, ts, ended, ts, id, ...from).changes === 1
       );
     } catch (e) {
