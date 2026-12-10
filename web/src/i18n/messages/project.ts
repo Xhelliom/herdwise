@@ -5,6 +5,12 @@ import { defineMessages } from "../define";
 export const project = defineMessages({
   "project.title": { en: "Project", fr: "Projet" },
   "project.merge": { en: "Merge", fr: "Fusion" },
+  "project.mergeWork": { en: "Work branch", fr: "Branche de travail" },
+  "project.mergeWorkSave": { en: "Save", fr: "Enregistrer" },
+  "project.mergeWorkHint": {
+    en: "A new card starts from this branch and its PR targets it. Empty: the repository's default branch.",
+    fr: "Une nouvelle carte part de cette branche et sa PR la vise. Vide : la branche par défaut du dépôt.",
+  },
   "project.mergeNone": { en: "No protected branch on this machine.", fr: "Aucune branche protégée sur cette machine." },
   "project.mergeBranch": { en: "Branch to protect", fr: "Branche à protéger" },
   "project.mergeProtect": { en: "Protect", fr: "Protéger" },

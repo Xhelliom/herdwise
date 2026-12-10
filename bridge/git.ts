@@ -1056,7 +1056,11 @@ export async function syncBaseWithOrigin(
     const local = `refs/heads/${base}`;
     const remote = `refs/remotes/origin/${base}`;
     const localSha = await git(["rev-parse", "--verify", "--quiet", local], repoPath);
-    if (!localSha.ok) return { ok: true, note: null };
+    if (!localSha.ok) {
+      // A fresh clone has the work branch on origin only. A sha or a tag fails here and stays as it was.
+      await restoreBranch(repoPath, base, git);
+      return { ok: true, note: null };
+    }
 
     const fetched = await fetchBase(repoPath, base, git);
     if (!fetched.ok) return { ok: true, note: `not compared with origin/${base}: ${fetched.error}` };

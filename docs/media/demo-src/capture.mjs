@@ -30,7 +30,7 @@ const scenes = {
   autonomy: {
     path: `/board/settings${q}#project-autonomy`,
     overrides: {
-      "GET /api/orchestrator/autonomy": { autonomy: { enabled: true, maxChain: 3, stopOnRed: true, chained: 1, armed: true, startWhenIdle: true, maxRounds: 3, maxLots: 2 } },
+      "GET /api/orchestrator/autonomy": { autonomy: { enabled: true, maxChain: null, stopOnRed: true, chained: 1, armed: true, startWhenIdle: true, maxRounds: 3, maxLots: 3 } },
     },
     run: (page, shot) => shot("4-autonomy"),
   },

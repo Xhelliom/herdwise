@@ -10,11 +10,12 @@ import { server } from "@/test/setup";
 
 import { RepoSettingsRoute } from "./repo-settings";
 
-function mount(url: string) {
+function mount(url: string, ...extra: Parameters<typeof server.use>) {
   server.use(
     http.get("*/api/orchestrator/autonomy", () => HttpResponse.json({ autonomy: { enabled: false, maxChain: 1, stopOnRed: true, maxRounds: 5 } })),
     http.get("*/api/repos", () => HttpResponse.json({ repos: [{ path: "/r/new", gate: "make test" }] })),
   );
+  server.use(...extra);
   const router = createMemoryRouter([{ path: "/board/settings", element: <RepoSettingsRoute /> }, { path: "/board/prs", element: <p>prs</p> }], {
     initialEntries: [url],
   });
@@ -53,6 +54,29 @@ describe("RepoSettingsRoute", () => {
     await screen.findByDisplayValue("8");
     // "1" then "8" are each sent; "16" and an empty field never are.
     expect(sent).toEqual([{ repoPath: "/r/new", maxRounds: 1 }, { repoPath: "/r/new", maxRounds: 8 }]);
+  });
+
+  it("sets the four values in one tap, and says Custom for a mix that is no level", async () => {
+    const sent: unknown[] = [];
+    let autonomy = { enabled: true, startWhenIdle: false, maxChain: 2 as number | null, maxLots: 1, stopOnRed: true, maxRounds: 5 };
+    mount(
+      "/board/settings?repo=%2Fr%2Fnew",
+      http.get("*/api/orchestrator/autonomy", () => HttpResponse.json({ autonomy })),
+      http.put("*/api/orchestrator/autonomy", async ({ request }) => {
+        const body = (await request.json()) as Partial<typeof autonomy>;
+        sent.push(body);
+        autonomy = { ...autonomy, ...body };
+        return HttpResponse.json({ autonomy });
+      }),
+    );
+    expect(await screen.findByText(/^Custom:/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Lots at once")).not.toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "All out" }));
+    expect(await screen.findByRole("button", { name: "All out", pressed: true })).toBeInTheDocument();
+    expect(screen.queryByText(/^Custom:/)).not.toBeInTheDocument();
+    expect(sent).toEqual([{ repoPath: "/r/new", enabled: true, startWhenIdle: true, maxChain: null, maxLots: 3 }]);
+    await userEvent.click(screen.getByText("Fine settings"));
+    expect(screen.getByLabelText("Lots at once")).toHaveValue(3);
   });
 
   it("asks to pick a repo when none is chosen", () => {

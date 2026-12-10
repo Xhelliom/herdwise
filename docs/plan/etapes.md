@@ -364,6 +364,8 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   2. Si le push est tué par un délai, le rendre compatible avec le pre-push réel (ou mesurer et expliquer le choix).
   3. Un échec d ouverture de PR sans règle nommée (pas de branche protégée, pas de revue requise) — délai, réseau, message vide — est MÉCANIQUE : l orchestrateur doit pouvoir reprendre (resume.ts), comme les échecs 5xx déjà classés passants.
   - Tests bridge purs (classement resume.ts : « PR: » vide et « PR: timed out » = mécanique ; « protected branch » = décision). Fragment bump patch. Pas de recette.
+  
+  Cause trouvée le 10/12 (card.pr_failed {stage:"fetch", error:""}) : bridge/integrate.ts ~l.333 appelle fetchBase (bridge/git.ts:940), lancé par runGit avec GIT_TIMEOUT_MS = 15 s (git.ts:36, :96). Quand le réseau est lent, le fetch est tué : stdout et stderr vides, donc message vide. Mesuré hors panne : 2,8 s. À faire en plus : un délai dépassé doit produire un message (« git fetch : délai de 15 s dépassé »), le fetch réseau mérite un délai plus long et un second essai, et même chose pour le runner gh (git.ts:1200).
 
   - [ ] Un échec d ouverture de PR dit toujours sa cause
   - [ ] Un délai ou un message vide est classé mécanique : l orchestrateur peut reprendre
@@ -384,9 +386,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] Aucun terminal vivant ni shell de l opérateur touché
   - [ ] Tests bridge verts
 
-### Lot — Connaître · choisir le modèle en mode lecture (planned)
+### Lot — Connaître · choisir le modèle en mode lecture (launched)
 
-- **Mode lecture : choisir le modèle par des boutons après /model** — backlog
+- **Mode lecture : choisir le modèle par des boutons après /model** — review
 
   En mode lecture d un fil d agent (téléphone), taper /model n affiche pas la liste des modèles : l opérateur doit passer en mode terminal, ouvrir le clavier et choisir aux flèches. Le mode lecture sait déjà transformer d autres menus de Claude Code en boutons (web/src/lib/harness/claude/prompt-select.ts, multi-select.ts, preview-select.ts, wizard.ts, et leurs blocs web/src/components/prompt-select-block.tsx etc.).
   
@@ -397,6 +399,22 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] Un toucher choisit le modèle, le courant est marqué, Annuler ferme
   - [ ] Écran non reconnu : affichage actuel inchangé
   - [ ] Tests web verts, écrits depuis une capture réelle
+
+### Lot — Connaître · questions et attente dans la fenêtre de l orchestrateur (planned)
+
+- **Fenêtre de l orchestrateur : afficher ses questions en boutons et les messages en attente** — backlog
+
+  Dans la fenêtre de l orchestrateur (web/src/components/orchestrator-panel.tsx : tiroir, plein écran, panneau grand écran), deux choses que le fil d un agent montre (web/src/components/reading-view.tsx) n apparaissent pas :
+  1. Les questions à l écran du pane : oui/non, choix à liste, sélecteur /model, permission… Dans le fil d un agent elles sont rendues en boutons (blocs prompt-select, multi-select, preview-select, wizard — web/src/lib/harness/claude/, rendus via reading-view/ansi-output). Dans la fenêtre de l orchestrateur rien ne s affiche : l opérateur ne voit pas qu il attend une réponse et doit ouvrir le terminal.
+  2. Les messages en attente (« pending », envoyés pendant qu il travaille) : reading-view.tsx les lit (queued, ~l.147-183, l.325) et les montre ; la fenêtre de l orchestrateur non.
+  
+  Voulu : la fenêtre de l orchestrateur affiche les deux, en réutilisant ce que reading-view fait déjà (extraire un morceau partagé plutôt que copier ; ou faire rendre le fil de l orchestrateur par le même composant si c est le plus simple — dire le choix dans la PR). Un toucher sur un bouton répond comme dans le fil d un agent. Pas de nouvelle boucle de poll : même tick (web/src/lib/tick.ts, addTickPull). Texte du pane en nœuds texte uniquement.
+  Tests web : une question à l écran du pane de l orchestrateur → boutons dans le panneau ; un message en attente → visible. Fragment bump minor. Recette 2 étapes, capture 412 px.
+
+  - [ ] Une question à l écran de l orchestrateur s affiche en boutons dans sa fenêtre
+  - [ ] Un toucher y répond
+  - [ ] Les messages en attente sont visibles
+  - [ ] Code partagé avec le fil d un agent, tests web verts
 
 ## Phase 72 — Travailler en équipe : branches et fusion
 
@@ -428,17 +446,17 @@ Un projet déclare sa branche de travail, ses branches protégées (jamais fusio
 
 ### Lot — Équipe · lot A protéger les branches (launched, one at a time)
 
-- **Branche de travail du projet : la base des cartes ne dépend plus de la machine** — review
+- **Branche de travail du projet : la base des cartes ne dépend plus de la machine** — done
   - after: Branches protégées : le board refuse d y fusionner, par tous les chemins
 
   Lot A, carte 2 de docs/revues/fusion-en-equipe.md (constat 2). Lis le document. Dépend de la carte « Branches protégées » (même route /api/repos/merge-policy, même bloc Fusion) : pars de son travail fusionné.
   
   Branche de travail par dépôt : repo_pref.work_branch (bridge/db.ts), lue en premier par withDefaultBaseRef à la création d une carte et par le sélecteur de dépôt (bridge/repos.ts:163, :264) ; vide = comportement actuel (origin/HEAD). bridge/plan-export.ts:238 lit le même réglage quand le lot n a pas de lotBase. Une carte d agent dont la base serait protégée est ramenée à la branche de travail (au lieu de la branche par défaut). Champ dans le bloc Fusion, même route, i18n en/fr, SKILL.md. Ne pas toucher aux lectures de docs (people.ts, docs.ts, page-tabs.ts). Fragment bump minor. Recette 1-2 étapes.
 
-  - [ ] Une carte créée sans base part de la branche de travail réglée
-  - [ ] Vide : comportement inchangé
-  - [ ] La PR docs(plan) vise la branche de travail
-  - [ ] Tests verts
+  - [x] Une carte créée sans base part de la branche de travail réglée
+  - [x] Vide : comportement inchangé
+  - [x] La PR docs(plan) vise la branche de travail
+  - [x] Tests verts
 - **Branches protégées : le board refuse d y fusionner, par tous les chemins** — done
 
   Lot A, carte 1 de docs/revues/fusion-en-equipe.md (constats 1 et 4, et le projet d ADR du document, à écrire dans .adr/ au prochain numéro libre). Lis le document en entier avant de commencer.
@@ -479,7 +497,7 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
 
 ### Lot — Réglages · autonomie en un geste (launched, one at a time)
 
-- **Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit** — backlog
+- **Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit** — working
   - after: Niveaux d autonomie : Manuel, Prudent, À fond en un geste
 
   Lot 1, carte 2 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 1, « Où on hésite », et défauts du bloc). Après la carte des niveaux, même fichier web/src/components/autonomy-settings.tsx : brouillon local sur le champ « à la suite », enregistrement à la sortie du champ, interrupteur « Jamais » au lieu de la case Illimité, message d enregistrement neutre (plus « Autonomie enregistrée » pour tout), encart de permission Claude Code visible avant d allumer et repliable, une ligne qui dit que « Agents simultanés » plafonne aussi les lots de front. Mettre à jour docs/media/demo-src/capture.mjs (scène autonomy) si l écran change. Fragment bump patch. Recette 1-2 étapes.
@@ -489,14 +507,14 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [ ] L encart de permission est visible avant d allumer
   - [ ] Le plafond Agents simultanés est dit
   - [ ] Tests web verts
-- **Niveaux d autonomie : Manuel, Prudent, À fond en un geste** — review
+- **Niveaux d autonomie : Manuel, Prudent, À fond en un geste** — done
 
   Lot 1, carte 1 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) — lis-la (constat 1, § Proposition, tableau des libellés). Niveaux d autonomie Manuel / Prudent / À fond : web/src/lib/autonomy-level.ts (nouveau, pur : niveau ⇄ les quatre valeurs existantes, « Personnalisé » quand elles ne correspondent à aucun niveau, + test), web/src/components/autonomy-settings.tsx (sélecteur en tête, phrase du niveau, « Réglages fins » repliés dessous avec les nouveaux libellés), web/src/i18n/messages/orchestrator.ts (en/fr). Aucun réglage retiré, aucun changement bridge. Pars de main à jour : le lot A (bloc Fusion) touche peut-être le même composant. Fragment bump minor. Recette 2 étapes avec capture 412 px.
 
-  - [ ] Un sélecteur à 3 niveaux règle les quatre valeurs existantes en un geste
-  - [ ] Une combinaison hors niveau s affiche « Personnalisé »
-  - [ ] Les réglages fins restent accessibles, repliés
-  - [ ] Tests web verts
+  - [x] Un sélecteur à 3 niveaux règle les quatre valeurs existantes en un geste
+  - [x] Une combinaison hors niveau s affiche « Personnalisé »
+  - [x] Les réglages fins restent accessibles, repliés
+  - [x] Tests web verts
 
 ### Lot — Réglages · autonomie et objectif dits clairement (planned, one at a time)
 
@@ -519,3 +537,17 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Pause manuelle : comportement inchangé
   - [x] Nouvelle ADR qui amende 0056
   - [x] Tests bridge verts
+
+### Lot — Réglages · modèle de l orchestrateur (planned)
+
+- **Modèle de l orchestrateur : un réglage à part, qui tient aux relances** — backlog
+
+  L orchestrateur d un projet redémarre en Sonnet après chaque relance ou redémarrage de la machine, alors que l opérateur le veut en Opus. Cause lue dans le code : bridge/orchestrator.ts (~l.200-213) lance l orchestrateur avec modelArgs(repoPath, kind), c est-à-dire le modèle par défaut du dépôt pour le harness claude — celui que l opérateur a réglé sur sonnet pour les CARTES. Le réglage par dépôt connaît déjà trois emplacements (GET /api/repos/model : claude, opencode, lead) mais aucun pour l orchestrateur.
+  
+  Voulu : un emplacement « orchestrateur » dans le modèle par dépôt (même forme que lead : modèle + effort), lu par le démarrage ET la reprise (--resume) de l orchestrateur ; absent = comportement actuel (défaut claude du dépôt). Réglage de l opérateur seulement (refusé à un pane, comme les autres). Côté web : une ligne « Orchestrateur » dans le bloc des modèles du projet (web/src/components/repo-model-settings.tsx), i18n en/fr, aide d une phrase (« Le modèle de l orchestrateur de ce projet ; les cartes gardent le leur »). Documenter dans skills/herdwise/SKILL.md. Regarder si un défaut global (tous les projets) existe pour les autres emplacements ; si oui l offrir aussi, sinon ne pas l inventer.
+  Tests bridge (start et resume passent --model de l emplacement orchestrateur ; absent → défaut claude) et web. Fragment bump minor. Recette 2 étapes.
+
+  - [ ] Un emplacement Orchestrateur dans les modèles du projet
+  - [ ] Démarrage et reprise de l orchestrateur l utilisent
+  - [ ] Absent : comportement actuel
+  - [ ] Refusé à un pane ; tests verts

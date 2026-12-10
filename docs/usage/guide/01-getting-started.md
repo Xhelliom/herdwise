@@ -24,4 +24,4 @@ The orchestrator is an agent dedicated to the project: it reads the board, propo
 **Traps**
 - “Pick a repo…”: a repo must be selected in the board's repo filter, not “All projects”.
 - Context full: “The context is filling up — renew the orchestrator” → actions menu, **Ask it to take notes** then **Start afresh**.
-- The autonomy options (**Autonomy**, **Lots in parallel**…) are in this same panel; nothing starts on its own while they are off.
+- The autonomy options (**Autonomy**: Manual, Careful or All out, with the details under **Fine settings**) are in this same panel; nothing starts on its own while it is on Manual.

@@ -20,6 +20,8 @@ import { setStatus } from "@/lib/status";
 import { RepoModelSettings } from "@/components/repo-model-settings";
 import { KeptMcpSettings } from "@/components/kept-mcp-settings";
 import { MergePolicySettings } from "@/components/merge-policy-settings";
+import { autonomyLevel, LEVEL_PATCH, type AutonomyLevel } from "@/lib/autonomy-level";
+import { cn } from "@/lib/utils";
 
 // The Claude Code allow rule an autonomous launch needs, or each one waits on a prompt in the
 // orchestrator's pane. Shown, never written: the bridge does not touch the user's Claude settings.
@@ -51,6 +53,12 @@ function LaunchPermission() {
     </div>
   );
 }
+
+const LEVELS = [
+  ["manual", "orch.levelManual", "orch.levelManualHint"],
+  ["careful", "orch.levelCareful", "orch.levelCarefulHint"],
+  ["full", "orch.levelFull", "orch.levelFullHint"],
+] as const;
 
 // How far the project's orchestrator may go without the operator (ADR 0030). The operator's screen
 // alone: the bridge refuses this write from any agent pane. Off by default; the bounds are prudent
@@ -110,68 +118,89 @@ export function AutonomySettings({ repo }: { repo: string }) {
     }
   }
 
+  const level: AutonomyLevel | null = autonomyLevel(a);
+  const levelHint = LEVELS.find(([id]) => id === level)?.[2] ?? "orch.levelCustomHint";
+
   return (
     <section id={AUTONOMY_SECTION} aria-label={t("orch.auto")} className="scroll-mt-4 rounded-xl border bg-card shadow-(--shadow-2) p-3.5 text-sm">
       <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <span>{t("orch.autoOn")}</span>
-          <Switch checked={a.enabled} onCheckedChange={(enabled) => void save({ enabled })} aria-label={t("orch.autoOn")} />
+        <div role="group" aria-label={t("orch.level")} className="grid grid-cols-3 gap-1 rounded-lg border border-border p-1">
+          {LEVELS.map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={level === id}
+              // Pressing the level already in force writes nothing: « Full » keeps its own lot count.
+              onClick={() => level !== id && void save(LEVEL_PATCH[id])}
+              className={cn("rounded-md px-2 py-1.5", level === id ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/50")}
+            >
+              {t(name)}
+            </button>
+          ))}
         </div>
-        <p className="text-xs text-muted-foreground">{t("orch.autoHint")}</p>
+        <p>{t(levelHint, { count: a.maxLots })}</p>
+        <p className="text-xs text-muted-foreground">{t(a.stopOnRed ? "orch.guardRed" : "orch.guardNoRed")}</p>
         {a.enabled && <LaunchPermission />}
-        <div className="flex items-center justify-between gap-3">
-          <span className={a.enabled ? undefined : "opacity-50"}>{t("orch.autoIdle")}</span>
-          <Switch
-            checked={a.startWhenIdle}
-            disabled={!a.enabled}
-            onCheckedChange={(startWhenIdle) => void save({ startWhenIdle })}
-            aria-label={t("orch.autoIdle")}
-          />
-        </div>
-        <p className="text-xs text-muted-foreground">{t("orch.autoIdleHint")}</p>
-        <div className="flex items-center justify-between gap-3">
-          {/* Also bounds an objective's launches (ADR 0056), which do not need autonomy on — never disabled. */}
-          <label htmlFor="auto-lots">{t("orch.lots")}</label>
-          <input
-            id="auto-lots"
-            type="number"
-            min={1}
-            value={lots ?? a.maxLots}
-            onBlur={() => setLots(null)}
-            onChange={(e) => {
-              setLots(e.target.value);
-              const n = Number(e.target.value);
-              if (e.target.value !== "" && Number.isInteger(n) && n >= 1) void save({ maxLots: n });
-            }}
-            className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm"
-          />
-        </div>
-        <p className="text-xs text-muted-foreground">{t("orch.lotsHint")}</p>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor="auto-chain">{t("orch.autoChain")}</label>
-          <span className="flex items-center gap-2">
-            <input
-              id="auto-chain"
-              type="number"
-              min={1}
-              disabled={a.maxChain === null}
-              value={a.maxChain ?? ""}
-              onChange={(e) => {
-                const n = Math.floor(Number(e.target.value));
-                if (n >= 1) void save({ maxChain: n });
-              }}
-              className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm disabled:opacity-50"
-            />
-            <label className="flex items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={a.maxChain === null} onChange={(e) => void save({ maxChain: e.target.checked ? null : 1 })} />
-              {t("orch.autoUnlimited")}
-            </label>
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span>{t("orch.autoRed")}</span>
-          <Switch checked={a.stopOnRed} onCheckedChange={(stopOnRed) => void save({ stopOnRed })} aria-label={t("orch.autoRed")} />
-        </div>
+        <details className="rounded-lg border border-border px-2.5 py-2">
+          <summary className="cursor-pointer">{t("orch.fine")}</summary>
+          <div className="flex flex-col gap-2.5 pt-2.5">
+            <div className="flex items-center justify-between gap-3">
+              {/* Also bounds an objective's launches (ADR 0056), which do not need autonomy on — never disabled. */}
+              <label htmlFor="auto-lots">{t("orch.lots")}</label>
+              <input
+                id="auto-lots"
+                type="number"
+                min={1}
+                value={lots ?? a.maxLots}
+                onBlur={() => setLots(null)}
+                onChange={(e) => {
+                  setLots(e.target.value);
+                  const n = Number(e.target.value);
+                  if (e.target.value !== "" && Number.isInteger(n) && n >= 1) void save({ maxLots: n });
+                }}
+                className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">{t("orch.lotsHint")}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="auto-chain">{t("orch.autoChain")}</label>
+              <span className="flex items-center gap-2">
+                <input
+                  id="auto-chain"
+                  type="number"
+                  min={1}
+                  disabled={a.maxChain === null}
+                  value={a.maxChain ?? ""}
+                  onChange={(e) => {
+                    const n = Math.floor(Number(e.target.value));
+                    if (n >= 1) void save({ maxChain: n });
+                  }}
+                  className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm disabled:opacity-50"
+                />
+                <label className="flex items-center gap-1.5 text-xs">
+                  <input type="checkbox" checked={a.maxChain === null} onChange={(e) => void save({ maxChain: e.target.checked ? null : 1 })} />
+                  {t("orch.autoUnlimited")}
+                </label>
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("orch.autoChainHint")}</p>
+            <div className="flex items-center justify-between gap-3">
+              <span className={a.enabled ? undefined : "opacity-50"}>{t("orch.autoIdle")}</span>
+              <Switch
+                checked={a.startWhenIdle}
+                disabled={!a.enabled}
+                onCheckedChange={(startWhenIdle) => void save({ startWhenIdle })}
+                aria-label={t("orch.autoIdle")}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">{t("orch.autoIdleHint")}</p>
+            <div className="flex items-center justify-between gap-3">
+              <span>{t("orch.autoRed")}</span>
+              <Switch checked={a.stopOnRed} onCheckedChange={(stopOnRed) => void save({ stopOnRed })} aria-label={t("orch.autoRed")} />
+            </div>
+            <p className="text-xs text-muted-foreground">{t("orch.autoRedHint")}</p>
+          </div>
+        </details>
         {/* Not an autonomy bound: it holds on every run, autonomy on or off — hence never disabled. */}
         <div className="flex items-center justify-between gap-3">
           <label htmlFor="auto-rounds">{t("orch.rounds")}</label>

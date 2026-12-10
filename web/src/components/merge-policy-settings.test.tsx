@@ -12,10 +12,10 @@ describe("MergePolicySettings", () => {
     setPreference("fr");
     let saved: unknown = null;
     server.use(
-      http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: ["master"] })),
+      http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: ["master"], workBranch: null })),
       http.post("/api/repos/merge-policy", async ({ request }) => {
         saved = await request.json();
-        return HttpResponse.json({ ok: true, protectedBranches: (saved as { protectedBranches: string[] }).protectedBranches });
+        return HttpResponse.json({ protectedBranches: ["master"], workBranch: null, ...(saved as object) });
       }),
     );
     render(<MergePolicySettings repo="/repo" />);
@@ -31,9 +31,29 @@ describe("MergePolicySettings", () => {
     await waitFor(() => expect(saved).toEqual({ path: "/repo", protectedBranches: ["prod"] }));
   });
 
+  it("sets the work branch, and empties it", async () => {
+    setPreference("fr");
+    let saved: unknown = null;
+    server.use(
+      http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [], workBranch: null })),
+      http.post("/api/repos/merge-policy", async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json({ protectedBranches: [], ...(saved as object) });
+      }),
+    );
+    render(<MergePolicySettings repo="/repo" />);
+    const input = await screen.findByLabelText("Branche de travail");
+    fireEvent.change(input, { target: { value: "develop" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(saved).toEqual({ path: "/repo", workBranch: "develop" }));
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(saved).toEqual({ path: "/repo", workBranch: null }));
+  });
+
   it("says when nothing is protected", async () => {
     setPreference("fr");
-    server.use(http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [] })));
+    server.use(http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [], workBranch: null })));
     render(<MergePolicySettings repo="/repo" />);
     expect(await screen.findByText(/Aucune branche protégée/)).toBeTruthy();
   });

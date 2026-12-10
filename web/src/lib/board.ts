@@ -1092,10 +1092,14 @@ export interface KeptMcp {
   available: { mcp: string[]; plugins: string[] };
 }
 /** The branches the board never merges into on this repo (ADR 0077). The operator's setting. */
-export const fetchMergePolicy = (repo: string, signal?: AbortSignal): Promise<{ protectedBranches: string[] }> =>
+export interface MergePolicy {
+  protectedBranches: string[];
+  workBranch: string | null;
+}
+export const fetchMergePolicy = (repo: string, signal?: AbortSignal): Promise<MergePolicy> =>
   apiRequest(`/api/repos/merge-policy?repo=${encodeURIComponent(repo)}`, { signal });
-export const setMergePolicy = (path: string, protectedBranches: string[]): Promise<{ ok: true; protectedBranches: string[] }> =>
-  apiRequest("/api/repos/merge-policy", { method: "POST", body: JSON.stringify({ path, protectedBranches }) });
+export const setMergePolicy = (path: string, change: Partial<MergePolicy>): Promise<MergePolicy> =>
+  apiRequest("/api/repos/merge-policy", { method: "POST", body: JSON.stringify({ path, ...change }) });
 export const fetchKeptMcp = (repo: string, signal?: AbortSignal): Promise<KeptMcp> =>
   apiRequest(`/api/repos/kept-mcp?repo=${encodeURIComponent(repo)}`, { signal });
 export const setKeptMcp = (path: string, kept: string[]): Promise<{ ok: true; kept: string[] }> =>

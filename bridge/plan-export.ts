@@ -235,7 +235,7 @@ export function exportPlanAtLotEnd(db: BoardDb, run: Run, git: GitRunner = runGi
 async function exportNow(db: BoardDb, run: Run, git: GitRunner, gh: GitRunner): Promise<ExportResult> {
   try {
     if (!db.planExportOf(run.repoPath)) return { ok: true, skipped: "export off for this repo" };
-    const base = run.lotBase ?? (await defaultBranchOf(run.repoPath, git));
+    const base = run.lotBase ?? db.repoWorkBranch(run.repoPath) ?? (await defaultBranchOf(run.repoPath, git));
     if (!base) return { ok: true, skipped: "no base branch" };
     const slug = lotSlugOf(run);
     const open = await listPrs(run.repoPath, "open", gh);

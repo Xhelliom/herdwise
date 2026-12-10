@@ -9,6 +9,7 @@ import { freshWeekPercent } from "./goal-routes.ts";
 import { USAGE_TTL_MS, type ClaudeUsage } from "./usage.ts";
 import { runGit, type GitRunner } from "./git.ts";
 import { exportPlanAtLotEnd, lotBilanMarkdown, lotSlugOf, openPlanPr, planFiles, planBody, planTitle, rollingPlanPr } from "./plan-export.ts";
+import { syncBaseWithOrigin } from "./git.ts";
 import { RunCoordinator, type RunPorts } from "./run.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
@@ -79,6 +80,22 @@ describe("plan export at the end of a lot", () => {
     const spy: GitRunner = (args, cwd) => (calls.push(args), runGit(args, cwd));
     await openPlanPr(repo, { base: "main", branch: "board/plan-nv", title: "t", body: "b", files: { "docs/plan/x.md": "x\n" } }, spy, gh);
     expect(calls.find((a) => a[0] === "push")).toContain("--no-verify");
+  });
+
+  it("targets the repo's work branch when the lot has no base — and a card can start from it", async () => {
+    const { repo } = await repoWithOrigin();
+    await git(["push", "origin", "main:refs/heads/develop"], repo); // on origin only, as on a fresh clone
+    const db = new BoardDb(":memory:");
+    db.setRepoWorkBranch(repo, "develop");
+    const c = db.createCard({ title: "x", repoPath: repo, status: "done" });
+    const run = db.createRun({ repoPath: repo, cardIds: [c.id], foldInCap: 0, name: "L" }) as Run;
+    const calls: string[][] = [];
+    const gh: GitRunner = async (args) => (calls.push(args), { ok: true, stdout: args[1] === "list" ? "[]" : "https://github.com/o/r/pull/9\n", stderr: "" });
+    expect(await exportPlanAtLotEnd(db, run, runGit, gh)).toMatchObject({ ok: true });
+    expect(calls.find((a) => a[1] === "create")?.slice(2, 4)).toEqual(["--base", "develop"]);
+
+    expect(await syncBaseWithOrigin(repo, "develop", "board/new")).toMatchObject({ ok: true });
+    expect(await git(["rev-parse", "develop"], repo)).toBeTruthy();
   });
 
   it("is on by default and the repo's switch cuts it", async () => {

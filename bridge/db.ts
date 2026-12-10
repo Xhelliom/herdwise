@@ -1395,6 +1395,8 @@ CREATE TABLE IF NOT EXISTS repo_pref (
   kept_mcp   TEXT,
   -- The branches the board never merges into, by any path (merge-policy.ts), JSON array. NULL: none.
   protected_branches TEXT,
+  -- The base of a card filed without one. NULL: the repo's declared default branch.
+  work_branch TEXT,
   updated_at INTEGER NOT NULL
 );
 
@@ -1978,6 +1980,7 @@ export class BoardDb {
       { table: "repo_pref", column: "recette_aside_days", ddl: "INTEGER" },
       // Branches protégées (merge-policy.ts) : aucune ne l'était avant.
       { table: "repo_pref", column: "protected_branches", ddl: "TEXT" },
+      { table: "repo_pref", column: "work_branch", ddl: "TEXT" },
       // ADR 0058: « En main » — JSON {by, at, lastTouch}, or NULL.
       { table: "card", column: "held", ddl: "TEXT" },
       { table: "agent_template", column: "worker", ddl: "INTEGER NOT NULL DEFAULT 0" },
@@ -3582,6 +3585,23 @@ export class BoardDb {
     this.pruneRepoPref(path);
   }
 
+  /** The base of a card filed without one on this repo, or null (the declared default branch). */
+  repoWorkBranch(path: string | null | undefined): string | null {
+    return path ? (this.db.query<{ work_branch: string | null }, [string]>("SELECT work_branch FROM repo_pref WHERE path = ?").get(path)?.work_branch ?? null) : null;
+  }
+
+  setRepoWorkBranch(path: string, name: string | null): void {
+    // A plain branch name: it is what a PR's base and `origin/<base>` are built from.
+    const kept = name?.trim().replace(/^refs\/heads\//, "").replace(/^origin\//, "") || null;
+    this.db
+      .query(
+        `INSERT INTO repo_pref (path, work_branch, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(path) DO UPDATE SET work_branch = excluded.work_branch, updated_at = excluded.updated_at`,
+      )
+      .run(path, kept, this.now());
+    this.pruneRepoPref(path);
+  }
+
   /** The pages the operator shows as tabs on this repo, in the order they were ticked. */
   repoPageTabs(path: string): string[] {
     const raw = this.db.query<{ page_tabs: string | null }, [string]>("SELECT page_tabs FROM repo_pref WHERE path = ?").get(path)?.page_tabs;
@@ -3619,7 +3639,7 @@ export class BoardDb {
   }
 
   private pruneRepoPref(path: string): void {
-    this.db.query("DELETE FROM repo_pref WHERE path = ? AND hidden = 0 AND gate IS NULL AND flow_id IS NULL AND integration IS NULL AND listed = 0 AND share IS NULL AND plan_export IS NULL AND recette_aside_days IS NULL AND model IS NULL AND effort IS NULL AND models IS NULL AND page_tabs IS NULL AND showcase IS NULL AND kept_mcp IS NULL AND protected_branches IS NULL").run(path);
+    this.db.query("DELETE FROM repo_pref WHERE path = ? AND hidden = 0 AND gate IS NULL AND flow_id IS NULL AND integration IS NULL AND listed = 0 AND share IS NULL AND plan_export IS NULL AND recette_aside_days IS NULL AND model IS NULL AND effort IS NULL AND models IS NULL AND page_tabs IS NULL AND showcase IS NULL AND kept_mcp IS NULL AND protected_branches IS NULL AND work_branch IS NULL").run(path);
   }
 
   // ── shared journal (ADR 0048 §2) ────────────────────────────────────────────
