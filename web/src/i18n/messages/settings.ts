@@ -7,6 +7,7 @@ export const settings = defineMessages({
   "settings.tab.display": { en: "Display", fr: "Affichage" },
   "settings.tab.notifications": { en: "Notifications", fr: "Notifications" },
   "settings.tab.agents": { en: "Agents", fr: "Agents" },
+  "settings.tab.voice": { en: "Voice", fr: "Voix" },
   "settings.tab.system": { en: "System", fr: "Système" },
   "settings.tab.profile": { en: "My profile", fr: "Mon profil" },
 

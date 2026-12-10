@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bell, ChevronRight, Images, Loader2 } from "lucide-react";
-import { Link, useRouteLoaderData } from "react-router";
+import { Link, useRouteLoaderData, useSearchParams } from "react-router";
 
 import { AboutControl } from "@/components/about-control";
 import { AppHeader } from "@/components/app-header";
@@ -35,7 +35,7 @@ import { ROOT_ROUTE_ID, type HomeData } from "@/lib/loaders";
 import { galleryPath } from "@/lib/nav";
 import type { PushAvailability } from "@/lib/push";
 
-const TABS = ["display", "profile", "notifications", "agents", "peers", "system", "about"] as const;
+const TABS = ["display", "profile", "notifications", "agents", "voice", "peers", "system", "about"] as const;
 type Tab = (typeof TABS)[number];
 
 // Settings page — appearance + the push-notification toggle. Reachable via the nav (a root tab).
@@ -44,8 +44,15 @@ export function SettingsRoute() {
   const t = useT();
   const { state, busy, setEnabled } = usePushControl();
   const [error, setError] = useState<string | null>(null);
-  // One tab at a time: the page grew too long to scroll. Not remembered — it is a visit, not a mode.
-  const [tab, setTab] = useState<Tab>("display");
+  // One tab at a time: the page grew too long to scroll. It lives in the address, so a reload keeps it.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.find((name) => name === params.get("tab")) ?? TABS[0];
+  // Replaced, not pushed: Back leaves Settings instead of walking the tabs.
+  const setTab = (name: Tab) =>
+    setParams((prev) => {
+      prev.set("tab", name);
+      return prev;
+    }, { replace: true });
 
   // Settings lives under the root route, so the live snapshot (bridge + device auth) is right here.
   const root = useRouteLoaderData(ROOT_ROUTE_ID) as HomeData | undefined;
@@ -189,6 +196,8 @@ export function SettingsRoute() {
 
         {tab === "profile" && <ProfileControl />}
 
+        {tab === "voice" && <DictationControl device={root?.device} />}
+
         {tab === "peers" && <PeersControl />}
 
         {tab === "about" && <AboutControl />}
@@ -197,8 +206,6 @@ export function SettingsRoute() {
           <>
             {/* On-demand upstream update check (independent of push) — drives the footer UpdateBanner. */}
             <UpdateCheckControl />
-
-            <DictationControl device={root?.device} />
 
             <BackupControl device={root?.device} restartCommand={root?.update?.restartCommand} />
 

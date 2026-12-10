@@ -24,7 +24,7 @@ When you are asked **how to use the app** (“how do I do X in Herdwise?”), re
 **before** answering: `docs/usage/guide/README.md` (index by task), then the task's page. Through the
 board: `GET /api/docs/file?repo=<path of the Herdwise repo>&path=docs/usage/guide/<page>.md`
 (`read_project_docs` in MCP); or the file in the plugin's install folder.
-Reply in **French**, giving the **path in the app** (e.g. “Réglages → Système → Dictée →
+Reply in **French**, giving the **path in the app** (e.g. “Réglages → Voix → Dictée →
 Télécharger”) with the exact names of screens and buttons (the guide names them in English; the French
 ones are the `fr` values in `web/src/i18n/messages/`). If the guide does not cover the question, say so
 rather than invent. **Never do in the user's place** a gesture reserved to them
