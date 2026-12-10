@@ -7,6 +7,7 @@
 #   --local     "try it here": no Tailscale, bridge on the loopback only, opened in this machine's browser
 #   --tailnet   force the tailnet setup (default when Tailscale is connected)
 #   --yes       answer yes to every question (start, open, herdr-app panel)
+#   --no-open   scripted trial in a container: no browser, no "restart Herdr" note, no address printed
 # HERDWISE_REF=<branch|tag|sha> installs that ref instead of the default branch (the CI test uses it).
 # POSIX sh on purpose: it is piped into `sh`.
 set -eu
@@ -15,12 +16,14 @@ PLUGIN_ID="herdr.herdwise"
 REPO="Xhelliom/herdwise"
 MODE=""
 YES=0
+OPEN=1
 for a in "$@"; do
   case "$a" in
     --local) MODE=local ;;
     --tailnet) MODE=tailnet ;;
     --yes|-y) YES=1 ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-open) OPEN=0 ;;
+    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $a (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -102,7 +105,7 @@ if ! have bun; then
   curl -fsSL https://bun.sh/install | bash
   PATH="${BUN_INSTALL:-$HOME/.bun}/bin:$PATH"; export PATH
   have bun || { say "Bun's installer ran but bun is not found; see https://bun.sh/docs/installation" >&2; exit 1; }
-  say "  ! restart Herdr from a new shell so it sees bun on its PATH"
+  [ "$OPEN" = 0 ] || say "  ! restart Herdr from a new shell so it sees bun on its PATH"
 fi
 
 say; say "Installing the plugin…"
@@ -149,7 +152,7 @@ fi
 say
 if ask "Start Herdwise and open it in your browser now?"; then
   run_action start
-  run_action open soft  # no browser (headless box) is not a failed install
+  [ "$OPEN" = 0 ] || run_action open soft  # no browser (headless box) is not a failed install
 else
   say "Ready. Start it: herdr plugin action invoke start --plugin $PLUGIN_ID"
   say "Then open it:   herdr plugin action invoke open --plugin $PLUGIN_ID"
