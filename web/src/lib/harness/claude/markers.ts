@@ -56,8 +56,9 @@ export function isMultiStepHeader(text: string): boolean {
   return m !== null && m.length >= 2;
 }
 
-/** The single-choice dialog families Claude Code renders, discriminated by their footer hint bar. */
-export type PromptFamily = "select" | "permission" | "trust" | "plan";
+/** The single-choice dialog families Claude Code renders, discriminated by their footer hint bar
+ *  (`picker` — the `/model` list — by its title and footer paragraph, in prompt-select.ts). */
+export type PromptFamily = "select" | "permission" | "trust" | "plan" | "picker";
 
 // The first-run dialogs' own words. "Enter to confirm" alone names nothing — the /effort slider
 // prints it too, and a wrong family takes every button off the screen (upstream ADR 0053) — so the

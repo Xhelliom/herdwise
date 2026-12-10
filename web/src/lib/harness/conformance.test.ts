@@ -35,6 +35,8 @@ const NEUTRAL = [
   "claude--draft-footer-single.txt",
   "claude--draft-footer-wrapped.txt",
   "claude--draft-overgate.txt",
+  // /effort is a ←/→ slider, not a list: no grammar reads it.
+  "claude--v2341-effort.txt",
 ];
 
 const allClaudeFixtures = readdirSync(PANES_DIR)
