@@ -23,3 +23,8 @@
 {"v":1,"hlc":"1796732592384.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"run.halted","payload":{"runId":"ac2c31b5-dfd0-40e6-997e-b92bf18bd155","reason":"PR: "},"ts":1796732557162}}
 {"v":1,"hlc":"1796888701841.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"orphaned"}}
 {"v":1,"hlc":"1796888701841.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"review","to":"orphaned","reason":"pane vanished from snapshot"},"ts":1796888696311}}
+{"v":1,"hlc":"1796888972110.0003.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796888972110.0004.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"orphaned","to":"starting","reason":"card started"},"ts":1796888962585}}
+{"v":1,"hlc":"1796888972110.0005.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796888972110.0006.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796888967401}}
+{"v":1,"hlc":"1796888972110.0007.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":189},"ts":1796888967629}}
