@@ -12,7 +12,7 @@ import type { EngineSnapshot } from "./state-engine.ts";
 export const MAX_AUTO_RESUMES = 3;
 
 /** A decision halt: the lead's rounds ran out, it called finished a branch with no commit, or a branch rule refused. Checked first — it quotes the worker. */
-const DECISION = /rounds without the lead|yet the branch has no commit|protected branch/i;
+const DECISION = /rounds without the lead|yet the branch has no commit|protected branch|remote: .*GH0(06|13)\b|repository rule violations|approving review|review is required/i;
 const MECHANICAL = [
   /^PR not merged: .*(not up to date|out of date|is behind)/is, // PR not up to date with its base
   /^(PR|merge direct|lot merge): .*(pre-push|failed to push|hook declined)/is, // a red pre-push hook
@@ -20,6 +20,8 @@ const MECHANICAL = [
   /^(PR|merge direct|lot merge): .*(HTTP 5\d\d|\b5\d\d (Bad Gateway|Service Unavailable|Gateway Time-?out)|Internal Server Error|\[remote rejected\][^\n]*\(failed\))/is,
   // The network dropping under git or gh: passing too. An HTTP 4xx (credentials, access) is not listed.
   /^(PR not merged|PR|merge direct|lot merge): .*(Empty reply from server|Could not resolve host|Failed to connect to|Connection (timed out|reset|was reset)|Operation timed out|requested URL returned error: 5\d\d|error connecting to api\.github\.com|TLS handshake timeout|i\/o timeout)/is,
+  // A cap reached, or a command that said nothing (git.ts `spawnCapped`; an empty reason is an older halt of that kind).
+  /^(PR not merged|PR|merge direct|lot merge):(\s*$| .*(timed out|exit code \d+, no output))/is,
   /^(PR not merged|PR|merge direct|lot merge): .*Base branch was modified/is, // two PRs of a lot merged at the same instant: a race
   /uncommitted work/, // the checkout had work not committed
   /^start failed: /, // the start failed

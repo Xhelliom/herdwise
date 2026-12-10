@@ -33,6 +33,11 @@ describe("mechanicalHalt (ADR 0055)", () => {
     "lot merge: fatal: unable to access 'https://github.com/x/y.git/': The requested URL returned error: 502",
     'PR: pull request create failed: Post "https://api.github.com/graphql": net/http: TLS handshake timeout',
     "PR not merged: merge refused: error connecting to api.github.com",
+    "PR: ",
+    "PR:",
+    "PR: timed out",
+    "PR: git fetch: timed out after 60 s",
+    "PR: gh pr: exit code 1, no output",
   ])("lifts %s", (reason) => expect(mechanicalHalt({ reason })).toBe(true));
 
   it("lifts the lead's « blocked outside » verdict", () =>
@@ -53,6 +58,8 @@ describe("mechanicalHalt (ADR 0055)", () => {
     "the gate failed (exit 1)", // a red gate: the worker's to fix, then the operator's
     "“a”'s PR was closed without merging — its work is not in the base",
     "",
+    "PR: remote: error: GH013: Repository rule violations found\nerror: failed to push some refs",
+    "PR: pull request create failed: timed out waiting; At least 1 approving review is required",
   ])("keeps %s for the operator", (reason) => expect(mechanicalHalt({ reason })).toBe(false));
 });
 
