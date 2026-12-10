@@ -775,7 +775,7 @@ export interface Goal {
   criteria: string[];
   budget: { maxLots: number; quotaPct: number; deadline: number | null };
   status: GoalStatus;
-  /** ADR 0077: paused by its budget, not yet answered — autonomy launches nothing. */
+  /** ADR 0078: paused by its budget, not yet answered — autonomy launches nothing. */
   held: boolean;
   /** `agent`: written by an agent pane, on the operator's spoken yes (ADR 0057). Derived from `x-herdwise-pane`, never declared. */
   origin: "agent" | null;
@@ -1393,6 +1393,8 @@ CREATE TABLE IF NOT EXISTS repo_pref (
   showcase   TEXT,
   -- The MCP servers / plugins a board agent of this repo keeps (lean-launch.ts), JSON array. NULL: none.
   kept_mcp   TEXT,
+  -- The branches the board never merges into, by any path (merge-policy.ts), JSON array. NULL: none.
+  protected_branches TEXT,
   updated_at INTEGER NOT NULL
 );
 
@@ -1430,7 +1432,7 @@ CREATE TABLE IF NOT EXISTS goal (
   quota_pct  INTEGER NOT NULL DEFAULT 80, -- stop at this % of the week's quota
   deadline   INTEGER,                     -- epoch ms, optional
   status     TEXT NOT NULL DEFAULT 'active',
-  held       INTEGER NOT NULL DEFAULT 0,  -- 1: paused by its budget, unanswered (ADR 0077)
+  held       INTEGER NOT NULL DEFAULT 0,  -- 1: paused by its budget, unanswered (ADR 0078)
   origin     TEXT,                        -- 'agent' when a pane wrote it (ADR 0057); NULL: the operator
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -1974,6 +1976,8 @@ export class BoardDb {
       { table: "card", column: "check_aside", ddl: "TEXT" },
       // Recette : jours avant qu'une livraison sans verdict sorte de la file. NULL : 30.
       { table: "repo_pref", column: "recette_aside_days", ddl: "INTEGER" },
+      // Branches protégées (merge-policy.ts) : aucune ne l'était avant.
+      { table: "repo_pref", column: "protected_branches", ddl: "TEXT" },
       // ADR 0058: « En main » — JSON {by, at, lastTouch}, or NULL.
       { table: "card", column: "held", ddl: "TEXT" },
       { table: "agent_template", column: "worker", ddl: "INTEGER NOT NULL DEFAULT 0" },
@@ -3338,7 +3342,7 @@ export class BoardDb {
     return this.getGoal(id);
   }
 
-  /** The budget paused it (ADR 0077): held until a status move or a raised budget. */
+  /** The budget paused it (ADR 0078): held until a status move or a raised budget. */
   holdGoal(id: string): void {
     this.db.query("UPDATE goal SET held = 1 WHERE id = ? AND status = 'paused'").run(id);
   }
@@ -3556,6 +3560,28 @@ export class BoardDb {
     this.pruneRepoPref(path);
   }
 
+  /** The branches the board never merges into on this repo (merge-policy.ts). */
+  repoProtectedBranches(path: string | null | undefined): string[] {
+    const raw = path ? this.db.query<{ protected_branches: string | null }, [string]>("SELECT protected_branches FROM repo_pref WHERE path = ?").get(path)?.protected_branches : null;
+    try {
+      const v: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  setRepoProtectedBranches(path: string, names: readonly string[]): void {
+    const kept = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+    this.db
+      .query(
+        `INSERT INTO repo_pref (path, protected_branches, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(path) DO UPDATE SET protected_branches = excluded.protected_branches, updated_at = excluded.updated_at`,
+      )
+      .run(path, kept.length ? JSON.stringify(kept) : null, this.now());
+    this.pruneRepoPref(path);
+  }
+
   /** The pages the operator shows as tabs on this repo, in the order they were ticked. */
   repoPageTabs(path: string): string[] {
     const raw = this.db.query<{ page_tabs: string | null }, [string]>("SELECT page_tabs FROM repo_pref WHERE path = ?").get(path)?.page_tabs;
@@ -3593,7 +3619,7 @@ export class BoardDb {
   }
 
   private pruneRepoPref(path: string): void {
-    this.db.query("DELETE FROM repo_pref WHERE path = ? AND hidden = 0 AND gate IS NULL AND flow_id IS NULL AND integration IS NULL AND listed = 0 AND share IS NULL AND plan_export IS NULL AND recette_aside_days IS NULL AND model IS NULL AND effort IS NULL AND models IS NULL AND page_tabs IS NULL AND showcase IS NULL AND kept_mcp IS NULL").run(path);
+    this.db.query("DELETE FROM repo_pref WHERE path = ? AND hidden = 0 AND gate IS NULL AND flow_id IS NULL AND integration IS NULL AND listed = 0 AND share IS NULL AND plan_export IS NULL AND recette_aside_days IS NULL AND model IS NULL AND effort IS NULL AND models IS NULL AND page_tabs IS NULL AND showcase IS NULL AND kept_mcp IS NULL AND protected_branches IS NULL").run(path);
   }
 
   // ── shared journal (ADR 0048 §2) ────────────────────────────────────────────

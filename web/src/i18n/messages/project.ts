@@ -4,6 +4,15 @@ import { defineMessages } from "../define";
 // `**bold**` in a message is rendered bold by `rich()` (lib/project-facts.ts).
 export const project = defineMessages({
   "project.title": { en: "Project", fr: "Projet" },
+  "project.merge": { en: "Merge", fr: "Fusion" },
+  "project.mergeNone": { en: "No protected branch on this machine.", fr: "Aucune branche protégée sur cette machine." },
+  "project.mergeBranch": { en: "Branch to protect", fr: "Branche à protéger" },
+  "project.mergeProtect": { en: "Protect", fr: "Protéger" },
+  "project.mergeUnprotect": { en: "Stop protecting {branch}", fr: "Ne plus protéger {branch}" },
+  "project.mergeHint": {
+    en: "The board never merges into a protected branch: the PR stays open, you merge it yourself on GitHub. An agent can still push from its terminal — only GitHub's branch protection stops that.",
+    fr: "Le board ne fusionne jamais dans une branche protégée : la PR reste ouverte, tu la fusionnes toi-même sur GitHub. Un agent peut encore pousser depuis son terminal — seule la protection de branche de GitHub l'en empêche.",
+  },
   "project.subtitle": { en: "Roadmap", fr: "Roadmap" },
   "project.allRepos": { en: "all repos", fr: "tous les dépôts" },
   "project.updated": { en: "updated {ago}", fr: "mis à jour {ago}" },

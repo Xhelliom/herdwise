@@ -7,7 +7,7 @@ import { followRunId, followsOf, PrFollower } from "./pr-follow.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
 const snap = { bridge: "connected" } as EngineSnapshot;
-const pr = (state: PrStatus["state"]): PrStatus => ({ state, url: "u", mergedAt: null, conflicting: false, mergeable: true, createdAt: null });
+const pr = (state: PrStatus["state"]): PrStatus => ({ state, url: "u", mergedAt: null, conflicting: false, mergeable: true, createdAt: null, base: null });
 
 /** A board with one card whose PR was opened by "PR & done", and a fake GitHub behind it. */
 function world(land: (db: BoardDb, card: Card, gate: MergeGate) => void | "busy", opened = "card.pr_opened") {

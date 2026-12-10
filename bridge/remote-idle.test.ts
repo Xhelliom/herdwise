@@ -6,7 +6,7 @@ import { followsOf } from "./pr-follow.ts";
 import { REMOTE_IDLE, REMOTE_IDLE_CLEARED, RemoteIdle } from "./remote-idle.ts";
 import { REMOTE_LAUNCHED } from "./remote-launch.ts";
 
-const PR = (state: PrStatus["state"]): PrStatus => ({ state, url: "https://github.com/o/r/pull/252", mergedAt: null, conflicting: false, mergeable: true, createdAt: null });
+const PR = (state: PrStatus["state"]): PrStatus => ({ state, url: "https://github.com/o/r/pull/252", mergedAt: null, conflicting: false, mergeable: true, createdAt: null, base: null });
 
 function setup(pr: () => PrStatus | null = () => null) {
   const db = new BoardDb(":memory:");

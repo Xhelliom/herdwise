@@ -19,6 +19,7 @@ import {
 import { setStatus } from "@/lib/status";
 import { RepoModelSettings } from "@/components/repo-model-settings";
 import { KeptMcpSettings } from "@/components/kept-mcp-settings";
+import { MergePolicySettings } from "@/components/merge-policy-settings";
 
 // The Claude Code allow rule an autonomous launch needs, or each one waits on a prompt in the
 // orchestrator's pane. Shown, never written: the bridge does not touch the user's Claude settings.
@@ -203,6 +204,7 @@ export function AutonomySettings({ repo }: { repo: string }) {
             <p className="text-xs text-muted-foreground">{t("orch.directHint")}</p>
           </>
         )}
+        <MergePolicySettings repo={repo} />
         {planExport !== null && (
           <>
             <div className="flex items-center justify-between gap-3">

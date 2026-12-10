@@ -116,7 +116,7 @@ export function idleRefusal(db: BoardDb, run: Run): string | null {
 /**
  * ADR 0056: may the orchestrator launch `run` under the repo's objective? Null: it may — the objective
  * is active, under budget, and fewer than `maxLots` lots of the repo are open, none citing a file of this one (ADR 0063). A string: why not.
- * A budget pause nobody answered refuses too (ADR 0077). Undefined: autonomy (0030/0047) decides.
+ * A budget pause nobody answered refuses too (ADR 0078). Undefined: autonomy (0030/0047) decides.
  */
 export function goalLaunchRefusal(db: BoardDb, run: Run, quotaPct: number | null, now = Date.now()): string | null | undefined {
   const g = openGoalOf(db, run.repoPath);

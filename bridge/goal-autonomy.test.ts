@@ -168,7 +168,7 @@ describe("the wake and the launch under an objective", () => {
   const IDLE = { enabled: true, maxChain: null, stopOnRed: true, startWhenIdle: true, maxRounds: 5 };
   const launch = (db: BoardDb, id: string) => call(db, "POST", `/api/runs/${id}/launch`, undefined, PANE);
 
-  it("a budget pause holds autonomy: no end-of-lot grant, no idle start, until the operator answers (ADR 0077)", async () => {
+  it("a budget pause holds autonomy: no end-of-lot grant, no idle start, until the operator answers (ADR 0078)", async () => {
     for (const answer of ["abandon", "raise", "resume"]) {
       const w = world({ maxLots: 1, quotaPct: 80, deadline: null });
       w.db.setAutonomy(repo, IDLE);

@@ -1,4 +1,4 @@
-# 0077 — Une pause pour budget retient aussi l'autonomie
+# 0078 — Une pause pour budget retient aussi l'autonomie
 
 **Status:** Accepted (décision de l'opérateur, 08/12) — amends [ADR 0056](./0056-a-repo-has-one-objective-the-operator-sets-and-validates.md) (not edited)
 

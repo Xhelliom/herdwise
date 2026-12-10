@@ -115,6 +115,7 @@ import {
 } from "./integrate.ts";
 import { memoOn } from "./http-cache.ts";
 import { exclusive, integrating } from "./integration-lock.ts";
+import { protectedRefusal } from "./merge-policy.ts";
 import { prResolvePorts, resolvePrConflict } from "./pr-resolve.ts";
 import { providersUsage, usageTracker } from "./usage.ts";
 import { fileAsDone } from "./wrapup.ts";
@@ -140,6 +141,8 @@ const REPOS_GATE_ROUTE = "/api/repos/gate";
 /** `/api/repos/integration` — how a run lands a repo's cards: a PR, or a merge direct (ADR 0043). */
 const REPOS_INTEGRATION_ROUTE = "/api/repos/integration";
 const REPOS_PLAN_EXPORT_ROUTE = "/api/repos/plan-export";
+/** `/api/repos/merge-policy` — the branches the board never merges into (merge-policy.ts). */
+const REPOS_MERGE_POLICY_ROUTE = "/api/repos/merge-policy";
 const REPOS_KEPT_MCP_ROUTE = "/api/repos/kept-mcp";
 const REPOS_RECETTE_ASIDE_ROUTE = "/api/repos/recette-aside";
 const REPOS_MODEL_ROUTE = "/api/repos/model";
@@ -691,6 +694,35 @@ async function route(
     return ctx.json({ ok: true, integration });
   }
 
+  // The branches the board never merges into (merge-policy.ts, ADR 0077). Lifting one lets the board
+  // merge into production: the operator's setting, as the integration mode is — a pane reads it, never sets it.
+  if (pathname === REPOS_MERGE_POLICY_ROUTE) {
+    if (req.method === "GET") {
+      const denied = ctx.guard("read");
+      if (denied) return denied;
+      const repo = new URL(req.url).searchParams.get("repo");
+      if (!repo) return ctx.text("repo required", 400);
+      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo) });
+    }
+    if (req.method !== "POST") return ctx.text("method not allowed", 405);
+    if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the protected branches are the operator's setting — an agent pane may not change them", 403);
+    const denied = ctx.guard("write");
+    if (denied) return denied;
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return ctx.text("bad body", 400);
+    }
+    const { path, protectedBranches } = (body ?? {}) as { path?: unknown; protectedBranches?: unknown };
+    if (typeof path !== "string" || path.trim() === "") return ctx.text("path required", 400);
+    if (!Array.isArray(protectedBranches) || !protectedBranches.every((b) => typeof b === "string")) return ctx.text("protectedBranches must be a list of branch names", 400);
+    ctx.db.setRepoProtectedBranches(path.trim(), protectedBranches as string[]);
+    const saved = ctx.db.repoProtectedBranches(path.trim());
+    ctx.audit.record({ action: "repo.protected_branches", session: ctx.session, device: ctx.device, detail: { path: path.trim(), protectedBranches: saved } });
+    return ctx.json({ ok: true, protectedBranches: saved });
+  }
+
   // Whether a lot's end opens the « docs(plan) » PR (plan-export.ts). On by default; the operator's
   // switch, like the integration mode — an agent pane may read it, never set it.
   if (pathname === REPOS_PLAN_EXPORT_ROUTE) {
@@ -1166,7 +1198,7 @@ async function route(
     // ADR 0056: a claimed objective is a full stop — the orchestrator plans nothing more until the operator answers.
     const goal = req.headers.get(PANE_HEADER)?.trim() ? openGoalOf(ctx.db, repoPath) : null;
     if (goal?.status === "claimed") return ctx.text("the objective is claimed reached — no lot is planned until the operator answers", 403);
-    // ADR 0077: an unplanned lot starts at once, so a budget hold refuses it; planning stays open.
+    // ADR 0078: an unplanned lot starts at once, so a budget hold refuses it; planning stays open.
     if (goal?.held && planned !== true) return ctx.text(BUDGET_HOLD, 403);
     if (phaseId !== undefined && phaseId !== null && (typeof phaseId !== "string" || ctx.db.getPhase(phaseId)?.repoPath !== repoPath))
       return ctx.text("phaseId: no such phase in this repo", 400);
@@ -1315,11 +1347,15 @@ async function route(
       // createdBy (ADR 0048 §5) needs this pair's identity before the sync's first tick has read it.
       const repo = parsed.value.repoPath;
       if (repo && db.repoShare(repo) && !db.peerIdentity(repo)) db.setPeerIdentity(repo, await gitUserEmail(repo));
+      // An agent's card does not aim at a protected branch: the default base instead, written on the card.
+      const asked = parsed.value.baseRef;
+      const shielded = pane && repo && asked && protectedRefusal(db.repoProtectedBranches(repo), asked) ? asked : null;
       const card = db.createCard({
-        ...(await withDefaultBaseRef(parsed.value)),
+        ...(await withDefaultBaseRef(shielded ? { ...parsed.value, baseRef: null } : parsed.value)),
         title: parsed.value.title!,
         ...(pane ? { origin: "agent" as const, originCardId: filer?.cardId ?? null } : {}),
       });
+      if (shielded) db.recordEvent(card.id, "card.base_replaced", { asked: shielded, base: card.baseRef, reason: "a protected branch — an agent's card does not aim at it" });
       // …and the same fact from the session's side, on the card it is working in. Its journal is
       // where "what did this agent do while I was away" gets read, and a card it opened belongs on
       // that list — at the moment it happened, which no link from the new card can say.
@@ -1405,6 +1441,8 @@ async function route(
       }
       const parsed = parseCardBody(body, { requireTitle: false });
       if (!parsed.ok) return text(parsed.error, 400);
+      if (req.headers.get(PANE_HEADER)?.trim() && parsed.value.baseRef && protectedRefusal(db.repoProtectedBranches(parsed.value.repoPath ?? current.repoPath), parsed.value.baseRef))
+        return text(`${parsed.value.baseRef} is a protected branch — an agent pane may not aim a card at it`, 403);
       const envRefusal = parsed.value.environment !== undefined ? environmentChangeRefusal(db, current, parsed.value.environment) : null;
       if (envRefusal) return text(envRefusal, 409);
       const linkError = checkLinks(db, id, parsed.value);

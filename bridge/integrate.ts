@@ -24,6 +24,7 @@
 // cannot be reached for to make a refusal go away. It is the only place in this bridge that destroys
 // work knowingly, so it says what it is about to lose and takes two taps to confirm.
 
+import { protectedRefusal } from "./merge-policy.ts";
 import { isAgentGone, lastSessionOf, promptAndConfirm, startCard } from "./cards.ts";
 import type { Config } from "./config.ts";
 import { closeHcPanesIn, closePanes } from "./worktree-sweep.ts";
@@ -203,6 +204,8 @@ export async function mergeCard(
   const checked = await gate(card, "merge");
   if (!checked.ok) return checked;
   const { state } = checked;
+  const shielded = protectedRefusal(db.repoProtectedBranches(card.repoPath), state.base);
+  if (shielded) return refused(shielded);
   if (opts.direct && state.baseDirty)
     return refused(`the checkout of ${state.base} has uncommitted changes — commit or stash them, then resume the run. Nothing was merged.`);
   // Origin ahead of either side: the merge would land a stale branch, or a base that cannot be pushed.
@@ -291,7 +294,9 @@ async function mergeOpenPr(
   gh: GitRunner,
   mode?: MergeMode,
 ): Promise<Result<{ base: string; ahead: number; url: string }>> {
-  const base = (await baseOf(card)) ?? "the base";
+  const shielded = protectedRefusal(db.repoProtectedBranches(card.repoPath), pr.base);
+  if (shielded) return refused(shielded);
+  const base = pr.base ?? (await baseOf(card)) ?? "the base";
   if (pr.conflicting) {
     return { ok: false, error: { kind: "conflict", message: `the PR ${pr.url} conflicts with ${base} — hand it to the agent to settle. Nothing was merged.` } };
   }
@@ -489,6 +494,8 @@ export async function mergeWhenReady(
   // GitHub's auto-merge or a human got there first: that is a landing too.
   if (pr.state === "merged") return notePrOutcome(db, cardId, pr);
   if (pr.state !== "open") return skip(`the PR is already ${pr.state}`);
+  const shielded = protectedRefusal(db.repoProtectedBranches(repoPath), pr.base);
+  if (shielded) return skip(shielded);
   if (pr.conflicting) return skip("the PR has a conflict — not merging", { conflict: true });
   // GitHub computes mergeability lazily — `UNKNOWN` for a while after `pr create` or a push.
   if (!pr.mergeable) return wait("GitHub has not worked out mergeability yet — waiting");
@@ -596,7 +603,10 @@ export async function armAutoMerge(
   boardMerges = false,
   plan?: MergePlan,
 ): Promise<boolean> {
-  const r = await enableAutoMerge(repoPath, branch, gh, ["--auto"], plan?.mode, plan);
+  // GitHub would merge on green with nobody asking again: a protected base is never armed.
+  const guarded = db.repoProtectedBranches(repoPath);
+  const shielded = guarded.length ? protectedRefusal(guarded, (await prStatusOf(repoPath, branch, gh))?.base) : null;
+  const r = shielded ? { ok: false as const, error: shielded } : await enableAutoMerge(repoPath, branch, gh, ["--auto"], plan?.mode, plan);
   db.recordEvent(cardId, r.ok ? "card.automerge_armed" : "card.automerge_refused", {
     branch,
     ...(r.ok ? {} : { error: r.error, ...(boardMerges ? { boardMerges } : {}) }),
