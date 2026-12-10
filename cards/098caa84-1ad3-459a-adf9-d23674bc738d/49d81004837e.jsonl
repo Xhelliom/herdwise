@@ -3,3 +3,9 @@
 {"v":1,"hlc":"1796915031904.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Modèle de l orchestrateur : un réglage à part, qui tient aux relances","status":"backlog"},"ts":1796915025557}}
 {"v":1,"hlc":"1796915031906.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"098776f1-27bd-4577-8a28-e68dd30d44f1"}}
 {"v":1,"hlc":"1796917647360.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796917658011.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/modele-de-l-orchestrateur-un-reglage-a-part-qui"}}
+{"v":1,"hlc":"1796917658011.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796917658011.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796917650906}}
+{"v":1,"hlc":"1796917658011.0003.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796917658011.0004.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796917655497}}
+{"v":1,"hlc":"1796917658011.0005.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":3403},"ts":1796917655713}}
