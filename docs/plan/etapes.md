@@ -305,3 +305,203 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Une annonce d action sans délégation déclenche une relance unique, journalisée
   - [x] La voix ne prononce plus les formules de clôture de l orchestrateur
   - [x] Raccrocher et langue inchangés ; tests bridge et web verts
+
+### Lot — Correctif · push perdu après le renommage (launched)
+
+- **Push : l app renvoie ou refait son abonnement quand le bridge l a perdu** — done
+
+  Constat : l opérateur ne reçoit plus de push sur son téléphone depuis le renommage. Le bridge envoie bien (journal des notifications : pushed=true, aucun refus), mais il avait 4 abonnements le 05/12 21:39 et 3 depuis le 06/12 10:03 : un abonnement a été élagué (404/410 du service push, bridge/push.ts broadcast → dead), très probablement celui du téléphone (la PWA a changé de nom, Android régénère la WebAPK). Côté app (web/src/lib/push.ts), « abonné » est jugé par pushManager.getSubscription() du navigateur seulement : un abonnement que le bridge a oublié ou que le service push a invalidé reste affiché comme actif, et rien ne le renvoie jamais.
+  
+  À faire (le plus petit correctif complet) :
+  - À l ouverture de l app (et au retour au premier plan, sans nouvelle boucle de poll), si la permission est accordée et qu un abonnement local existe : le renvoyer au bridge (POST idempotent existant). Si le bridge le signale inconnu/expiré ou si l envoi d essai échoue en 404/410, se désabonner puis se réabonner, et renvoyer le nouvel abonnement.
+  - Si le service push a invalidé l abonnement (le bridge l élague), le prochain démarrage de l app le remplace sans geste de l opérateur.
+  - Le bridge journalise l élagage d un abonnement ([push] pruned N, hôte du service seulement, jamais l URL complète ni les clés) pour qu on le voie la prochaine fois.
+  - Tests web (abonnement local présent mais inconnu du bridge → réenvoi / réabonnement) et bridge (élagage journalisé). Fragment changes/ bump patch. Recette 1-2 étapes.
+
+  - [x] Un abonnement local inconnu du bridge est renvoyé ou refait à l ouverture de l app
+  - [x] Un abonnement élagué est remplacé au démarrage suivant sans geste
+  - [x] L élagage est journalisé sans URL ni clé
+  - [x] Tests web et bridge verts
+
+### Lot — Connaître · sortie de l essai plus claire (launched)
+
+- **Essai d installation : plus d adresse :8788 ni d échec « open » trompeurs** — done
+
+  scripts/try-fresh-install.sh (et scripts/fresh-install-common.sh / scripts/install.sh si c est là que ça se règle) affiche pendant l installation deux lignes qui trompent l opérateur : « opening http://127.0.0.1:8788 » suivi de « ✗ action 'open' failed … could not launch a browser — open http://127.0.0.1:8788 yourself » (l action open de l installateur, dans un conteneur sans navigateur, avec l adresse vue de l intérieur — sur le PC, :8788 est la VRAIE app), et « ! restart Herdr from a new shell so it sees bun on its PATH ». L opérateur a ouvert :8788 et cru voir une install non vierge.
+  
+  Voulu : en mode essai (et dans test-fresh-install.sh), l installateur n essaie pas d ouvrir de navigateur (option existante ou nouvelle de install.sh, ex. --no-open, sans changer le comportement par défaut d un vrai utilisateur) et la remarque « restart Herdr » est tue ou ramenée à une ligne qui ne trompe pas. La seule adresse affichée est celle de la fin (:8789). Garder le reste de la sortie. shellcheck propre ; tests existants de install verts (scripts/install.test.ts). Fragment bump patch. Pas de recette (outil de dev).
+
+  - [x] try-fresh-install n affiche plus que l adresse :8789
+  - [x] Aucun « open failed » dans la sortie
+  - [x] Comportement par défaut de install.sh inchangé pour un vrai utilisateur
+  - [x] shellcheck et tests verts
+
+### Lot — Connaître · premier lancement plus clair (planned)
+
+- **Premier lancement : retrouver l aide, des étapes qui sont des boutons, une erreur claire sans Claude Code** — backlog
+
+  Retour de l opérateur après un vrai premier lancement (scripts/try-fresh-install.sh, base vide) :
+  1. L aide s ouvre bien au premier lancement, mais un toucher à côté la ferme, et ensuite on ne sait pas où la retrouver. Voulu : tant que les premiers pas ne sont pas faits ni écartés, l accueil (web/src/components/home-dashboard.tsx) montre une carte « Premiers pas » bien visible qui rouvre l aide ; et à la première fermeture de l aide, une indication brève montre où elle se rouvre (le bouton d aide de l en-tête, web/src/components/help-control.tsx). La carte peut être écartée (« Masquer ») ; aucune boucle de poll.
+  2. Les trois cases (ajouter un projet, activer les notifications, démarrer l orchestrateur) ressemblent à des cases à cocher : on ne comprend pas qu il faut toucher, ni quoi faire. Voulu : chaque étape est une ligne d action claire — un libellé verbe + un bouton (« Ajouter un projet », « Activer », « Démarrer ») qui fait le geste ou y emmène, la coche n étant qu un état « fait ». Une phrase d une ligne sous chaque étape dit pourquoi.
+  3. « Ask for help » sans Claude Code installé/connecté finit en « The operation timed out ». Voulu : un message qui dit la cause et quoi faire (« L agent d aide a besoin de Claude Code connecté sur cette machine : … »), en vérifiant avant de lancer si c est possible à peu de frais (bridge : launchAgent/agents disponibles), sinon en traduisant l échec. Ne jamais appeler agent.start directement.
+  - i18n en/fr. Tests web (aide refermée → carte Premiers pas visible et la rouvre ; étapes = boutons). Fragment bump patch. Recette 2-3 étapes vérifiables avec scripts/try-fresh-install.sh, captures 412 px.
+
+  - [ ] Aide fermée : une carte Premiers pas sur l accueil la rouvre, écartable
+  - [ ] Chaque premier pas est une action avec un bouton, la coche n est qu un état
+  - [ ] Sans Claude Code, l agent d aide dit pourquoi et quoi faire, plus de timeout
+  - [ ] Tests web verts
+
+### Lot — Correctif · PR vide classée en décision (planned)
+
+- **Lot arrêté sur « PR: » vide : dire la cause et laisser l orchestrateur reprendre** — backlog
+
+  Deux fois le 08/12 (lot A carte « Branches protégées » vers 09:50 UTC, lot « le budget arrête tout » à 12:22 UTC) un lot s est arrêté avec la raison « PR: » suivie de RIEN. Dans les deux cas la branche n était pas sur GitHub ; l orchestrateur l a poussée à la main depuis le worktree (git push -u origin HEAD) : le pre-push (tests web + bridge, ~3-4 min sous charge) a passé, le push a réussi. Le même jour, GitHub a aussi été injoignable par moments (« Connection timed out after 300000 ms ») et « [plan] … cannot list open PRs ». Ensuite /api/runs/<id>/resume a été REFUSÉ à l orchestrateur : « this halt is a decision » (bridge/resume.ts:60) — l opérateur a dû reprendre à la main.
+  
+  Code : bridge/run.ts:627 (halt `PR: ${r.error.message}`), ports.openPr → bridge/git.ts (push puis gh pr create ; chercher le délai imposé au push et la façon dont stderr/exit code deviennent message), bridge/resume.ts (classement mécanique / décision).
+  
+  À faire :
+  1. Trouver pourquoi le message est vide (délai du push qui tue le pre-push ? stderr non capturé ? gh muet ?) et faire qu un échec dise toujours sa cause (code de sortie, dernière ligne de stderr, « délai dépassé après N s »).
+  2. Si le push est tué par un délai, le rendre compatible avec le pre-push réel (ou mesurer et expliquer le choix).
+  3. Un échec d ouverture de PR sans règle nommée (pas de branche protégée, pas de revue requise) — délai, réseau, message vide — est MÉCANIQUE : l orchestrateur doit pouvoir reprendre (resume.ts), comme les échecs 5xx déjà classés passants.
+  - Tests bridge purs (classement resume.ts : « PR: » vide et « PR: timed out » = mécanique ; « protected branch » = décision). Fragment bump patch. Pas de recette.
+
+  - [ ] Un échec d ouverture de PR dit toujours sa cause
+  - [ ] Un délai ou un message vide est classé mécanique : l orchestrateur peut reprendre
+  - [ ] Une règle GitHub nommée reste une décision
+  - [ ] Tests bridge verts
+
+### Lot — Connaître · espace herdr propre (planned)
+
+- **Espace herdr : le renommer Herdwise et retirer les terminaux finis des cartes terminées** — backlog
+
+  Deux restes visibles par l opérateur dans herdr :
+  1. L espace s appelle encore « Collie Board » (hc ls montre where = « Collie Board / … ») alors que APP_SPACE_NAME vaut « Herdwise » : nameAppTabs (bridge/mux/hc.ts ~l.92-110) ne nomme l espace que s il n a pas de nom (`!space.name`), donc celui créé avant le renommage le garde. Voulu : l ancien nom par défaut est remplacé par Herdwise ; un nom que l opérateur a choisi lui-même reste. Les anciens noms ne se lisent que dans bridge/legacy-names.ts (ADR 0076).
+  2. Terminaux qui s accumulent : hc ls cachait 20 terminaux finis (cartes terminées, anciens leads et orchestrateurs). Mesurer lesquels le board a ouverts et ne retire pas (hc ls --all), puis retirer (hc rm via le mux) ceux d une carte terminée/archivée et les anciens leads remplacés. Jamais un terminal vivant, ni un shell ouvert par l opérateur, ni une carte encore ouverte (son terminal fini sert à comprendre). Pas de nouvelle boucle de poll.
+  - Tests purs (renommage : ancien nom → Herdwise, nom choisi conservé ; choix des terminaux à retirer). Fragment bump patch. Recette 1-2 étapes.
+
+  - [ ] L espace s appelle Herdwise, un nom choisi par l opérateur est gardé
+  - [ ] Les terminaux finis des cartes terminées et les anciens leads sont retirés
+  - [ ] Aucun terminal vivant ni shell de l opérateur touché
+  - [ ] Tests bridge verts
+
+## Phase 72 — Travailler en équipe : branches et fusion
+
+Un projet déclare sa branche de travail, ses branches protégées (jamais fusionnées par le board) et son mode de fusion (automatique seul, après relecture en équipe) ; la mise en prod reste un geste humain.
+
+### Lot — Équipe · réflexion sur la fusion (launched)
+
+- **Réflexion : branche de travail, branches protégées et fusion en équipe** — done
+
+  Réflexion (carte explore, livrable = un document publié sur la carte + un projet d ADR), pas de code.
+  
+  Contexte opérateur : seul sur un projet, la fusion automatique du board lui va. Sur elber (/home/swetterwald/git/perso/elber), master part en prod : l équipe travaille sur develop et fait une PR develop → master ; il s interdit de fusionner dans master. Demain, plusieurs personnes (board partagé, ADR 0048 : profils, assignés) lanceront des agents sur le même dépôt. Il manque des réglages.
+  
+  Proposition de départ (validée en principe par l opérateur, à challenger) — un bloc « Fusion » par projet :
+  1. Branche de travail : où vont les PR des cartes (défaut = branche par défaut du dépôt ; elber → develop), surchargeable par phase.
+  2. Branches protégées : le board n y fusionne jamais, même si une carte le demande (refus clair). Garde-fou prod.
+  3. Mode de fusion : automatique (aujourd hui) | après relecture (le board ouvre la PR, demande une relecture à un autre membre, ne fusionne qu après approbation + CI verte ; relecture depuis l app).
+  4. Mise en prod humaine : le board peut préparer la PR develop → master (résumé), jamais la fusionner.
+  
+  À faire :
+  - Lire ce qui existe et le dire précisément, avec fichiers : baseRef des cartes et son défaut (origin/HEAD), lots à une PR (integration lot, lotBase, lotBranch — bridge/run.ts, bridge/lot.ts, ADR 0041), fusion par le board (ADR 0027, 0029, 0035 ; bridge/pr-follow.ts, mergeWhenReady, merge-plan.ts), respect des protections GitHub (reviews requises, checks), réglages par dépôt existants (node.toml / repo settings), partage (ADR 0048).
+  - Pour chaque point 1-4 : ce qui existe déjà, ce qui manque, le plus petit ajout, les pièges (un agent qui choisit baseRef master ; la PR develop→master ; conflits entre cartes de deux personnes ; qui relit quand on est seul ; GitHub refuse sans review).
+  - Pratiques courantes (git flow léger vs trunk-based, branche d intégration + staging, revue croisée) : 5 lignes max, et ce que le board doit en tirer.
+  - Livrables : (a) document « Fusion en équipe » publié sur la carte, en français, court ; (b) projet d ADR (dans le document, pas commité) ; (c) découpage en lots de cartes avec fichiers nommés, ordonné : d abord 1+2 (protéger elber vite), puis 3+4. Ne crée PAS les cartes : l orchestrateur les créera après lecture.
+
+  - [x] Document publié sur la carte : existant, manques, plus petit ajout, pièges, pour chacun des 4 points
+  - [x] Un projet d ADR
+  - [x] Un découpage en lots ordonné, fichiers nommés, 1+2 d abord
+
+### Lot — Équipe · lot A protéger les branches (launched, one at a time)
+
+- **Branche de travail du projet : la base des cartes ne dépend plus de la machine** — review
+  - after: Branches protégées : le board refuse d y fusionner, par tous les chemins
+
+  Lot A, carte 2 de docs/revues/fusion-en-equipe.md (constat 2). Lis le document. Dépend de la carte « Branches protégées » (même route /api/repos/merge-policy, même bloc Fusion) : pars de son travail fusionné.
+  
+  Branche de travail par dépôt : repo_pref.work_branch (bridge/db.ts), lue en premier par withDefaultBaseRef à la création d une carte et par le sélecteur de dépôt (bridge/repos.ts:163, :264) ; vide = comportement actuel (origin/HEAD). bridge/plan-export.ts:238 lit le même réglage quand le lot n a pas de lotBase. Une carte d agent dont la base serait protégée est ramenée à la branche de travail (au lieu de la branche par défaut). Champ dans le bloc Fusion, même route, i18n en/fr, SKILL.md. Ne pas toucher aux lectures de docs (people.ts, docs.ts, page-tabs.ts). Fragment bump minor. Recette 1-2 étapes.
+
+  - [ ] Une carte créée sans base part de la branche de travail réglée
+  - [ ] Vide : comportement inchangé
+  - [ ] La PR docs(plan) vise la branche de travail
+  - [ ] Tests verts
+- **Branches protégées : le board refuse d y fusionner, par tous les chemins** — done
+
+  Lot A, carte 1 de docs/revues/fusion-en-equipe.md (constats 1 et 4, et le projet d ADR du document, à écrire dans .adr/ au prochain numéro libre). Lis le document en entier avant de commencer.
+  
+  Branches protégées par dépôt : repo_pref.protected_branches (liste), réglage de l opérateur (refusé à un pane, comme integration). Fonction pure protectedRefusal(protégées, base) dans un fichier neuf bridge/merge-policy.ts (+ test), appelée par les cinq chemins de fusion : bridge/integrate.ts mergeCard, mergeOpenPr, armAutoMerge, mergeWhenReady ; bridge/prs.ts prGesture. La base testée est celle que GitHub annonce pour la PR (baseRefName) : l ajouter à prStatusOf dans bridge/git.ts. Refus = une phrase, la PR reste ouverte ; dans un lot la carte s arrête avec cette raison. Ouvrir une PR vers une branche protégée reste permis. Une carte déposée par un agent (en-tête x-herdwise-pane) ne peut pas avoir une base protégée : remplacée par la branche par défaut et journalisé (bridge/board-routes.ts). Route de lecture/écriture /api/repos/merge-policy (bridge/board-routes.ts, documentée dans skills/herdwise/SKILL.md). Bloc « Fusion » dans les réglages du projet côté web (le composant qui porte aujourd hui integration, web/src/lib/board.ts, i18n en/fr). Vérifier aussi si la PR docs(plan) est fusionnée par un autre chemin (section « Non vérifié »). Fragment bump minor. Recette 1-2 étapes.
+
+  - [x] Les cinq chemins de fusion refusent une base protégée, testée sur la base GitHub de la PR
+  - [x] Refus en une phrase, PR laissée ouverte, lot arrêté sur la carte avec la raison
+  - [x] Une carte d agent ne peut pas viser une branche protégée
+  - [x] Réglage dans le bloc Fusion, refusé à un pane ; ADR écrite
+  - [x] Tests bridge et web verts
+
+## Phase 73 — Réglages clairs et autonomie en un geste
+
+Des réglages organisés et compréhensibles : des niveaux d autonomie ou des préréglages en un geste, les options fines rangées en avancé, et une frontière nette entre autonomie globale du projet et objectif.
+
+### Lot — Réglages · revue UX (launched)
+
+- **Revue UX des réglages : organisation, niveaux d autonomie, frontière avec l objectif** — done
+
+  Revue UX (carte explore : livrable = document publié sur la carte, captures comprises ; aucun code). Regard neuf : ne pas partir de mes hypothèses.
+  
+  Remarque de l opérateur, telle quelle en substance : les réglages contiennent beaucoup de choses, on ne sait pas trop ce que fait chacune, il manque une organisation plus claire et des interrupteurs plus globaux. Ce qu il fait à CHAQUE projet : activer l autonomie, puis recocher derrière pour que tous les lots puissent partir, puis augmenter le nombre de lots en parallèle. Il trouve bien qu il y ait des garde-fous, mais veut que ce soit plus fluide et mieux catégorisé. Ses pistes (à évaluer, pas à appliquer telles quelles) : préréglages définis dans les réglages généraux et appliqués à un projet ; options rangées dans « Options avancées » ; trois grands niveaux d autonomie pour aller à fond d un coup. Autre point : l Objectif (GoalPanel, page Projet) borne l autonomie à un cadre défini ; on ne sait pas bien ce qui relève de l objectif et ce qui relève de l autonomie globale du projet : analyser cette frontière.
+  
+  À faire :
+  - Inventaire réel de tous les réglages : Réglages de l app (web/src/routes/ — la page Réglages et ses sections) et réglages d un projet (autonomie, intégration, gate, flow, modèle, partage, le bloc Fusion qui arrive avec le lot A en cours), et l Objectif. Pour chacun : où il est, ce qu il fait en une phrase d utilisateur, son défaut, qui l utilise vraiment (bridge : repo_pref (table des préférences par dépôt du bridge), ADR 0030 autonomie, ADR 0051, les ADR objectif).
+  - Parcourir l app en vrai sur téléphone (412 px) et grand écran : captures des écrans de réglages publiées sur la carte.
+  - Le parcours « je veux un projet autonome » : combien de gestes aujourd hui, où on hésite.
+  - Proposer une organisation : niveaux d autonomie (combien, nommés comment, ce que chacun règle exactement, garde-fous gardés), préréglages ou pas (dire honnêtement si c est trop pour un seul utilisateur), ce qui passe en avancé, libellés et aides d une phrase. Frontière autonomie / objectif clarifiée, avec la phrase qui l explique dans l app.
+  - Aucune action supprimée : tout réglage existant reste atteignable (règle « refonte sans perte »).
+  - Livrables : document « Réglages : revue UX » en français, court, avec maquettes ASCII des écrans proposés ; puis découpage en lots de cartes avec fichiers nommés, ordonné du plus utile au moins utile. Ne crée PAS les cartes.
+
+  - [x] Inventaire de chaque réglage : où, ce qu il fait, défaut
+  - [x] Captures des écrans actuels publiées
+  - [x] Proposition d organisation avec maquettes, niveaux d autonomie, avancé
+  - [x] Frontière autonomie / objectif expliquée
+  - [x] Découpage en lots ordonné, fichiers nommés
+
+### Lot — Réglages · autonomie en un geste (planned, one at a time)
+
+- **Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit** — backlog
+  - after: Niveaux d autonomie : Manuel, Prudent, À fond en un geste
+
+  Lot 1, carte 2 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 1, « Où on hésite », et défauts du bloc). Après la carte des niveaux, même fichier web/src/components/autonomy-settings.tsx : brouillon local sur le champ « à la suite », enregistrement à la sortie du champ, interrupteur « Jamais » au lieu de la case Illimité, message d enregistrement neutre (plus « Autonomie enregistrée » pour tout), encart de permission Claude Code visible avant d allumer et repliable, une ligne qui dit que « Agents simultanés » plafonne aussi les lots de front. Mettre à jour docs/media/demo-src/capture.mjs (scène autonomy) si l écran change. Fragment bump patch. Recette 1-2 étapes.
+
+  - [ ] Le champ à la suite s enregistre en sortie, sans sauter
+  - [ ] Jamais remplace Illimité
+  - [ ] L encart de permission est visible avant d allumer
+  - [ ] Le plafond Agents simultanés est dit
+  - [ ] Tests web verts
+- **Niveaux d autonomie : Manuel, Prudent, À fond en un geste** — backlog
+
+  Lot 1, carte 1 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) — lis-la (constat 1, § Proposition, tableau des libellés). Niveaux d autonomie Manuel / Prudent / À fond : web/src/lib/autonomy-level.ts (nouveau, pur : niveau ⇄ les quatre valeurs existantes, « Personnalisé » quand elles ne correspondent à aucun niveau, + test), web/src/components/autonomy-settings.tsx (sélecteur en tête, phrase du niveau, « Réglages fins » repliés dessous avec les nouveaux libellés), web/src/i18n/messages/orchestrator.ts (en/fr). Aucun réglage retiré, aucun changement bridge. Pars de main à jour : le lot A (bloc Fusion) touche peut-être le même composant. Fragment bump minor. Recette 2 étapes avec capture 412 px.
+
+  - [ ] Un sélecteur à 3 niveaux règle les quatre valeurs existantes en un geste
+  - [ ] Une combinaison hors niveau s affiche « Personnalisé »
+  - [ ] Les réglages fins restent accessibles, repliés
+  - [ ] Tests web verts
+
+### Lot — Réglages · autonomie et objectif dits clairement (planned, one at a time)
+
+- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — backlog
+
+  Lot 2, carte 3 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 2, § Frontière autonomie / objectif). La phrase qui tranche, même explication dans le panneau Objectif et sous le niveau d autonomie : web/src/components/goal-panel.tsx, web/src/routes/project.tsx (~l.466 : la ligne fausse « Pas d objectif : l orchestrateur ne lance rien seul » devient « Pas d objectif · autonomie : <niveau> »), web/src/components/home-dashboard.tsx (~l.222), web/src/i18n/messages/goal.ts et project.ts, web/src/components/autonomy-settings.tsx (ligne « Objectif actif : il remplace le niveau » ; après le lot 1, réutiliser web/src/lib/autonomy-level.ts). Fragment bump patch. Recette 2 étapes.
+
+  - [ ] Sans objectif, la page Projet dit le niveau d autonomie réel
+  - [ ] Avec un objectif actif, l écran d autonomie dit qu il remplace le niveau
+  - [ ] Même explication dans le panneau Objectif
+  - [ ] Tests web verts
+
+### Lot — Réglages · le budget arrête tout (launched, one at a time)
+
+- **Objectif en pause pour budget : l autonomie s arrête aussi** — review
+
+  Décision de l opérateur (08/12) : un objectif mis en pause PARCE QUE son budget est atteint (lots au plus, % du quota, échéance) retient aussi l autonomie du projet : aucune fin de lot ni départ à vide ne lance de lot tant que l opérateur n a pas répondu (rouvrir l objectif, augmenter le budget, le fermer). Une pause demandée par l opérateur garde le comportement actuel (l autonomie reprend la main). Contexte : la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté), constat 3. Code : bridge/autonomy.ts (endOfLot, idleRefusal, ~l.65-93), bridge/autonomy.test.ts ; amender l ADR 0056 par une nouvelle ADR (ne pas réécrire 0056, voir .adr/README.md). Le refus donne une raison lisible (« budget de l objectif atteint »). Fragment bump patch. Recette 1 étape.
+
+  - [ ] Budget atteint : aucun lot ne part par l autonomie tant que l opérateur n a pas répondu
+  - [ ] Pause manuelle : comportement inchangé
+  - [ ] Nouvelle ADR qui amende 0056
+  - [ ] Tests bridge verts
