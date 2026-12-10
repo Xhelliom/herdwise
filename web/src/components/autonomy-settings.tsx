@@ -33,7 +33,9 @@ function LaunchPermission() {
   const t = useT();
   const { canCopy, copied, copy } = useCopy();
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-background/60 p-2.5">
+    <details className="rounded-lg border border-border px-2.5 py-2">
+      <summary className="cursor-pointer">{t("orch.autoPermTitle")}</summary>
+      <div className="flex flex-col gap-1.5 pt-2.5">
       <span className="text-xs">{t("orch.autoPerm")}</span>
       <div className="flex items-start gap-2">
         <code className="min-w-0 flex-1 break-all font-mono text-[11px]">{LAUNCH_PERMISSION}</code>
@@ -50,7 +52,46 @@ function LaunchPermission() {
         </button>
       </div>
       <p className="text-xs text-muted-foreground">{t("orch.autoPermHint")}</p>
-    </div>
+      </div>
+    </details>
+  );
+}
+
+// Typed in a local draft, saved when the field is left (or on Enter): typing « 12 » never saves 1, and
+// the field can be emptied. The draft stays until the save answers, so the old value never flashes back.
+function NumberField({
+  id,
+  value,
+  max,
+  disabled,
+  onSave,
+}: {
+  id: string;
+  value: number | null;
+  max?: number;
+  disabled?: boolean;
+  onSave: (n: number) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  async function commit() {
+    if (draft === null) return;
+    const n = Number(draft);
+    if (Number.isInteger(n) && n >= 1 && (max === undefined || n <= max) && n !== value) await onSave(n);
+    setDraft((d) => (d === draft ? null : d));
+  }
+  return (
+    <input
+      id={id}
+      type="number"
+      min={1}
+      max={max}
+      disabled={disabled}
+      value={draft ?? value ?? ""}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => void commit()}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm disabled:opacity-50"
+    />
   );
 }
 
@@ -68,10 +109,6 @@ export function AutonomySettings({ repo }: { repo: string }) {
   const [a, setA] = useState<Autonomy | null>(null);
   const [integration, setIntegration] = useState<RepoIntegration | null>(null);
   const [planExport, setPlanExportOn] = useState<boolean | null>(null);
-  // What is typed in the rounds field, so it can be emptied to type another number; null = the saved value.
-  const [rounds, setRounds] = useState<string | null>(null);
-  const [lots, setLots] = useState<string | null>(null);
-
   useEffect(() => {
     const ac = new AbortController();
     setA(null);
@@ -140,45 +177,26 @@ export function AutonomySettings({ repo }: { repo: string }) {
         </div>
         <p>{t(levelHint, { count: a.maxLots })}</p>
         <p className="text-xs text-muted-foreground">{t(a.stopOnRed ? "orch.guardRed" : "orch.guardNoRed")}</p>
-        {a.enabled && <LaunchPermission />}
+        <LaunchPermission />
         <details className="rounded-lg border border-border px-2.5 py-2">
           <summary className="cursor-pointer">{t("orch.fine")}</summary>
           <div className="flex flex-col gap-2.5 pt-2.5">
             <div className="flex items-center justify-between gap-3">
               {/* Also bounds an objective's launches (ADR 0056), which do not need autonomy on — never disabled. */}
               <label htmlFor="auto-lots">{t("orch.lots")}</label>
-              <input
-                id="auto-lots"
-                type="number"
-                min={1}
-                value={lots ?? a.maxLots}
-                onBlur={() => setLots(null)}
-                onChange={(e) => {
-                  setLots(e.target.value);
-                  const n = Number(e.target.value);
-                  if (e.target.value !== "" && Number.isInteger(n) && n >= 1) void save({ maxLots: n });
-                }}
-                className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm"
-              />
+              <NumberField id="auto-lots" value={a.maxLots} onSave={(maxLots) => save({ maxLots })} />
             </div>
             <p className="text-xs text-muted-foreground">{t("orch.lotsHint")}</p>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="auto-chain">{t("orch.autoChain")}</label>
               <span className="flex items-center gap-2">
-                <input
-                  id="auto-chain"
-                  type="number"
-                  min={1}
-                  disabled={a.maxChain === null}
-                  value={a.maxChain ?? ""}
-                  onChange={(e) => {
-                    const n = Math.floor(Number(e.target.value));
-                    if (n >= 1) void save({ maxChain: n });
-                  }}
-                  className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm disabled:opacity-50"
-                />
+                <NumberField id="auto-chain" value={a.maxChain} disabled={a.maxChain === null} onSave={(maxChain) => save({ maxChain })} />
                 <label className="flex items-center gap-1.5 text-xs">
-                  <input type="checkbox" checked={a.maxChain === null} onChange={(e) => void save({ maxChain: e.target.checked ? null : 1 })} />
+                  <Switch
+                    checked={a.maxChain === null}
+                    onCheckedChange={(never) => void save({ maxChain: never ? null : 1 })}
+                    aria-label={t("orch.autoUnlimited")}
+                  />
                   {t("orch.autoUnlimited")}
                 </label>
               </span>
@@ -204,20 +222,7 @@ export function AutonomySettings({ repo }: { repo: string }) {
         {/* Not an autonomy bound: it holds on every run, autonomy on or off — hence never disabled. */}
         <div className="flex items-center justify-between gap-3">
           <label htmlFor="auto-rounds">{t("orch.rounds")}</label>
-          <input
-            id="auto-rounds"
-            type="number"
-            min={1}
-            max={15}
-            value={rounds ?? a.maxRounds}
-            onBlur={() => setRounds(null)}
-            onChange={(e) => {
-              setRounds(e.target.value);
-              const n = Number(e.target.value);
-              if (e.target.value !== "" && Number.isInteger(n) && n >= 1 && n <= 15) void save({ maxRounds: n });
-            }}
-            className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm"
-          />
+          <NumberField id="auto-rounds" value={a.maxRounds} max={15} onSave={(maxRounds) => save({ maxRounds })} />
         </div>
         <p className="text-xs text-muted-foreground">{t("orch.roundsHint")}</p>
         {integration && (
