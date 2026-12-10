@@ -353,7 +353,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Correctif · PR vide classée en décision (launched)
 
-- **Lot arrêté sur « PR: » vide : dire la cause et laisser l orchestrateur reprendre** — working
+- **Lot arrêté sur « PR: » vide : dire la cause et laisser l orchestrateur reprendre** — done
 
   Deux fois le 08/12 (lot A carte « Branches protégées » vers 09:50 UTC, lot « le budget arrête tout » à 12:22 UTC) un lot s est arrêté avec la raison « PR: » suivie de RIEN. Dans les deux cas la branche n était pas sur GitHub ; l orchestrateur l a poussée à la main depuis le worktree (git push -u origin HEAD) : le pre-push (tests web + bridge, ~3-4 min sous charge) a passé, le push a réussi. Le même jour, GitHub a aussi été injoignable par moments (« Connection timed out after 300000 ms ») et « [plan] … cannot list open PRs ». Ensuite /api/runs/<id>/resume a été REFUSÉ à l orchestrateur : « this halt is a decision » (bridge/resume.ts:60) — l opérateur a dû reprendre à la main.
   
@@ -367,10 +367,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Cause trouvée le 10/12 (card.pr_failed {stage:"fetch", error:""}) : bridge/integrate.ts ~l.333 appelle fetchBase (bridge/git.ts:940), lancé par runGit avec GIT_TIMEOUT_MS = 15 s (git.ts:36, :96). Quand le réseau est lent, le fetch est tué : stdout et stderr vides, donc message vide. Mesuré hors panne : 2,8 s. À faire en plus : un délai dépassé doit produire un message (« git fetch : délai de 15 s dépassé »), le fetch réseau mérite un délai plus long et un second essai, et même chose pour le runner gh (git.ts:1200).
 
-  - [ ] Un échec d ouverture de PR dit toujours sa cause
-  - [ ] Un délai ou un message vide est classé mécanique : l orchestrateur peut reprendre
-  - [ ] Une règle GitHub nommée reste une décision
-  - [ ] Tests bridge verts
+  - [x] Un échec d ouverture de PR dit toujours sa cause
+  - [x] Un délai ou un message vide est classé mécanique : l orchestrateur peut reprendre
+  - [x] Une règle GitHub nommée reste une décision
+  - [x] Tests bridge verts
 
 ### Lot — Connaître · espace herdr propre (planned)
 
@@ -516,9 +516,9 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Les réglages fins restent accessibles, repliés
   - [x] Tests web verts
 
-### Lot — Réglages · autonomie et objectif dits clairement (planned, one at a time)
+### Lot — Réglages · autonomie et objectif dits clairement (launched, one at a time)
 
-- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — backlog
+- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — review
 
   Lot 2, carte 3 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 2, § Frontière autonomie / objectif). La phrase qui tranche, même explication dans le panneau Objectif et sous le niveau d autonomie : web/src/components/goal-panel.tsx, web/src/routes/project.tsx (~l.466 : la ligne fausse « Pas d objectif : l orchestrateur ne lance rien seul » devient « Pas d objectif · autonomie : <niveau> »), web/src/components/home-dashboard.tsx (~l.222), web/src/i18n/messages/goal.ts et project.ts, web/src/components/autonomy-settings.tsx (ligne « Objectif actif : il remplace le niveau » ; après le lot 1, réutiliser web/src/lib/autonomy-level.ts). Fragment bump patch. Recette 2 étapes.
 
