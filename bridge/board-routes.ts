@@ -141,7 +141,7 @@ const REPOS_GATE_ROUTE = "/api/repos/gate";
 /** `/api/repos/integration` — how a run lands a repo's cards: a PR, or a merge direct (ADR 0043). */
 const REPOS_INTEGRATION_ROUTE = "/api/repos/integration";
 const REPOS_PLAN_EXPORT_ROUTE = "/api/repos/plan-export";
-/** `/api/repos/merge-policy` — the branches the board never merges into (merge-policy.ts). */
+/** `/api/repos/merge-policy` — the work branch, and the branches the board never merges into (merge-policy.ts). */
 const REPOS_MERGE_POLICY_ROUTE = "/api/repos/merge-policy";
 const REPOS_KEPT_MCP_ROUTE = "/api/repos/kept-mcp";
 const REPOS_RECETTE_ASIDE_ROUTE = "/api/repos/recette-aside";
@@ -547,7 +547,7 @@ async function route(
     // `?branches=1`: the new-card sheet's base-ref pre-fill. Opt-in — it spawns ≈ 80 git, ≈ 300 ms of
     // blocked event loop, for a field only that sheet reads (docs/dev/mesure-p13-p14.md).
     const listed = await listRepos(ctx.db, ctx.engine.current(), roots);
-    const all = q.get("branches") === "1" ? await withDefaultBranches(listed) : listed;
+    const all = q.get("branches") === "1" ? await withDefaultBranches(listed, undefined, (repo) => ctx.db.repoWorkBranch(repo)) : listed;
     // `?all=1` is how the client shows the hidden ones so they can be brought back.
     const showAll = q.get("all") === "1";
     return ctx.json({
@@ -702,10 +702,10 @@ async function route(
       if (denied) return denied;
       const repo = new URL(req.url).searchParams.get("repo");
       if (!repo) return ctx.text("repo required", 400);
-      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo) });
+      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo) });
     }
     if (req.method !== "POST") return ctx.text("method not allowed", 405);
-    if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the protected branches are the operator's setting — an agent pane may not change them", 403);
+    if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the merge policy is the operator's setting — an agent pane may not change them", 403);
     const denied = ctx.guard("write");
     if (denied) return denied;
     let body: unknown;
@@ -714,13 +714,18 @@ async function route(
     } catch {
       return ctx.text("bad body", 400);
     }
-    const { path, protectedBranches } = (body ?? {}) as { path?: unknown; protectedBranches?: unknown };
+    const { path, protectedBranches, workBranch } = (body ?? {}) as { path?: unknown; protectedBranches?: unknown; workBranch?: unknown };
     if (typeof path !== "string" || path.trim() === "") return ctx.text("path required", 400);
-    if (!Array.isArray(protectedBranches) || !protectedBranches.every((b) => typeof b === "string")) return ctx.text("protectedBranches must be a list of branch names", 400);
-    ctx.db.setRepoProtectedBranches(path.trim(), protectedBranches as string[]);
-    const saved = ctx.db.repoProtectedBranches(path.trim());
-    ctx.audit.record({ action: "repo.protected_branches", session: ctx.session, device: ctx.device, detail: { path: path.trim(), protectedBranches: saved } });
-    return ctx.json({ ok: true, protectedBranches: saved });
+    // Either field alone: one left out is left as it was.
+    if (protectedBranches === undefined && workBranch === undefined) return ctx.text("protectedBranches or workBranch required", 400);
+    if (protectedBranches !== undefined && !(Array.isArray(protectedBranches) && protectedBranches.every((b) => typeof b === "string"))) return ctx.text("protectedBranches must be a list of branch names", 400);
+    if (workBranch !== undefined && workBranch !== null && (typeof workBranch !== "string" || workBranch.trim().startsWith("-"))) return ctx.text("workBranch must be a branch name, or null", 400);
+    const repo = path.trim();
+    if (protectedBranches !== undefined) ctx.db.setRepoProtectedBranches(repo, protectedBranches as string[]);
+    if (workBranch !== undefined) ctx.db.setRepoWorkBranch(repo, workBranch as string | null);
+    const saved = { protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo) };
+    ctx.audit.record({ action: "repo.merge_policy", session: ctx.session, device: ctx.device, detail: { path: repo, ...saved } });
+    return ctx.json({ ok: true, ...saved });
   }
 
   // Whether a lot's end opens the « docs(plan) » PR (plan-export.ts). On by default; the operator's
@@ -1347,11 +1352,11 @@ async function route(
       // createdBy (ADR 0048 §5) needs this pair's identity before the sync's first tick has read it.
       const repo = parsed.value.repoPath;
       if (repo && db.repoShare(repo) && !db.peerIdentity(repo)) db.setPeerIdentity(repo, await gitUserEmail(repo));
-      // An agent's card does not aim at a protected branch: the default base instead, written on the card.
+      // An agent's card does not aim at a protected branch: the work or default base instead, written on the card.
       const asked = parsed.value.baseRef;
       const shielded = pane && repo && asked && protectedRefusal(db.repoProtectedBranches(repo), asked) ? asked : null;
       const card = db.createCard({
-        ...(await withDefaultBaseRef(shielded ? { ...parsed.value, baseRef: null } : parsed.value)),
+        ...(await withDefaultBaseRef(shielded ? { ...parsed.value, baseRef: null } : parsed.value, undefined, db.repoWorkBranch(repo))),
         title: parsed.value.title!,
         ...(pane ? { origin: "agent" as const, originCardId: filer?.cardId ?? null } : {}),
       });

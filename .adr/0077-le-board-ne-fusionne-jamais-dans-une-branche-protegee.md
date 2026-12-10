@@ -1,7 +1,7 @@
 # 0077 — Le board ne fusionne jamais dans une branche protégée, et la branche de travail est un réglage
 
 **Status:** Accepted pour les branches protégées et la base d'une carte d'agent (livrés avec cette
-ADR) ; branche de travail, défaut sur un dépôt partagé, mode « après relecture » et PR de mise en prod :
+ADR) et pour la branche de travail ; défaut sur un dépôt partagé, mode « après relecture » et PR de mise en prod :
 proposés, livrés par les cartes suivantes de [la revue](../docs/revues/fusion-en-equipe.md).
 **Date:** 2026-12-08
 **Amende :** 0027, 0035, 0043 (la fusion par le board), 0048 §1 (réglages locaux).
@@ -26,8 +26,8 @@ gate et le mode d'intégration) :
   en un clic. Base illisible alors qu'une branche est protégée : refus, jamais une fusion devinée. Le
   refus est une phrase ; la PR reste ouverte ; un lot s'arrête sur cette carte avec la raison. Ouvrir
   la PR reste permis.
-- Une carte déposée par un agent ne choisit pas une base protégée : remplacée par la base par défaut,
-  journalisé sur la carte (`card.base_replaced`) ; un PATCH d'agent vers une base protégée est refusé.
+- Une carte déposée par un agent ne choisit pas une base protégée : remplacée par la branche de travail,
+  sinon la base par défaut, journalisé sur la carte (`card.base_replaced`) ; un PATCH d'agent vers une base protégée est refusé.
   Une personne peut partir de `master` (correctif urgent) : la PR s'ouvre, le board ne la fusionne pas.
 - **Branche de travail** (`work_branch`) : la base d'une carte créée sans base. Vide : le défaut
   déclaré du dépôt, comme avant.

@@ -155,7 +155,8 @@ export async function repoRootOf(cwd: string, git: GitRunner = runGit): Promise<
 }
 
 /**
- * A card filed without a `baseRef` takes its repo's default branch ({@link baseOf}), so no card is
+ * A card filed without a `baseRef` takes its repo's work branch (the operator's setting), else its
+ * default branch ({@link baseOf}), so no card is
  * created with a base left to be guessed at read time. A card that follows another gets one too: it
  * forks from its predecessor's branch at start only while that work has not landed (ADR 0034), and
  * from this base otherwise. Pure over `git`, so `bun test` covers it.
@@ -163,9 +164,10 @@ export async function repoRootOf(cwd: string, git: GitRunner = runGit): Promise<
 export async function withDefaultBaseRef<T extends { repoPath?: string | null; baseRef?: string | null }>(
   input: T,
   git: GitRunner = runGit,
+  workBranch?: string | null,
 ): Promise<T & { baseRef?: string | null }> {
   if (input.baseRef || !input.repoPath) return input;
-  const baseRef = await baseOf({ repoPath: input.repoPath, baseRef: null }, git);
+  const baseRef = workBranch || await baseOf({ repoPath: input.repoPath, baseRef: null }, git);
   return baseRef ? { ...input, baseRef } : input;
 }
 
@@ -256,12 +258,16 @@ export async function listRepos(
  * {@link listRepos}: its other callers only want paths, and each `git` spawned costs the event loop
  * ≈ 4 ms synchronously — 81 of them blocked it ≈ 300 ms per call (docs/dev/mesure-p13-p14.md).
  */
-export async function withDefaultBranches(choices: RepoChoice[], git: GitRunner = runGit): Promise<RepoChoice[]> {
+export async function withDefaultBranches(
+  choices: RepoChoice[],
+  git: GitRunner = runGit,
+  workBranchOf: (repo: string) => string | null = () => null,
+): Promise<RepoChoice[]> {
   await Promise.all(
     choices
       .filter((c) => !c.hidden)
       .map(async (choice) => {
-        choice.defaultBranch = await defaultBranchOf(choice.path, git).catch(() => undefined);
+        choice.defaultBranch = workBranchOf(choice.path) ?? await defaultBranchOf(choice.path, git).catch(() => undefined);
       }),
   );
   return choices;
