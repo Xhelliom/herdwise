@@ -34,7 +34,7 @@ export function OrchestratorButton({
   // The state alone on each tick; the conversation too while the sheet is open.
   const pull = useCallback(async () => {
     const orchestrator = await fetchOrchestrator(repo).catch(() => null);
-    const next: View = open ? { ...(await orchestratorConversation(repo, orchestrator)), full: true } : { orchestrator, orchestratorEntries: [], orchestratorMemory: null, full: false };
+    const next: View = open ? { ...(await orchestratorConversation(repo, orchestrator)), full: true } : { orchestrator, orchestratorEntries: [], orchestratorQueued: [], orchestratorScreen: null, orchestratorMemory: null, full: false };
     return () => setView(next);
   }, [repo, open]);
   useEffect(() => {
@@ -80,6 +80,8 @@ export function OrchestratorButton({
               repo={repo}
               state={view.orchestrator}
               entries={view.orchestratorEntries}
+              queued={view.orchestratorQueued}
+              screen={view.orchestratorScreen}
               memory={view.orchestratorMemory}
               onLeave={() => setOpen(false)}
               onChanged={refresh}

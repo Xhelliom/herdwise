@@ -1,6 +1,6 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useRevalidator } from "react-router";
+import { Link, useRevalidator, useRouteLoaderData } from "react-router";
 import { Ellipsis, ImagePlus, Loader2, Maximize2, Package } from "lucide-react";
 import { OrchestratorAvatar } from "@/components/kelpie";
 
@@ -9,6 +9,8 @@ import { ago } from "@/lib/project-facts";
 import { ModelTag } from "@/components/model-tag";
 import { ButtonsPaneContext } from "@/components/action-buttons";
 import { TranscriptView } from "@/components/transcript-view";
+import { DialogCard, findDialog, QueuedMessages } from "@/components/pane-dialog";
+import { useDialogActions } from "@/hooks/use-dialog-actions";
 import { DeliverableLinks, type RecentDeliverable } from "@/components/card-deliverables";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { MigrateHcButton } from "@/components/migrate-hc-button";
@@ -23,7 +25,8 @@ import { sendKeys, sendReply } from "@/lib/api";
 import { panePath } from "@/lib/nav";
 import { setStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import type { TranscriptEntry } from "@/lib/types";
+import { ROOT_ROUTE_ID, type HomeData } from "@/lib/loaders";
+import { isReadOnly, type TranscriptEntry } from "@/lib/types";
 
 // The project's orchestrator (ADR 0021): a conversation with the agent that plans this repo — cards,
 // phases, lots, the roadmap. It prepares and never launches; its writes show up in the project view
@@ -90,6 +93,8 @@ export function OrchestratorPanel({
   repo,
   state,
   entries,
+  queued = [],
+  screen = null,
   memory = null,
   deliverables = [],
   initialDraft = "",
@@ -100,6 +105,10 @@ export function OrchestratorPanel({
   state: OrchestratorState | null | undefined;
   /** Its conversation, oldest first. */
   entries: TranscriptEntry[];
+  /** The messages waiting in its input queue. */
+  queued?: string[];
+  /** Its live pane, for the dialog it may be holding on. */
+  screen?: { text: string; revision: number } | null;
   /** The note it left its next self (ADR 0023), read-only here. */
   memory?: OrchestratorMemory | null;
   /** The project's recent deliverables, newest first (from the facts the page polls), one button away. */
@@ -134,6 +143,22 @@ export function OrchestratorPanel({
   // Why the last "Repartir à neuf" failed, kept beside the button until the next try.
   const [restartError, setRestartError] = useState<string | null>(null);
 
+  const root = useRouteLoaderData(ROOT_ROUTE_ID) as HomeData | undefined;
+  const agent = root?.agents.find((a) => a.paneId === state?.paneId)?.agent ?? "claude";
+  const dialog = useMemo(() => (screen ? findDialog(screen.text, agent) : null), [screen, agent]);
+  const readOnly = isReadOnly(root?.device);
+  const { handlePromptAction, handleFreeText, handleWizardAction, handlePreviewAction, handleMultiSelectAction } = useDialogActions({
+    paneId: state?.paneId ?? "",
+    requestedLines: 0,
+    revision: screen?.revision ?? 0,
+    readOnly,
+    revalidate: reload,
+    onSent: () => {
+      stuck.current = true;
+      reload();
+    },
+  });
+
   const scroller = useRef<HTMLDivElement>(null);
   // Follow the conversation as it grows — unless the reader scrolled up to read: then leave them there.
   const stuck = useRef(true);
@@ -146,7 +171,7 @@ export function OrchestratorPanel({
       if (stuck.current) el.scrollTop = el.scrollHeight;
     });
     return () => cancelAnimationFrame(id);
-  }, [entries]);
+  }, [entries, queued.length, dialog?.kind]);
 
   if (!repo) {
     return (
@@ -200,6 +225,11 @@ export function OrchestratorPanel({
   async function send() {
     const msg = upload.expand(draft).trim();
     if (!msg || !state?.paneId || busy) return;
+    // A dialog owns the TUI's keyboard: the submit key would answer it (#34).
+    if (dialog) {
+      setStatus(t("pane.send.dialog"), "error");
+      return;
+    }
     setBusy(true);
     try {
       const res = await sendReply(state.paneId, msg);
@@ -368,16 +398,26 @@ export function OrchestratorPanel({
         className="min-h-32 flex-1 overflow-y-auto"
         aria-label={t("orch.thread")}
       >
-        {entries.length > 0 ? (
+        {entries.length === 0 && !dialog && queued.length === 0 ? (
+          <p className="p-2 text-sm text-muted-foreground">{t("orch.warmingUp")}</p>
+        ) : (
           // justify-end: a short conversation sits against the composer, not at the top of an empty box.
           <div className="flex min-h-full flex-col justify-end">
             {/* Its own messages may end on buttons (ADR 0042); this panel is the only place that says so. */}
             <ButtonsPaneContext.Provider value={state.paneId}>
               <TranscriptView entries={entries} />
             </ButtonsPaneContext.Provider>
+            <DialogCard
+              block={dialog}
+              disabled={readOnly}
+              onPromptAction={handlePromptAction}
+              onWizardAction={handleWizardAction}
+              onFreeText={handleFreeText}
+              onPreviewAction={handlePreviewAction}
+              onMultiSelectAction={handleMultiSelectAction}
+            />
+            <QueuedMessages queued={queued} />
           </div>
-        ) : (
-          <p className="p-2 text-sm text-muted-foreground">{t("orch.warmingUp")}</p>
         )}
       </div>
       <ImagePreviewSheet upload={upload} />
