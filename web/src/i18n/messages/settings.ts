@@ -26,6 +26,12 @@ export const settings = defineMessages({
   "settings.profile.saved": { en: "Profile saved", fr: "Profil enregistré" },
   "settings.profile.badImage": { en: "This image could not be read", fr: "Cette image n'a pas pu être lue" },
 
+  "settings.agents.limits": { en: "Limits", fr: "Limites" },
+  "settings.agents.automations": { en: "Automations", fr: "Automatismes" },
+  "settings.agents.libraries": { en: "Libraries", fr: "Bibliothèques" },
+  "settings.agents.perRepo": { en: "Per repo", fr: "Par dépôt" },
+  "settings.agents.allRepos": { en: "All repositories ({count})", fr: "Tous les dépôts ({count})" },
+
   "settings.gallery.title": { en: "Gallery", fr: "Galerie" },
   "settings.gallery.hint": { en: "Images your agents left in their scratchpads.", fr: "Les images que vos agents ont laissées dans leurs brouillons." },
 
