@@ -101,4 +101,52 @@ describe("RepoSettingsRoute", () => {
     await userEvent.click(within(nav).getByRole("link", { name: "Open PRs" }));
     expect(await screen.findByText("prs")).toBeInTheDocument();
   });
+
+  const everything = () => [
+    http.get("*/api/repos/integration", () => HttpResponse.json({ integration: "pr" })),
+    http.get("*/api/repos/plan-export", () => HttpResponse.json({ enabled: true })),
+    http.get("*/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: ["main"], workBranch: null })),
+    http.get("*/api/repos/model", () =>
+      HttpResponse.json({
+        harnesses: [
+          { kind: "claude", provider: false, providers: [], value: { provider: null, model: "sonnet", effort: null } },
+          { kind: "orchestrator", provider: false, providers: [], value: null },
+        ],
+      }),
+    ),
+    http.get("*/api/repos/kept-mcp", () => HttpResponse.json({ kept: ["ctx"], available: { mcp: ["ctx", "other"], plugins: [] } })),
+    http.get("*/api/flows", () => HttpResponse.json({ flows: [] })),
+    http.get("*/api/repos/share", () => HttpResponse.json({ share: null, remotes: ["origin"], remote: "origin", branch: false, wasShared: false, identity: null, sync: null })),
+    http.get("*/api/peers", () => HttpResponse.json({ name: "me", invitation: null, inbound: [], outbound: [], environments: [], error: null })),
+  ];
+
+  it("ranges every setting under four titled sections, in order", async () => {
+    mount("/board/settings?repo=%2Fr%2Fnew", ...everything());
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Autonomy",
+      "Review and merge",
+      "Project agents",
+      "Team and machines",
+    ]);
+    for (const name of ["Autonomy level"]) expect(await screen.findByRole("group", { name })).toBeInTheDocument();
+    expect(screen.getByText("Fine settings")).toBeInTheDocument();
+    for (const label of ["Rounds before calling me", "Work branch", "Branch to protect", "Default flow"])
+      expect(await screen.findByLabelText(label)).toBeInTheDocument();
+    for (const name of [/merge.*PR/i, /plan/i, /share this/i])
+      expect(await screen.findByRole("switch", { name })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "claude" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "orchestrator" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "other" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /make test/ })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: /another machine|other machine/i })).toBeInTheDocument();
+  });
+
+  it("folds models, kept tools and gate on a phone, each showing its value", async () => {
+    mount("/board/settings?repo=%2Fr%2Fnew", ...everything());
+    const models = (await screen.findByText("claude sonnet · orchestrator —")).closest("details")!;
+    expect(models).not.toHaveAttribute("open");
+    const tools = (await screen.findByText("1 of 2")).closest("details")!;
+    expect(tools).not.toHaveAttribute("open");
+    expect(await screen.findByRole("button", { name: /Gate.*make test/ })).toBeInTheDocument();
+  });
 });

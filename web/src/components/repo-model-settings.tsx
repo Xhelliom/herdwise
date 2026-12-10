@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { FoldRow } from "@/components/fold-row";
 import { useT } from "@/i18n";
 import { boardErrorMessage, fetchRepoModels, setRepoModel, type HarnessModel, type RepoModel } from "@/lib/board";
 import { setStatus } from "@/lib/status";
@@ -80,5 +81,13 @@ export function RepoModelSettings({ repo }: { repo: string }) {
     }
   }
 
-  return hs?.map((h) => <Harness key={h.kind} h={h} onSave={(v) => void save(h.kind, v)} />) ?? null;
+  if (!hs?.length) return null;
+  const value = hs.map((h) => `${h.kind === "orchestrator" ? t("project.models.orch") : h.kind} ${h.value?.model ?? "—"}`).join(" · ");
+  return (
+    <FoldRow title={t("project.models")} value={value}>
+      {hs.map((h) => (
+        <Harness key={h.kind} h={h} onSave={(v) => void save(h.kind, v)} />
+      ))}
+    </FoldRow>
+  );
 }
