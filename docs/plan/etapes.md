@@ -538,16 +538,16 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Nouvelle ADR qui amende 0056
   - [x] Tests bridge verts
 
-### Lot — Réglages · modèle de l orchestrateur (planned)
+### Lot — Réglages · modèle de l orchestrateur (launched)
 
-- **Modèle de l orchestrateur : un réglage à part, qui tient aux relances** — backlog
+- **Modèle de l orchestrateur : un réglage à part, qui tient aux relances** — done
 
   L orchestrateur d un projet redémarre en Sonnet après chaque relance ou redémarrage de la machine, alors que l opérateur le veut en Opus. Cause lue dans le code : bridge/orchestrator.ts (~l.200-213) lance l orchestrateur avec modelArgs(repoPath, kind), c est-à-dire le modèle par défaut du dépôt pour le harness claude — celui que l opérateur a réglé sur sonnet pour les CARTES. Le réglage par dépôt connaît déjà trois emplacements (GET /api/repos/model : claude, opencode, lead) mais aucun pour l orchestrateur.
   
   Voulu : un emplacement « orchestrateur » dans le modèle par dépôt (même forme que lead : modèle + effort), lu par le démarrage ET la reprise (--resume) de l orchestrateur ; absent = comportement actuel (défaut claude du dépôt). Réglage de l opérateur seulement (refusé à un pane, comme les autres). Côté web : une ligne « Orchestrateur » dans le bloc des modèles du projet (web/src/components/repo-model-settings.tsx), i18n en/fr, aide d une phrase (« Le modèle de l orchestrateur de ce projet ; les cartes gardent le leur »). Documenter dans skills/herdwise/SKILL.md. Regarder si un défaut global (tous les projets) existe pour les autres emplacements ; si oui l offrir aussi, sinon ne pas l inventer.
   Tests bridge (start et resume passent --model de l emplacement orchestrateur ; absent → défaut claude) et web. Fragment bump minor. Recette 2 étapes.
 
-  - [ ] Un emplacement Orchestrateur dans les modèles du projet
-  - [ ] Démarrage et reprise de l orchestrateur l utilisent
-  - [ ] Absent : comportement actuel
-  - [ ] Refusé à un pane ; tests verts
+  - [x] Un emplacement Orchestrateur dans les modèles du projet
+  - [x] Démarrage et reprise de l orchestrateur l utilisent
+  - [x] Absent : comportement actuel
+  - [x] Refusé à un pane ; tests verts
