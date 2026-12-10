@@ -46,6 +46,7 @@ import {
   resolvePrompt,
   wrapupGate,
 } from "./integrate.ts";
+import { mechanicalHalt } from "./resume.ts";
 
 // These three writes are the only ones in the bridge that change a git repository, and the operator
 // firing them is on a phone and cannot repair anything. So the tests here are about REFUSING: what
@@ -866,6 +867,23 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
     const t = setup();
     await t.land({ runId: "r1", ok: false, why: "the gate is red — not merging" });
     expect(t.store.listEvents(t.card.id).find((e) => e.type === "card.automerge_refused")?.payload).not.toHaveProperty("boardMerges");
+  });
+
+  const GATEWAY = "non-200 OK status code: 504 Gateway Timeout";
+
+  it("a merge command that fails with the PR read MERGED after it is a merge", async () => {
+    let state = "OPEN";
+    const t = setup({ merge: () => ((state = "MERGED"), GATEWAY), view: () => ({ state }) });
+    await t.land();
+    expect(t.merges()).toEqual([expect.objectContaining({ merged: true })]);
+    expect(t.merged()).toBe(1);
+  });
+
+  it("a 504 with the PR still OPEN is a halt the orchestrator may resume", async () => {
+    const t = setup({ merge: GATEWAY });
+    await t.land();
+    expect(t.merged()).toBe(0);
+    expect(mechanicalHalt({ reason: `PR not merged: ${t.merges()[0]!.reason}` })).toBe(true);
   });
 
   it("journals no pr_merged when the direct merge is refused", async () => {
