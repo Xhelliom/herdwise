@@ -32,6 +32,10 @@ export interface PromptOption {
    * on the digit ALONE (a trailing Enter there would leak into whatever renders next).
    */
   keys: string[];
+  /** `picker` rows only: the row's number or fold glyph, shown instead of the key to be sent. */
+  badge?: string;
+  /** `picker` rows only: the choice in force now (the terminal's "✔"). */
+  current?: boolean;
 }
 
 /** The dialog's free-text row. Shared with the wizard grammar. */
@@ -185,6 +189,8 @@ export function detectPromptSelectRegion(lines: StyledLine[]): PromptRegion | nu
   let fi = texts.length - 1;
   while (fi >= 0 && isBlank(texts[fi]!)) fi--;
   if (fi < 0) return null;
+  const picker = detectPickerRegion(texts, fi);
+  if (picker) return picker;
   const family = classifyFooter(texts[fi]!, texts);
   if (!family) return null;
 
@@ -299,6 +305,53 @@ function detectPointedRegion(texts: string[], fi: number, family: PromptFamily):
   }));
   const signature = regionSignature(texts, first, fi);
   return { model: { question, options, family, signature }, startLine: first };
+}
+
+// The `/model` picker (claude--v2341-model*.txt). Title AND footer are both required: a footer ending
+// "esc to cancel" alone is printed by screens whose rows must not be walked (the /effort slider).
+// The footer wraps on a narrow pane, so it is read as the last paragraph.
+const PICKER_FOOTER = /\benter to (?:save|expand|collapse)\b.*\besc to cancel$/;
+const PICKER_TITLE = "Select model";
+const PICKER_ROW = /^(❯\s*)?(\d+\.|[▸▾])\s+(.+)$/;
+// A narrow pane wraps a row's description into its own column, far right of the row itself.
+const PICKER_WRAP = /^\s{8,}\S/;
+
+/** Every row is reached by walking the pointer, then Enter (which saves, or folds "More models"). */
+function detectPickerRegion(texts: string[], fi: number): PromptRegion | null {
+  let a = fi;
+  while (a > 0 && fi - a < 2 && !isBlank(texts[a - 1]!)) a--;
+  const footer = texts.slice(a, fi + 1).map((t) => t.trim()).join(" ");
+  if (!PICKER_FOOTER.test(footer)) return null;
+
+  let title = fi - 1;
+  while (title >= 0 && fi - title <= DIALOG_SCAN_LIMIT * 2 && texts[title]!.trim() !== PICKER_TITLE) title--;
+  if (texts[title]?.trim() !== PICKER_TITLE) return null;
+
+  let first = title + 1;
+  while (first < a && !PICKER_ROW.test(texts[first]!.trim())) first++;
+
+  const rows: { pointed: boolean; badge: string; text: string[] }[] = [];
+  for (let i = first; i < a && !isBlank(texts[i]!); i++) {
+    const m = PICKER_ROW.exec(texts[i]!.trim());
+    if (m) {
+      const [name, ...rest] = m[3]!.split(/\s{2,}/);
+      rows.push({ pointed: !!m[1], badge: m[2]!.replace(".", ""), text: [name!, rest.join(" ")] });
+    } else if (PICKER_WRAP.test(texts[i]!)) {
+      rows.at(-1)!.text.push(texts[i]!.trim());
+    } else return null; // a row shape we don't know: leave the whole screen raw
+  }
+  const pointer = rows.findIndex((r) => r.pointed);
+  if (rows.length < 2 || pointer === -1) return null;
+
+  const options: PromptOption[] = rows.map(({ badge, text: [name, ...desc] }, i) => ({
+    label: name!.replace(/\s*✔$/, ""),
+    description: desc.filter(Boolean).join(" ") || undefined,
+    keys: [...Array<string>(Math.abs(i - pointer)).fill(i > pointer ? "Down" : "Up"), "Enter"],
+    badge,
+    current: name!.endsWith("✔"),
+  }));
+  const signature = regionSignature(texts, first, fi);
+  return { model: { question: PICKER_TITLE, options, family: "picker", signature }, startLine: first };
 }
 
 /**
