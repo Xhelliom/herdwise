@@ -9,3 +9,5 @@
 {"v":1,"hlc":"1796891067309.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
 {"v":1,"hlc":"1796891067309.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796891052793}}
 {"v":1,"hlc":"1796891067309.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":2889},"ts":1796891053016}}
+{"v":1,"hlc":"1796891548345.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"deliverable.published","payload":{"cardId":"0a0556a4-78c2-4854-b09e-0b3d7e93e0ad","name":"autonomie-412.png","size":212311,"by":"agent","pane":"t239"},"ts":1796891548299}}
+{"v":1,"hlc":"1796891548369.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"deliverable.published","payload":{"cardId":"0a0556a4-78c2-4854-b09e-0b3d7e93e0ad","name":"autonomie-reglages-fins-412.png","size":207868,"by":"agent","pane":"t239"},"ts":1796891548360}}
