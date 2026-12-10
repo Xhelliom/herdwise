@@ -351,9 +351,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Sans Claude Code, l agent d aide dit pourquoi et quoi faire, plus de timeout
   - [x] Tests web verts
 
-### Lot — Correctif · PR vide classée en décision (planned)
+### Lot — Correctif · PR vide classée en décision (launched)
 
-- **Lot arrêté sur « PR: » vide : dire la cause et laisser l orchestrateur reprendre** — backlog
+- **Lot arrêté sur « PR: » vide : dire la cause et laisser l orchestrateur reprendre** — working
 
   Deux fois le 08/12 (lot A carte « Branches protégées » vers 09:50 UTC, lot « le budget arrête tout » à 12:22 UTC) un lot s est arrêté avec la raison « PR: » suivie de RIEN. Dans les deux cas la branche n était pas sur GitHub ; l orchestrateur l a poussée à la main depuis le worktree (git push -u origin HEAD) : le pre-push (tests web + bridge, ~3-4 min sous charge) a passé, le push a réussi. Le même jour, GitHub a aussi été injoignable par moments (« Connection timed out after 300000 ms ») et « [plan] … cannot list open PRs ». Ensuite /api/runs/<id>/resume a été REFUSÉ à l orchestrateur : « this halt is a decision » (bridge/resume.ts:60) — l opérateur a dû reprendre à la main.
   
@@ -497,16 +497,16 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
 
 ### Lot — Réglages · autonomie en un geste (launched, one at a time)
 
-- **Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit** — working
+- **Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit** — done
   - after: Niveaux d autonomie : Manuel, Prudent, À fond en un geste
 
   Lot 1, carte 2 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 1, « Où on hésite », et défauts du bloc). Après la carte des niveaux, même fichier web/src/components/autonomy-settings.tsx : brouillon local sur le champ « à la suite », enregistrement à la sortie du champ, interrupteur « Jamais » au lieu de la case Illimité, message d enregistrement neutre (plus « Autonomie enregistrée » pour tout), encart de permission Claude Code visible avant d allumer et repliable, une ligne qui dit que « Agents simultanés » plafonne aussi les lots de front. Mettre à jour docs/media/demo-src/capture.mjs (scène autonomy) si l écran change. Fragment bump patch. Recette 1-2 étapes.
 
-  - [ ] Le champ à la suite s enregistre en sortie, sans sauter
-  - [ ] Jamais remplace Illimité
-  - [ ] L encart de permission est visible avant d allumer
-  - [ ] Le plafond Agents simultanés est dit
-  - [ ] Tests web verts
+  - [x] Le champ à la suite s enregistre en sortie, sans sauter
+  - [x] Jamais remplace Illimité
+  - [x] L encart de permission est visible avant d allumer
+  - [x] Le plafond Agents simultanés est dit
+  - [x] Tests web verts
 - **Niveaux d autonomie : Manuel, Prudent, À fond en un geste** — done
 
   Lot 1, carte 1 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) — lis-la (constat 1, § Proposition, tableau des libellés). Niveaux d autonomie Manuel / Prudent / À fond : web/src/lib/autonomy-level.ts (nouveau, pur : niveau ⇄ les quatre valeurs existantes, « Personnalisé » quand elles ne correspondent à aucun niveau, + test), web/src/components/autonomy-settings.tsx (sélecteur en tête, phrase du niveau, « Réglages fins » repliés dessous avec les nouveaux libellés), web/src/i18n/messages/orchestrator.ts (en/fr). Aucun réglage retiré, aucun changement bridge. Pars de main à jour : le lot A (bloc Fusion) touche peut-être le même composant. Fragment bump minor. Recette 2 étapes avec capture 412 px.
