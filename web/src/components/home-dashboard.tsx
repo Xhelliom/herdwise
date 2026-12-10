@@ -6,6 +6,9 @@ import { Ring } from "@/components/ring";
 import { StatusSignal } from "@/components/status-signal";
 import { STEP_TONE } from "@/components/project-step";
 import { FoldToggle } from "@/components/fold";
+import { HelpSheet } from "@/components/help-control";
+import { Button } from "@/components/ui/button";
+import { hideSteps, readFirstSteps, stepsDone, stepsHidden } from "@/lib/first-steps";
 import { firstSentence, isOpenGoal, type OpenGoal, type OpenGoalStatus } from "@/components/goal-chip";
 import { budgetPct } from "@/components/goal-panel";
 import { sectionTitle } from "@/components/agent-list";
@@ -49,6 +52,51 @@ export function HomeHero({ agents, cards }: { agents: AgentView[]; cards: ReactN
         </Ring>
       )}
     </header>
+  );
+}
+
+/** « Premiers pas », until they are done or hidden: the way back to the help sheet. Read on mount and
+ *  when that sheet closes — no timer. */
+export function FirstStepsCard() {
+  const t = useT();
+  const [show, setShow] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (open || stepsHidden()) return;
+    let live = true;
+    void readFirstSteps().then((s) => {
+      if (!live || !s) return;
+      if (stepsDone(s)) hideSteps();
+      setShow(!stepsDone(s));
+    });
+    return () => {
+      live = false;
+    };
+  }, [open]);
+  return (
+    <>
+      {show && (
+        <section className="flex flex-col gap-2 rounded-xl border-2 border-brand bg-card p-4 shadow-(--shadow-2)" aria-label={t("aide.steps")}>
+          <h2 className="text-base font-semibold">{t("aide.steps")}</h2>
+          <p className="text-sm text-muted-foreground">{t("aide.card.hint")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="brand" onClick={() => setOpen(true)}>
+              {t("aide.card.open")}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                hideSteps();
+                setShow(false);
+              }}
+            >
+              {t("aide.card.hide")}
+            </Button>
+          </div>
+        </section>
+      )}
+      <HelpSheet open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

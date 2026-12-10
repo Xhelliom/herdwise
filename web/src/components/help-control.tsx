@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Circle, CircleHelp } from "lucide-react";
+import { Link } from "react-router";
+import { Check, CircleHelp } from "lucide-react";
 
 import { ButtonsPaneContext } from "@/components/action-buttons";
+import { AddProjectSheet } from "@/components/add-project-sheet";
 import { MENU_ITEM, MoreActions } from "@/components/project-more";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { usePushControl } from "@/hooks/use-push";
 import { ChatInput } from "@/components/ui/chat/chat-input";
 import { SendButton } from "@/components/ui/chat/send-button";
 import { BottomSheet } from "@/components/ui/sheet";
 import { TranscriptView } from "@/components/transcript-view";
 import { useT } from "@/i18n";
-import { fetchHistory, sendKeys, sendReply } from "@/lib/api";
-import { boardErrorMessage, fetchHelp, startHelp, type OrchestratorState } from "@/lib/board";
+import { ApiError, fetchHistory, sendKeys, sendReply } from "@/lib/api";
+import { boardErrorMessage, fetchHelp, orchestratorPath, startHelp, type OrchestratorState } from "@/lib/board";
 import { setStatus } from "@/lib/status";
 import { addTickPull } from "@/lib/tick";
-import { markWelcomed, readFirstSteps, welcomed, type FirstSteps } from "@/lib/first-steps";
+import { markWelcomed, readFirstSteps, stepsDone, welcomed, type FirstSteps } from "@/lib/first-steps";
 import type { TranscriptEntry } from "@/lib/types";
 
 // The « Aide » agent (ADR 0066). One row in the header's one « ⋯ », one at the top of Settings, one sheet:
@@ -24,36 +27,110 @@ const TURNS = 40;
 
 type View = { state: OrchestratorState | null; entries: TranscriptEntry[] };
 
-function FirstStepsList({ steps }: { steps: FirstSteps }) {
+/** Each first step is an action with its button; the tick only says « done ». */
+function FirstStepsList({ steps, onAddProject, onLeave, onChanged }: { steps: FirstSteps; onAddProject: () => void; onLeave: () => void; onChanged: () => void }) {
   const t = useT();
+  const push = usePushControl();
+  const [pushError, setPushError] = useState<string | null>(null);
+  async function enable() {
+    setPushError(null);
+    const res = await push.setEnabled(true).catch(() => ({ ok: false as const, reason: undefined }));
+    if (res.ok) onChanged();
+    else setPushError(t(`settings.push.err.${res.reason ?? "default"}`));
+  }
   const rows = [
-    ["project", steps.project, t("aide.step.project")],
-    ["phone", steps.phone, t("aide.step.phone")],
-    ["orchestrator", steps.orchestrator, t("aide.step.orchestrator")],
+    {
+      id: "project",
+      done: steps.project,
+      action: (
+        <Button size="sm" onClick={onAddProject}>
+          {t("aide.step.project")}
+        </Button>
+      ),
+    },
+    {
+      id: "phone",
+      done: steps.phone,
+      action: (
+        <Button size="sm" disabled={push.busy} onClick={() => void enable()}>
+          {t("aide.step.phone.do")}
+        </Button>
+      ),
+    },
+    {
+      id: "orchestrator",
+      done: steps.orchestrator,
+      action: steps.repo ? (
+        <Link to={orchestratorPath(steps.repo)} onClick={onLeave} className={buttonVariants({ size: "sm" })}>
+          {t("aide.step.orchestrator.do")}
+        </Link>
+      ) : (
+        <Button size="sm" disabled>
+          {t("aide.step.orchestrator.do")}
+        </Button>
+      ),
+    },
   ] as const;
   return (
-    <ul className="flex flex-col gap-1.5 text-sm" aria-label={t("aide.steps")}>
-      {rows.map(([id, done, label]) => (
-        <li key={id} role="checkbox" aria-checked={done} className="flex items-center gap-2">
-          {done ? <Check className="size-4 text-emerald-500" aria-hidden="true" /> : <Circle className="size-4 text-muted-foreground" aria-hidden="true" />}
-          <span className={done ? "text-muted-foreground line-through" : undefined}>{label}</span>
+    <ul className="flex flex-col gap-3 text-sm" aria-label={t("aide.steps")}>
+      {rows.map(({ id, done, action }) => (
+        <li key={id} data-done={done} className="flex items-center gap-3">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium">{t(`aide.step.${id}`)}</span>
+            <span className="text-muted-foreground">{t(`aide.step.${id}.why`)}</span>
+            {id === "phone" && pushError && (
+              <span role="alert" className="text-destructive">
+                {pushError}
+              </span>
+            )}
+          </span>
+          {done ? (
+            <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+              <Check className="size-4 text-emerald-500" aria-hidden="true" />
+              {t("aide.step.done")}
+            </span>
+          ) : (
+            <span className="shrink-0">{action}</span>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 
-function HelpSheet({ open, onClose, welcome = false }: { open: boolean; onClose: () => void; welcome?: boolean }) {
+/** Why the help agent did not start, in words that say what to do. */
+function startProblem(e: unknown, t: ReturnType<typeof useT>): string {
+  const kind = e instanceof ApiError ? e.kind : undefined;
+  if (kind === "claude-missing") return t("aide.err.missing");
+  if (kind === "claude-loggedOut") return t("aide.err.login");
+  return t("aide.err.other", { reason: boardErrorMessage(e) });
+}
+
+export function HelpSheet({ open, onClose, welcome = false }: { open: boolean; onClose: () => void; welcome?: boolean }) {
   const t = useT();
   const [steps, setSteps] = useState<FirstSteps | null>(null);
   useEffect(() => {
     if (!open) return;
+    setProblem(null);
     let live = true;
     void readFirstSteps().then((s) => live && setSteps(s));
     return () => {
       live = false;
     };
   }, [open]);
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const list = steps && (
+    <FirstStepsList
+      steps={steps}
+      onAddProject={() => {
+        onClose();
+        setAdding(true);
+      }}
+      onLeave={onClose}
+      onChanged={() => void readFirstSteps().then(setSteps)}
+    />
+  );
   const [view, setView] = useState<View>({ state: null, entries: [] });
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
@@ -84,10 +161,11 @@ function HelpSheet({ open, onClose, welcome = false }: { open: boolean; onClose:
 
   async function start() {
     setBusy(true);
+    setProblem(null);
     try {
       await startHelp();
     } catch (e) {
-      setStatus(boardErrorMessage(e), "error", null);
+      setProblem(startProblem(e, t));
     } finally {
       setBusy(false);
       refresh();
@@ -110,19 +188,26 @@ function HelpSheet({ open, onClose, welcome = false }: { open: boolean; onClose:
   }
 
   return (
+    <>
     <BottomSheet open={open} onClose={onClose} title={t("aide.title")} className="h-[94dvh] max-h-[94dvh]">
       <div data-vaul-no-drag className="flex h-full min-h-0 flex-col gap-2">
         {!paneId ? (
           <div className="flex flex-col gap-3 p-4">
             {welcome && <p className="text-sm font-medium">{t("aide.welcome")}</p>}
-            {steps && <FirstStepsList steps={steps} />}
+            {list}
             <p className="text-sm text-muted-foreground">{t("aide.intro")}</p>
             <Button variant="brand" className="self-start" disabled={busy} onClick={() => void start()}>
               {busy ? t("aide.starting") : t("aide.start")}
             </Button>
+            {problem && (
+              <p role="alert" className="text-sm text-destructive">
+                {problem}
+              </p>
+            )}
           </div>
         ) : (
           <>
+            {steps && !stepsDone(steps) && list}
             <div ref={scroller} className="min-h-32 flex-1 overflow-y-auto" aria-label={t("aide.thread")}>
               {view.entries.length > 0 ? (
                 <div className="flex min-h-full flex-col justify-end">
@@ -168,6 +253,8 @@ function HelpSheet({ open, onClose, welcome = false }: { open: boolean; onClose:
         )}
       </div>
     </BottomSheet>
+    {adding && <AddProjectSheet open onClose={() => setAdding(false)} exclude={[]} />}
+    </>
   );
 }
 
@@ -187,11 +274,19 @@ export function useHelp() {
       }
     });
   }, []);
+  // The first closing says where the sheet comes back from, for a few seconds.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(false), 6000);
+    return () => clearTimeout(timer);
+  }, [hint]);
   const close = () => {
     setOpen(false);
+    if (!welcomed()) setHint(true);
     markWelcomed();
   };
-  return { label: t("aide.menu"), open: () => setOpen(true), sheet: <HelpSheet open={open} onClose={close} welcome={welcome} /> };
+  return { label: t("aide.menu"), open: () => setOpen(true), hint, sheet: <HelpSheet open={open} onClose={close} welcome={welcome} /> };
 }
 let checked = false;
 /** Test seam: forget the once-per-load check. */
@@ -205,13 +300,21 @@ export function HelpMenu({ label, children }: { label?: string; children?: React
   const help = useHelp();
   return (
     <>
-      <MoreActions label={label ?? t("aide.more")}>
-        {children}
-        <button type="button" role="menuitem" className={MENU_ITEM} onClick={help.open}>
-          <CircleHelp className="size-4" aria-hidden="true" />
-          {help.label}
-        </button>
-      </MoreActions>
+      <span className="relative inline-flex">
+        <MoreActions label={label ?? t("aide.more")}>
+          {children}
+          <button type="button" role="menuitem" className={MENU_ITEM} onClick={help.open}>
+            <CircleHelp className="size-4" aria-hidden="true" />
+            {help.label}
+          </button>
+        </MoreActions>
+        {help.hint && (
+          <span role="status" className="pointer-events-none absolute right-0 top-full z-40 mt-2 w-56 rounded-lg border bg-popover p-2.5 text-sm text-popover-foreground shadow-(--shadow-3)">
+            <span aria-hidden="true" className="absolute -top-1.5 right-4 size-3 rotate-45 border-l border-t bg-popover sm:right-2.5" />
+            {t("aide.hint")}
+          </span>
+        )}
+      </span>
       {help.sheet}
     </>
   );

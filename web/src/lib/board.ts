@@ -1742,7 +1742,7 @@ export const fetchOrchestrator = (repo: string, signal?: AbortSignal): Promise<O
   apiRequest(`/api/orchestrator?repo=${encodeURIComponent(repo)}`, { signal });
 /** The « Aide » agent (ADR 0066): whether it lives, and its start — the operator's tap, it spends their quota. */
 export const fetchHelp = (signal?: AbortSignal): Promise<OrchestratorState> => apiRequest("/api/help", { signal });
-export const startHelp = (): Promise<{ ok: true; paneId: string; started: boolean }> => apiRequest("/api/help", { method: "POST", body: "{}" });
+export const startHelp = (): Promise<{ ok: true; paneId: string; started: boolean }> => apiRequest("/api/help", { method: "POST", body: "{}" }, INTEGRATION_TIMEOUT_MS);
 /** Spends the operator's quota — only ever from their tap. */
 export const startOrchestrator = (repoPath: string): Promise<{ ok: true; paneId: string; started: boolean }> =>
   apiRequest("/api/orchestrator", { method: "POST", body: JSON.stringify({ repoPath }) });

@@ -13,6 +13,7 @@ import {
   CardsError,
   CardsLine,
   CardsLineSkeleton,
+  FirstStepsCard,
   HomeHero,
   Machines,
   machinesOf,
@@ -99,6 +100,7 @@ export function HomeRoute() {
               otherwise widen the whole page. */}
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-x-12 gap-y-8 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div className="flex flex-col gap-8">
+              <FirstStepsCard />
               <HomeHero
                 agents={shown}
                 cards={
