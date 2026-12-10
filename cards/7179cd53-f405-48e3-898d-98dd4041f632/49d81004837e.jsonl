@@ -3,3 +3,4 @@
 {"v":1,"hlc":"1796918753635.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"5e3b234d-683c-437d-a829-a57c2229d397"}}
 {"v":1,"hlc":"1796918753635.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise","status":"backlog"},"ts":1796918751653}}
 {"v":1,"hlc":"1796918753637.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"814c767c-9947-4c3b-8af7-42e8e180e088"}}
+{"v":1,"hlc":"1796919562049.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
