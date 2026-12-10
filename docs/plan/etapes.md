@@ -372,9 +372,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Une règle GitHub nommée reste une décision
   - [x] Tests bridge verts
 
-### Lot — Connaître · espace herdr propre (planned)
+### Lot — Connaître · espace herdr propre (launched)
 
-- **Espace herdr : le renommer Herdwise et retirer les terminaux finis des cartes terminées** — backlog
+- **Espace herdr : le renommer Herdwise et retirer les terminaux finis des cartes terminées** — review
 
   Deux restes visibles par l opérateur dans herdr :
   1. L espace s appelle encore « Collie Board » (hc ls montre where = « Collie Board / … ») alors que APP_SPACE_NAME vaut « Herdwise » : nameAppTabs (bridge/mux/hc.ts ~l.92-110) ne nomme l espace que s il n a pas de nom (`!space.name`), donc celui créé avant le renommage le garde. Voulu : l ancien nom par défaut est remplacé par Herdwise ; un nom que l opérateur a choisi lui-même reste. Les anciens noms ne se lisent que dans bridge/legacy-names.ts (ADR 0076).
@@ -388,17 +388,17 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · choisir le modèle en mode lecture (launched)
 
-- **Mode lecture : choisir le modèle par des boutons après /model** — review
+- **Mode lecture : choisir le modèle par des boutons après /model** — done
 
   En mode lecture d un fil d agent (téléphone), taper /model n affiche pas la liste des modèles : l opérateur doit passer en mode terminal, ouvrir le clavier et choisir aux flèches. Le mode lecture sait déjà transformer d autres menus de Claude Code en boutons (web/src/lib/harness/claude/prompt-select.ts, multi-select.ts, preview-select.ts, wizard.ts, et leurs blocs web/src/components/prompt-select-block.tsx etc.).
   
   Voulu : le sélecteur ouvert par /model (et, si la forme est la même, les autres sélecteurs à liste de Claude Code comme /effort ou /config simples) est reconnu et rendu en boutons dans le mode lecture : un toucher choisit le modèle (les touches sont envoyées au pane : flèches + Enter, grammaire de docs/reference/HERDR_API.md), le choix courant est marqué, « Annuler » envoie Escape. Capturer d abord l écran réel du sélecteur /model (hc read sur un pane de test) et écrire le test à partir de cette capture (comme prompt-select.test.ts). Si l écran change et n est plus reconnu, le mode lecture retombe sur l affichage actuel, sans rien casser. Le texte du pane reste rendu en nœuds texte (pas d innerHTML).
   Fragment bump minor. Recette 2 étapes avec capture 412 px.
 
-  - [ ] Après /model en mode lecture, la liste des modèles s affiche en boutons
-  - [ ] Un toucher choisit le modèle, le courant est marqué, Annuler ferme
-  - [ ] Écran non reconnu : affichage actuel inchangé
-  - [ ] Tests web verts, écrits depuis une capture réelle
+  - [x] Après /model en mode lecture, la liste des modèles s affiche en boutons
+  - [x] Un toucher choisit le modèle, le courant est marqué, Annuler ferme
+  - [x] Écran non reconnu : affichage actuel inchangé
+  - [x] Tests web verts, écrits depuis une capture réelle
 
 ### Lot — Connaître · questions et attente dans la fenêtre de l orchestrateur (planned)
 
@@ -415,6 +415,17 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] Un toucher y répond
   - [ ] Les messages en attente sont visibles
   - [ ] Code partagé avec le fil d un agent, tests web verts
+
+### Lot — Correctif · fusion et erreur 5xx de GitHub (planned)
+
+- **Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise** — backlog
+
+  Le 10/12, un lot s est arrêté sur « PR not merged: merge refused: non-200 OK status code: 504 Gateway Timeout » alors que GitHub avait bien fusionné la PR (état MERGED relu une minute après). Deux défauts : 1) après un échec de la commande de fusion, le bridge ne relit pas l état de la PR — une PR déjà MERGED doit compter comme fusionnée (la carte passe à done, le lot continue) ; 2) une erreur réseau ou 5xx de GitHub à la fusion est classée « décision » (bridge/resume.ts), donc l orchestrateur ne peut pas reprendre : elle doit être mécanique, comme le « PR: » vide corrigé par la carte 05a11a46. Chercher où la fusion est faite (bridge/git.ts, bridge/integrate.ts, bridge/run.ts) ; garder « décision » pour les vrais refus (checks rouges, conflit, branche protégée). Tests bridge : fusion qui échoue en 504 puis état MERGED → done ; 504 puis état OPEN → arrêt mécanique reprenable par un pane. Fragment bump patch. Carte interne : pas de recette.
+
+  - [ ] Échec de fusion puis PR MERGED : la carte est done
+  - [ ] Erreur réseau ou 5xx : arrêt mécanique, reprenable par l orchestrateur
+  - [ ] Les vrais refus restent des décisions
+  - [ ] Tests bridge verts
 
 ## Phase 72 — Travailler en équipe : branches et fusion
 
@@ -538,16 +549,16 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Nouvelle ADR qui amende 0056
   - [x] Tests bridge verts
 
-### Lot — Réglages · modèle de l orchestrateur (planned)
+### Lot — Réglages · modèle de l orchestrateur (launched)
 
-- **Modèle de l orchestrateur : un réglage à part, qui tient aux relances** — backlog
+- **Modèle de l orchestrateur : un réglage à part, qui tient aux relances** — done
 
   L orchestrateur d un projet redémarre en Sonnet après chaque relance ou redémarrage de la machine, alors que l opérateur le veut en Opus. Cause lue dans le code : bridge/orchestrator.ts (~l.200-213) lance l orchestrateur avec modelArgs(repoPath, kind), c est-à-dire le modèle par défaut du dépôt pour le harness claude — celui que l opérateur a réglé sur sonnet pour les CARTES. Le réglage par dépôt connaît déjà trois emplacements (GET /api/repos/model : claude, opencode, lead) mais aucun pour l orchestrateur.
   
   Voulu : un emplacement « orchestrateur » dans le modèle par dépôt (même forme que lead : modèle + effort), lu par le démarrage ET la reprise (--resume) de l orchestrateur ; absent = comportement actuel (défaut claude du dépôt). Réglage de l opérateur seulement (refusé à un pane, comme les autres). Côté web : une ligne « Orchestrateur » dans le bloc des modèles du projet (web/src/components/repo-model-settings.tsx), i18n en/fr, aide d une phrase (« Le modèle de l orchestrateur de ce projet ; les cartes gardent le leur »). Documenter dans skills/herdwise/SKILL.md. Regarder si un défaut global (tous les projets) existe pour les autres emplacements ; si oui l offrir aussi, sinon ne pas l inventer.
   Tests bridge (start et resume passent --model de l emplacement orchestrateur ; absent → défaut claude) et web. Fragment bump minor. Recette 2 étapes.
 
-  - [ ] Un emplacement Orchestrateur dans les modèles du projet
-  - [ ] Démarrage et reprise de l orchestrateur l utilisent
-  - [ ] Absent : comportement actuel
-  - [ ] Refusé à un pane ; tests verts
+  - [x] Un emplacement Orchestrateur dans les modèles du projet
+  - [x] Démarrage et reprise de l orchestrateur l utilisent
+  - [x] Absent : comportement actuel
+  - [x] Refusé à un pane ; tests verts
