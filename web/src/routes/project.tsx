@@ -859,7 +859,7 @@ export function ProjectRoute() {
             onPointerDown={panel.onPointerDown}
             className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none hover:bg-primary/30 active:bg-primary/40"
           />
-          <OrchestratorPanel repo={repo} state={data.orchestrator} entries={data.orchestratorEntries ?? []} memory={data.orchestratorMemory} deliverables={deliverables} initialDraft={chatDraft} key={chatDraft} />
+          <OrchestratorPanel repo={repo} state={data.orchestrator} entries={data.orchestratorEntries ?? []} queued={data.orchestratorQueued} screen={data.orchestratorScreen} memory={data.orchestratorMemory} deliverables={deliverables} initialDraft={chatDraft} key={chatDraft} />
         </aside>
         )}
       </div>
@@ -881,7 +881,7 @@ export function ProjectRoute() {
         </div>
       </BottomSheet>
       <OrchestratorSheet open={chatOpen} onClose={() => setChatOpen(false)} hasRow={Boolean(repo && data.orchestrator?.paneId)}>
-        <OrchestratorPanel repo={repo} state={data.orchestrator} entries={data.orchestratorEntries ?? []} memory={data.orchestratorMemory} deliverables={deliverables} initialDraft={chatDraft} key={chatDraft} onLeave={() => setChatOpen(false)} />
+        <OrchestratorPanel repo={repo} state={data.orchestrator} entries={data.orchestratorEntries ?? []} queued={data.orchestratorQueued} screen={data.orchestratorScreen} memory={data.orchestratorMemory} deliverables={deliverables} initialDraft={chatDraft} key={chatDraft} onLeave={() => setChatOpen(false)} />
       </OrchestratorSheet>
     </div>
   );

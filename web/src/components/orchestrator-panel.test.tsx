@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { setPreference } from "@/i18n";
 import userEvent from "@testing-library/user-event";
@@ -23,9 +25,15 @@ const turn = (text: string, role: "user" | "assistant" = "assistant"): Transcrip
   parts: [{ kind: "text", text }],
 });
 
-function mount(repo: string | null, state: OrchestratorState | null, entries: TranscriptEntry[] = [], memory: OrchestratorMemory | null = null) {
+function mount(
+  repo: string | null,
+  state: OrchestratorState | null,
+  entries: TranscriptEntry[] = [],
+  memory: OrchestratorMemory | null = null,
+  live: { queued?: string[]; screen?: { text: string; revision: number } } = {},
+) {
   const router = createMemoryRouter(
-    [{ path: "/board/project", loader: () => null, element: <OrchestratorPanel repo={repo} state={state} entries={entries} memory={memory} /> }],
+    [{ path: "/board/project", loader: () => null, element: <OrchestratorPanel repo={repo} state={state} entries={entries} memory={memory} {...live} /> }],
     { initialEntries: ["/board/project"] },
   );
   render(<RouterProvider router={router} />);
@@ -404,5 +412,31 @@ describe("OrchestratorSheet", () => {
     expect(chip.closest("[data-vaul-no-drag]")).toBeNull();
     await userEvent.click(chip);
     expect(await screen.findByRole("dialog", { name: "Livrables" })).toBeInTheDocument();
+  });
+});
+
+describe("OrchestratorPanel — the live pane", () => {
+  const state: OrchestratorState = { paneId: "w1:p2", running: true };
+  const screenOf = (name: string) => ({ text: readFileSync(join(import.meta.dirname, "..", "fixtures", "panes", name), "utf8"), revision: 1 });
+
+  it("shows the question on its screen as buttons, and a tap answers it", async () => {
+    const keys: unknown[] = [];
+    const screenNow = screenOf("claude--permission-edit.txt");
+    server.use(
+      http.get(/\/api\/pane\/[^/]+$/, () => HttpResponse.json({ paneId: "w1:p2", truncated: false, ...screenNow })),
+      http.post(/\/api\/pane\/[^/]+\/keys$/, async ({ request }) => {
+        keys.push(((await request.json()) as { keys: string[] }).keys);
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    mount("/g/app", state, [], null, { screen: screenNow });
+    expect(await screen.findByText("Do you want to create hello.txt?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^1\.? ?Yes$|^Yes$/ }));
+    await waitFor(() => expect(keys).toEqual([["1"]]));
+  });
+
+  it("shows the messages waiting in its queue", async () => {
+    mount("/g/app", state, [], null, { queued: ["et les tests ?"] });
+    expect(await screen.findByText("et les tests ?")).toBeInTheDocument();
   });
 });

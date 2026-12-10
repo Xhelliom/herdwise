@@ -6,7 +6,7 @@
 // `useRevalidator` tick re-runs every active loader (see hooks/use-polling.ts). There is no
 // board-specific poll loop.
 
-import { fetchHistory, isApiErrorStatus, isSuperseded } from "./api";
+import { fetchHistory, fetchPane, isApiErrorStatus, isSuperseded } from "./api";
 import { navCached, urlKey } from "./nav-cache";
 import type { TranscriptEntry } from "./types";
 import { fetchFacts, type CardFacts } from "./project-facts";
@@ -159,6 +159,9 @@ export interface ProjectData extends BoardData {
   orchestrator?: OrchestratorState | null;
   /** The orchestrator's conversation, oldest first — the reading view's turns, not the terminal. */
   orchestratorEntries?: TranscriptEntry[];
+  /** Messages waiting in its input queue, and its live pane (for the dialog it may hold on). */
+  orchestratorQueued?: string[];
+  orchestratorScreen?: { text: string; revision: number } | null;
   /** Its memory note, read-only in the panel. */
   orchestratorMemory?: OrchestratorMemory | null;
   /** What the journal knows of each card of the repo, keyed by card id (bridge/project-facts.ts). */
@@ -216,20 +219,32 @@ async function settledRead<T>(name: string, key: string, load: () => Promise<T>)
 }
 
 /** The board's cards plus one repo's project layer. A failed project fetch degrades to "none", not an error page. */
-/** The orchestrator's conversation and memory once its state is known — the Project loader's, and the
+/** The orchestrator's conversation, live pane and memory once its state is known — the Project loader's, and the
  *  header icon's sheet on every other view. */
 export async function orchestratorConversation(repo: string, orchestrator: OrchestratorState | null, signal?: AbortSignal) {
-  if (!orchestrator?.paneId) return { orchestrator, orchestratorEntries: [] as TranscriptEntry[], orchestratorMemory: null };
-  const [orchestratorEntries, orchestratorMemory] = await Promise.all([
+  if (!orchestrator?.paneId)
+    return { orchestrator, orchestratorEntries: [] as TranscriptEntry[], orchestratorQueued: [] as string[], orchestratorScreen: null, orchestratorMemory: null };
+  const [history, orchestratorScreen, orchestratorMemory] = await Promise.all([
     fetchHistory(orchestrator.paneId, { limit: ORCHESTRATOR_TURNS }, undefined, signal).then(
-      (r) => (r.available ? r.entries : []),
-      () => [],
+      (r) => (r.available ? r : null),
+      () => null,
+    ),
+    // The live pane, for the dialog it may be holding on (the transcript never shows one).
+    fetchPane(orchestrator.paneId, undefined, undefined, signal).then(
+      (r) => ({ text: r.text, revision: r.revision }),
+      () => null,
     ),
     settledRead("memory", `${repo}:${orchestrator.memoryUpdatedAt}`, () =>
       fetchOrchestratorMemory(repo, signal).then((r) => r.memory),
     ),
   ]);
-  return { orchestrator, orchestratorEntries, orchestratorMemory };
+  return {
+    orchestrator,
+    orchestratorEntries: history?.entries ?? [],
+    orchestratorQueued: history?.queued ?? [],
+    orchestratorScreen,
+    orchestratorMemory,
+  };
 }
 
 export function projectLoader({ request }: { request?: Request } = {}): Promise<ProjectData> {
