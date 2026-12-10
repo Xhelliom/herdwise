@@ -17,6 +17,8 @@ import {
   askOrchestratorNote,
   restartOrchestrator,
   startOrchestrator,
+  ORCH_MODEL_KEY,
+  orchestratorModelArgs
 } from "./orchestrator.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { ClaudeTranscriptSource, mangleProjectDir } from "./transcript.ts";
@@ -147,6 +149,30 @@ describe("startOrchestrator", () => {
     expect(h.calls.some((c) => c.includes("--resume"))).toBe(false);
   });
 
+  it("starts and resumes on the repo's orchestrator slot, else on its claude default", async () => {
+    const db = new BoardDb(":memory:");
+    const args = (kind = "claude") => orchestratorModelArgs(db, "/g/app", kind);
+    db.setRepoModel("/g/app", "claude", { provider: null, model: "sonnet", effort: null });
+    expect(args()).toEqual(["--model", "sonnet"]);
+    db.setRepoModel("/g/app", ORCH_MODEL_KEY, { provider: null, model: "opus", effort: "high" });
+    expect(args()).toEqual(["--model", "opus", "--effort", "high"]);
+    expect(args("codex")).not.toContain("opus");
+
+    const f = fakeHerdr();
+    const deps = { herdr: f.herdr, cfg, snapshot: () => snap(), wait: noWait, modelArgs: (r: string, k: string) => orchestratorModelArgs(db, r, k) };
+    await startOrchestrator(deps, "/g/app");
+    expect(f.calls[1]).toEndWith("--model opus --effort high");
+
+    const root = mkdtempSync(join(tmpdir(), "collie-orch-model-"));
+    mkdirSync(join(root, mangleProjectDir("/g/app")));
+    const line = (type: string, content: string, extra = {}) => JSON.stringify({ type, timestamp: new Date().toISOString(), message: { content, ...extra } });
+    const id = "33333333-0000-4000-8000-000000000003";
+    writeFileSync(join(root, mangleProjectDir("/g/app"), `${id}.jsonl`), [line("user", `${orchestratorMarker("/g/app")} dans Herdwise.`), line("assistant", "ok", { stop_reason: "end_turn" })].join("\n"));
+    const g = fakeHerdr();
+    await startOrchestrator({ ...deps, herdr: g.herdr, transcripts: new ClaudeTranscriptSource(root) }, "/g/app");
+    expect(g.calls[1]).toEndWith(`--model opus --effort high --resume ${id}`);
+  });
+
   it("two taps at once make one agent", async () => {
     const f = fakeHerdr();
     const deps = { herdr: f.herdr, cfg, snapshot: () => snap(), wait: noWait };
@@ -193,6 +219,16 @@ describe("/api/orchestrator", () => {
     const got = (await call("GET", `/api/orchestrator?repo=${encodeURIComponent(repo)}`, c)).body;
     expect(got).toMatchObject({ paneId: "p1", running: true, ctxPct: 63 });
     expect(typeof got.memoryUpdatedAt).toBe("number");
+  });
+
+  it("the orchestrator's model slot is the operator's: listed, saved, refused to a pane", async () => {
+    const db = new BoardDb(":memory:");
+    const body = { path: repo, kind: "orchestrator", model: "opus", effort: "high" };
+    expect((await handleBoardRoute("/api/repos/model", new Request("http://x/api/repos/model", { method: "POST", headers: { "x-herdwise-pane": "p1" }, body: JSON.stringify(body) }), ctx(db)))!.status).toBe(403);
+    expect(db.repoModel(repo, "orchestrator")).toBeNull();
+    expect((await call("POST", "/api/repos/model", ctx(db), body)).status).toBe(200);
+    const got = (await call("GET", `/api/repos/model?repo=${encodeURIComponent(repo)}`, ctx(db))).body as { harnesses: { kind: string; value: unknown }[] };
+    expect(got.harnesses.at(-1)).toMatchObject({ kind: "orchestrator", value: { model: "opus", effort: "high" } });
   });
 
   it("POST: write-gated, validates the path, then starts", async () => {

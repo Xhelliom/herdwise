@@ -15,6 +15,7 @@ const harnesses = [
     providers: [{ id: "local", models: [{ id: "qwen38", efforts: ["low", "xhigh"] }, { id: "plain", efforts: [] }] }],
     value: null,
   },
+  { kind: "orchestrator", provider: false, providers: [{ id: "anthropic", models: [{ id: "opus", efforts: ["low"] }] }], value: null },
 ];
 
 describe("repo default model per harness", () => {
@@ -33,6 +34,11 @@ describe("repo default model per harness", () => {
     expect(within(claude).getByRole("combobox", { name: "Default model" })).toHaveValue("opus");
     expect(within(claude).getByRole("combobox", { name: "Effort" })).toHaveValue("medium");
     expect(within(claude).queryByRole("combobox", { name: "Provider" })).toBeNull();
+
+    const orch = screen.getByRole("group", { name: "orchestrator" });
+    expect(within(orch).getByText("Orchestrator")).toBeInTheDocument();
+    await userEvent.selectOptions(within(orch).getByRole("combobox", { name: "Default model" }), "opus");
+    expect(posted.at(-1)).toEqual({ path: "/r/app", kind: "orchestrator", provider: null, model: "opus", effort: null });
 
     const oc = screen.getByRole("group", { name: "opencode" });
     expect(within(oc).queryByRole("combobox", { name: "Effort" })).toBeNull();

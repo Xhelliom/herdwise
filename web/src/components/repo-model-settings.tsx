@@ -43,19 +43,19 @@ function Harness({ h, onSave }: { h: HarnessModel; onSave: (v: RepoModel) => voi
   return (
     <div className="flex flex-col gap-1.5" aria-label={h.kind} role="group">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{t("orch.model")} · {h.kind}</span>
+        <span className="font-medium">{h.kind === "orchestrator" ? t("orch.orchestratorModel") : `${t("orch.model")} · ${h.kind}`}</span>
         <span className="flex flex-wrap items-center justify-end gap-2">
           {h.provider && <Pick label={t("orch.provider")} value={v.provider} options={h.providers} none={t("orch.providerNone")} onPick={(provider) => onSave({ provider, model: null, effort: null })} />}
           <Pick label={t("orch.model")} value={v.model} options={models} none={t("orch.modelNone")} onPick={(model) => onSave({ ...v, model, effort: null })} />
           {(efforts.length > 0 || v.effort) && <Pick label={t("orch.effort")} value={v.effort} options={efforts.map((id) => ({ id }))} none={t("orch.effortNone")} onPick={(effort) => onSave({ ...v, effort })} />}
         </span>
       </div>
-      <p className="text-xs text-muted-foreground">{h.kind === "lead" ? t("orch.leadModelHint") : h.provider ? t("orch.modelHintFile") : t("orch.modelHint")}</p>
+      <p className="text-xs text-muted-foreground">{h.kind === "orchestrator" ? t("orch.orchestratorModelHint") : h.kind === "lead" ? t("orch.leadModelHint") : h.provider ? t("orch.modelHintFile") : t("orch.modelHint")}</p>
     </div>
   );
 }
 
-// One block per harness a model can reach (claude, opencode). The choices are read by the bridge from
+// One block per harness a model can reach (claude, opencode), then the lead's and the orchestrator's slots. The choices are read by the bridge from
 // each harness's own files when this opens — never polled.
 export function RepoModelSettings({ repo }: { repo: string }) {
   const t = useT();

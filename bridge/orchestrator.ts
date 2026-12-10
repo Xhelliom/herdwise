@@ -9,6 +9,7 @@
 
 import { basename } from "node:path";
 
+import { BUILTIN_ADAPTERS, type AgentAdapter } from "./adapters.ts";
 import { agentNameFor, launchAgent, promptAndConfirm } from "./cards.ts";
 import { projectThreadKey, type BoardDb } from "./db.ts";
 import { projectMentionNotice, projectMentionOwed, recordProjectMentionTold, whileLaunching } from "./mention-wake.ts";
@@ -18,7 +19,18 @@ import { boardTab, type Mux } from "./mux/mux.ts";
 import { samePath } from "./paths.ts";
 import { priorOrchestrator } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
+import { modelArgs } from "./templates.ts";
 import type { TranscriptSource } from "./transcript.ts";
+
+/** The repo's own slot for its orchestrator, beside the harnesses' (`repo_pref.models`). */
+export const ORCH_MODEL_KEY = "orchestrator";
+
+/** The orchestrator's model flags, for a start as for a resume: its slot, else the repo's default for the kind. */
+export function orchestratorModelArgs(db: Pick<BoardDb, "repoModel">, repoPath: string, kind: string, adapters: Record<string, AgentAdapter> = BUILTIN_ADAPTERS): string[] {
+  // The slot offers Claude's aliases, which mean nothing to another harness.
+  const own = kind === "claude" ? db.repoModel(repoPath, ORCH_MODEL_KEY) : null;
+  return modelArgs(kind, null, adapters, own ?? db.repoModel(repoPath, kind));
+}
 
 /** The workspace label's prefix — what the notification hook and the adoption both recognise. */
 export const ORCH_PREFIX = "orchestrator-";
@@ -172,7 +184,7 @@ export interface OrchestratorDeps {
   wait?: (ms: number) => Promise<void>;
   /** The repo's memory note, read at start so a renewed orchestrator picks up where the last one stopped. */
   memory?: (repoPath: string) => { note: string; updatedAt: number } | null;
-  /** The repo's default model flags for this kind (repo_pref) — none when absent. */
+  /** The orchestrator's model flags ({@link orchestratorModelArgs}) — none when absent. */
   modelArgs?: (repoPath: string, kind: string) => string[];
   /** Where the repo's last orchestrator conversation is looked for, so a plain start resumes it (a reboot, herdr 0.9 gone). */
   transcripts?: TranscriptSource;

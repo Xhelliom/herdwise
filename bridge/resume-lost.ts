@@ -25,12 +25,13 @@
 import { existsSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import type { AgentAdapter } from "./adapters.ts";
 import { agentNameFor, launchAgent } from "./cards.ts";
 import type { BoardDb, Card, CardSession } from "./db.ts";
 import { BILAN_REL_PATH } from "./lead.ts";
 import { ownerOf } from "./mux/composite.ts";
 import type { Mux } from "./mux/mux.ts";
-import { isOrchestratorAgent, orchestratorMarker, orchestratorName } from "./orchestrator.ts";
+import { isOrchestratorAgent, orchestratorMarker, orchestratorModelArgs, orchestratorName } from "./orchestrator.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import type { TranscriptSource } from "./transcript.ts";
 import type { AgentView } from "./types.ts";
@@ -150,6 +151,7 @@ export class LostAgentResumer {
     private readonly orchestratorKind: string,
     private readonly now: () => number = Date.now,
     private readonly wait?: (ms: number) => Promise<void>,
+    private readonly adapters?: Record<string, AgentAdapter>,
   ) {}
 
   /** Hung off `engine.onUpdate`; throttled here, one pass in flight. */
@@ -239,7 +241,12 @@ export class LostAgentResumer {
   /** `claude --resume <id>` in the same terminal, through launchAgent. False when it failed (not retried). */
   private async relaunch(lost: Lost, sessionId: string): Promise<boolean> {
     try {
-      await launchAgent(this.herdr, lost.pane.paneId, "claude", agentNameFor(lost.name), this.wait, ["--resume", sessionId]);
+      await launchAgent(this.herdr, lost.pane.paneId, "claude", agentNameFor(lost.name), this.wait, [
+        // An orchestrator (no card) keeps its model across a reboot.
+        ...(lost.card ? [] : orchestratorModelArgs(this.db, lost.pane.cwd, "claude", this.adapters)),
+        "--resume",
+        sessionId,
+      ]);
       if (lost.session) {
         this.db.patchSession(lost.session.id, { agentSessionId: sessionId });
         this.db.recordEvent(lost.session.cardId, "session.resumed", { sessionId: lost.session.id, paneId: lost.pane.paneId, agentSessionId: sessionId });
