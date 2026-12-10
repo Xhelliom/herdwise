@@ -40,3 +40,6 @@ export function stateDirIn(stateHome: string, exists: (p: string) => boolean): s
   const old = join(stateHome, "collie-board");
   return !exists(join(dir, "board.db")) && exists(join(old, "board.db")) ? old : dir;
 }
+
+/** The board's herdr-app space was « Collie Board »: a space still carrying it was never named by the operator. */
+export const isOldSpaceName = (name: string): boolean => name.trim().toLowerCase() === "collie board";

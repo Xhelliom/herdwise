@@ -251,6 +251,15 @@ describe("hc writes", () => {
     expect(doc.spaces[0]).toMatchObject({ name: "Revue", tabs: [{ name: "app · terminal" }] });
   });
 
+  it("renames the space still under the former default, never one the operator named", () => {
+    const old = { spaces: [{ id: "collie-board", name: "Collie Board", tabs: [] }] };
+    expect(nameAppTabs(old, new Map()).changed).toBe(true);
+    expect(old.spaces[0]!.name).toBe("Herdwise");
+    const mine = { spaces: [{ id: "collie-board", name: "Mes agents", tabs: [] }] };
+    expect(nameAppTabs(mine, new Map()).changed).toBe(false);
+    expect(mine.spaces[0]!.name).toBe("Mes agents");
+  });
+
   it("names nothing ahead of the app: a tab it has not adopted yet stays pending", () => {
     const doc = { spaces: [{ id: "collie-board", name: "Herdwise", tabs: [] }] };
     expect(nameAppTabs(doc, new Map([["collie-c1", "x"]]))).toEqual({ changed: false, pending: true });
@@ -262,6 +271,13 @@ describe("hc writes", () => {
     await new Hc("/unused", "auto", dial).createWorkspace({ cwd: "/home/me", label: "à moi" });
     expect((written[0]!.params as { labels: unknown }).labels).toEqual({ "collie.cwd": "/home/me", "collie.name": "à moi" });
     expect(written).toHaveLength(1);
+  });
+
+  it("lists the board's own terminals, finished ones included", async () => {
+    const mine = { ...shell, address: "t2", state: "finished", labels: { "collie.cwd": "/x", "herdr.tab": "collie-lead" } };
+    const { dial, written } = fakeDial(() => reply({ terminals: [shell, mine] }));
+    expect(await new Hc("/unused", "auto", dial).ownTerminals()).toEqual([{ paneId: "t2", state: "finished", tab: "collie-lead" }]);
+    expect(written[0]!.params).toEqual({ all: true });
   });
 
   it("reopens a worktree on the live shell already in it, found by its label", async () => {

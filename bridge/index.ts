@@ -69,6 +69,7 @@ import { processStartedAt } from "./proc.ts";
 import { SWEEP_INTERVAL_MS, sweepUploads } from "./uploads.ts";
 import { sweepOrphanDeliverables } from "./deliverables.ts";
 import { sweepWorktrees } from "./worktree-sweep.ts";
+import { retireHook } from "./retire-terminals.ts";
 import { Hlc, loadPairId } from "./journal.ts";
 import { JournalSync } from "./journal-sync.ts";
 import { voiceFollow } from "./voice-live.ts";
@@ -413,6 +414,8 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
         .then((r) => (r.removed.length || r.reported.length) && console.log(`[worktrees] startup sweep: ${r.removed.length} removed, ${r.reported.length} kept (uncommitted changes)`))
         .catch((err) => console.warn(`[worktrees] startup sweep failed: ${(err as Error).message}`));
     }, "worktreeSweep");
+    // hc keeps a finished terminal until told to drop it: a filed card's, and a replaced lead's.
+    engine.onUpdate(retireHook(board, herdr), "retireTerminals");
     // The orchestrator hears how a lot ended (ADR 0028): a journal tailer, no timer of its own.
     const nudger = new OrchestratorNudger(board, herdr, notifyLog);
     engine.onUpdate((snap) => nudger.update(snap), "nudger");
