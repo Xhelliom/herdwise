@@ -529,14 +529,14 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
 
 ### Lot — Réglages · autonomie et objectif dits clairement (launched, one at a time)
 
-- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — review
+- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — done
 
   Lot 2, carte 3 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 2, § Frontière autonomie / objectif). La phrase qui tranche, même explication dans le panneau Objectif et sous le niveau d autonomie : web/src/components/goal-panel.tsx, web/src/routes/project.tsx (~l.466 : la ligne fausse « Pas d objectif : l orchestrateur ne lance rien seul » devient « Pas d objectif · autonomie : <niveau> »), web/src/components/home-dashboard.tsx (~l.222), web/src/i18n/messages/goal.ts et project.ts, web/src/components/autonomy-settings.tsx (ligne « Objectif actif : il remplace le niveau » ; après le lot 1, réutiliser web/src/lib/autonomy-level.ts). Fragment bump patch. Recette 2 étapes.
 
-  - [ ] Sans objectif, la page Projet dit le niveau d autonomie réel
-  - [ ] Avec un objectif actif, l écran d autonomie dit qu il remplace le niveau
-  - [ ] Même explication dans le panneau Objectif
-  - [ ] Tests web verts
+  - [x] Sans objectif, la page Projet dit le niveau d autonomie réel
+  - [x] Avec un objectif actif, l écran d autonomie dit qu il remplace le niveau
+  - [x] Même explication dans le panneau Objectif
+  - [x] Tests web verts
 
 ### Lot — Réglages · le budget arrête tout (launched, one at a time)
 
