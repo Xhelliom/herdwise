@@ -9,6 +9,18 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [0.400.0] - 2026-12-08
+
+### Added
+
+- Protected branches per project (« Merge » block): the board never merges into one, by any path — the PR stays open, a lot halts on the card (a6d71ff)
+- A card an agent files cannot aim at a protected branch: it gets the default base, journaled on the card (a6d71ff)
+
+### Fixed
+
+- Push: a subscription dropped by the push service is replaced when the app is opened or resumed. (f520de0)
+- Push: the bridge logs pruned subscriptions, with the service's host only. (f520de0)
+
 ## [0.399.0] - 2026-12-07
 
 ### Added
