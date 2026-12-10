@@ -269,6 +269,7 @@ export function GoalPanel({
           </button>
         )}
       </div>
+      <p className="text-xs text-muted-foreground">{t("goal.frontier")}</p>
       {editing === "open" ? (
         <GoalForm initial={open} onSave={(g) => void save(g)} onCancel={() => setEditing(null)} />
       ) : !open ? (

@@ -30,7 +30,8 @@ import { ProjectRoadmap } from "@/components/project-roadmap";
 import { RepoFlow } from "@/components/repo-flow";
 import { ProjectShowcase } from "@/components/project-showcase";
 import { ClosedPhases, SealSheet, ValidateSheet } from "@/components/project-milestones";
-import { boardErrorMessage, CARD_STATUS_LABEL, cardPath, deletePhase, loadRepoScope, orchestratorPath, repoName, type CardView } from "@/lib/board";
+import { boardErrorMessage, CARD_STATUS_LABEL, cardPath, deletePhase, fetchAutonomy, loadRepoScope, orchestratorPath, repoName, type Autonomy, type CardView } from "@/lib/board";
+import { autonomyLevel, LEVEL_NAME } from "@/lib/autonomy-level";
 import { forgetProjectSettled, type ProjectData } from "@/lib/board-loaders";
 import { getLocale, useT, type MessageKey } from "@/i18n";
 import { busy, currentPhases, nextLot, projectOf, proposeMilestoneName, stepGroup, toValidate, type ProjectPhase, type StepGroup } from "@/lib/project";
@@ -156,6 +157,21 @@ export function ProjectRoute() {
   const onGoal = useCallback((g: OpenGoal | null) => setOpenGoal(g), []);
   const [goalEdit, setGoalEdit] = useState(0);
   const goal = repo ? openGoal : null;
+  const [autonomy, setAutonomy] = useState<Autonomy | null>(null);
+  useEffect(() => {
+    setAutonomy(null);
+    if (!repo) return;
+    const ac = new AbortController();
+    fetchAutonomy(repo, ac.signal).then((r) => setAutonomy(r.autonomy), () => {});
+    return () => ac.abort();
+  }, [repo]);
+  // « No objective » alone until the autonomy is read: never a level that is only guessed.
+  const noGoalLine = () => {
+    if (!autonomy) return t("project.tidy.noGoal");
+    const level = autonomyLevel(autonomy);
+    if (level === "manual") return t("project.tidy.noGoalManual");
+    return t("project.tidy.noGoalLevel", { level: t(level ? LEVEL_NAME[level] : "orch.levelCustom") });
+  };
   const pickWho = (next: string | null) =>
     setParams((p) => (next ? p.set("who", next) : p.delete("who"), p), { replace: true, preventScrollReset: true });
   const pickMine = (mine: boolean) => pickWho(mine ? "me" : null);
@@ -466,7 +482,7 @@ export function ProjectRoute() {
   if (repo && goal === null)
     tidy.push({
       key: "goal",
-      text: t("project.tidy.noGoal"),
+      text: noGoalLine(),
       action: (
         <Button variant="outline" className={ACT} onClick={() => setGoalEdit((n) => n + 1)}>
           {t("project.tidy.setGoal")}

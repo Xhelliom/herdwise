@@ -46,6 +46,7 @@ export const orchestrator = defineMessages({
   "orch.levelManual": { en: "Manual", fr: "Manuel" },
   "orch.levelCareful": { en: "Careful", fr: "Prudent" },
   "orch.levelFull": { en: "All out", fr: "À fond" },
+  "orch.levelCustom": { en: "Custom", fr: "Personnalisé" },
   "orch.levelManualHint": { en: "It prepares, you launch.", fr: "Il prépare, tu lances." },
   "orch.levelCarefulHint": { en: "It launches the next lot, just one, then waits for you.", fr: "Il lance le lot suivant, un seul, puis t'attend." },
   "orch.levelFullHint": { en: "Everything planned goes out without waiting for you. Lots at once: {count}.", fr: "Tout ce qui est planifié part sans t'attendre. Lots de front\u00a0: {count}." },

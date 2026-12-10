@@ -105,6 +105,18 @@ describe("ProjectRoute", () => {
     expect(await screen.findByRole("region", { name: "Objective" })).toBeInTheDocument();
   });
 
+  it.each([
+    [{ enabled: false }, "No objective · autonomy: Manual, the orchestrator launches nothing on its own."],
+    [{ enabled: true, startWhenIdle: true, maxChain: null, maxLots: 3 }, "No objective · autonomy: All out."],
+  ])("without an objective, says the real autonomy level", async (autonomy, line) => {
+    server.use(
+      http.get("*/api/goals", () => HttpResponse.json({ goals: [] })),
+      http.get("*/api/orchestrator/autonomy", () => HttpResponse.json({ autonomy })),
+    );
+    mount([card({ id: "a", title: "A", phaseId: "P1", status: "ready" })], { phases: [phase("P1")] });
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
   it("offers a way out of an empty project", async () => {
     mount([]);
     expect(await screen.findByRole("button", { name: "Ask the orchestrator" })).toBeInTheDocument();

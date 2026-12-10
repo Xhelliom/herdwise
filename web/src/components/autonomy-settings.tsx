@@ -8,19 +8,21 @@ import {
   AUTONOMY_SECTION,
   boardErrorMessage,
   fetchAutonomy,
+  fetchGoals,
   fetchPlanExport,
   fetchRepoIntegration,
   saveAutonomy,
   setPlanExport,
   setRepoIntegration,
   type Autonomy,
+  type Goal,
   type RepoIntegration,
 } from "@/lib/board";
 import { setStatus } from "@/lib/status";
 import { RepoModelSettings } from "@/components/repo-model-settings";
 import { KeptMcpSettings } from "@/components/kept-mcp-settings";
 import { MergePolicySettings } from "@/components/merge-policy-settings";
-import { autonomyLevel, LEVEL_PATCH, type AutonomyLevel } from "@/lib/autonomy-level";
+import { autonomyLevel, LEVEL_NAME, LEVEL_PATCH, type AutonomyLevel } from "@/lib/autonomy-level";
 import { cn } from "@/lib/utils";
 
 // The Claude Code allow rule an autonomous launch needs, or each one waits on a prompt in the
@@ -96,9 +98,9 @@ function NumberField({
 }
 
 const LEVELS = [
-  ["manual", "orch.levelManual", "orch.levelManualHint"],
-  ["careful", "orch.levelCareful", "orch.levelCarefulHint"],
-  ["full", "orch.levelFull", "orch.levelFullHint"],
+  ["manual", "orch.levelManualHint"],
+  ["careful", "orch.levelCarefulHint"],
+  ["full", "orch.levelFullHint"],
 ] as const;
 
 // How far the project's orchestrator may go without the operator (ADR 0030). The operator's screen
@@ -109,11 +111,16 @@ export function AutonomySettings({ repo }: { repo: string }) {
   const [a, setA] = useState<Autonomy | null>(null);
   const [integration, setIntegration] = useState<RepoIntegration | null>(null);
   const [planExport, setPlanExportOn] = useState<boolean | null>(null);
+  const [goals, setGoals] = useState<Goal[]>([]);
   useEffect(() => {
     const ac = new AbortController();
     setA(null);
     setIntegration(null);
     setPlanExportOn(null);
+    setGoals([]);
+    fetchGoals(repo, ac.signal)
+      .then((r) => setGoals(r.goals))
+      .catch(() => {});
     fetchAutonomy(repo, ac.signal)
       .then((r) => setA(r.autonomy))
       .catch(() => {});
@@ -156,13 +163,16 @@ export function AutonomySettings({ repo }: { repo: string }) {
   }
 
   const level: AutonomyLevel | null = autonomyLevel(a);
-  const levelHint = LEVELS.find(([id]) => id === level)?.[2] ?? "orch.levelCustomHint";
+  const levelHint = LEVELS.find(([id]) => id === level)?.[1] ?? "orch.levelCustomHint";
+  // What the objective does to the level (ADR 0056, 0078): claimed or held by its budget stops all.
+  const stopped = goals.some((g) => g.status === "claimed" || g.held);
+  const over = stopped ? "goal.stopsLevel" : goals.some((g) => g.status === "active") ? "goal.overLevel" : null;
 
   return (
     <section id={AUTONOMY_SECTION} aria-label={t("orch.auto")} className="scroll-mt-4 rounded-xl border bg-card shadow-(--shadow-2) p-3.5 text-sm">
       <div className="flex flex-col gap-2.5">
         <div role="group" aria-label={t("orch.level")} className="grid grid-cols-3 gap-1 rounded-lg border border-border p-1">
-          {LEVELS.map(([id, name]) => (
+          {LEVELS.map(([id]) => (
             <button
               key={id}
               type="button"
@@ -171,11 +181,13 @@ export function AutonomySettings({ repo }: { repo: string }) {
               onClick={() => level !== id && void save(LEVEL_PATCH[id])}
               className={cn("rounded-md px-2 py-1.5", level === id ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/50")}
             >
-              {t(name)}
+              {t(LEVEL_NAME[id])}
             </button>
           ))}
         </div>
         <p>{t(levelHint, { count: a.maxLots })}</p>
+        {over && <p className="rounded-lg border border-status-blocked/45 p-2 text-xs font-medium">{t(over)}</p>}
+        <p className="text-xs text-muted-foreground">{t("goal.frontier")}</p>
         <p className="text-xs text-muted-foreground">{t(a.stopOnRed ? "orch.guardRed" : "orch.guardNoRed")}</p>
         <LaunchPermission />
         <details className="rounded-lg border border-border px-2.5 py-2">

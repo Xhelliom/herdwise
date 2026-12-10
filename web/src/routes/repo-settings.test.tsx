@@ -82,6 +82,11 @@ describe("RepoSettingsRoute", () => {
     expect(screen.getByLabelText("Lots at once")).toHaveValue(3);
   });
 
+  it("says an active objective replaces the level", async () => {
+    mount("/board/settings?repo=%2Fr%2Fnew", http.get("*/api/goals", () => HttpResponse.json({ goals: [{ status: "active" }] })));
+    expect(await screen.findByText(/it replaces the level/)).toBeInTheDocument();
+  });
+
   it("asks to pick a repo when none is chosen", () => {
     mount("/board/settings");
     expect(screen.getByText(/Pick a repo/)).toBeInTheDocument();
