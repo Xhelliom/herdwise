@@ -579,3 +579,20 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Aucun réglage ni action perdu
   - [x] Lignes repliées avec leur valeur sur téléphone
   - [x] Tests web verts, i18n en et fr
+
+### Lot — Réglages · les réglages de l app lisibles (launched, one at a time)
+
+- **Réglages de l app : l onglet dans l adresse, et un onglet Voix** — done
+
+  Lot 4 de la revue UX des réglages (livrable reglages-revue-ux.md, constat 7). 1) L onglet actif des réglages de l app n est ni mémorisé ni dans l URL (web/src/routes/settings.tsx ~l.47) : le passer en paramètre (/settings?tab=agents), lu au chargement, mis à jour au changement d onglet sans empiler l historique ; un onglet inconnu retombe sur le premier. 2) « Système » mélange mise à jour, sauvegarde, diagnostic et tous les réglages de voix (web/src/components/dictation-control.tsx) : créer un onglet « Voix » entre Agents et Pairs qui reçoit tout DictationControl, tel quel ; Système garde le reste. Mettre à jour les liens internes qui disaient « Réglages → Système » pour la voix (chercher dans web/src et l aide). i18n en/fr dans web/src/i18n/messages/settings.ts. Ne pas réorganiser l intérieur de l onglet Agents (autre carte du lot). Web seul. Tests web. Fragment bump minor. Recette 2 étapes.
+
+  - [x] L onglet actif est dans l adresse et survit au rechargement
+  - [x] Un onglet Voix contient tous les réglages de voix
+  - [x] Aucun réglage perdu, tests web verts
+- **Réglages de l app, onglet Agents : sous-titres et seulement les dépôts réglés** — done
+
+  Lot 4 de la revue UX des réglages (livrable reglages-revue-ux.md de la carte « revue UX des réglages », constat 5 et section « Réglages de l app » : la maquette y est). Réglages → Agents liste aujourd hui tous les dépôts connus deux fois (barrière dans web/src/components/gate-control.tsx, flux dans web/src/components/flows-control.tsx), presque tous à « aucune » : Templates et Flux sont hors de vue. Voulu : sous-titres LIMITES / AUTOMATISMES / BIBLIOTHÈQUES / PAR DÉPÔT ; sous PAR DÉPÔT, une seule liste des dépôts qui ont une valeur (barrière et flux sur le même dépôt), puis « Tous les dépôts (N) » replié qui montre le reste. Refonte sans perte : rien n est retiré, les contrôles existants sont déplacés. NE PAS toucher web/src/routes/settings.tsx au-delà de l intérieur de l onglet Agents (une autre carte du lot y travaille : onglets et URL) ; i18n en/fr dans web/src/i18n/messages/settings.ts, clés nouvelles seulement. Web seul. Tests web adaptés. Fragment bump minor. Recette 2 étapes, capture 412 px.
+
+  - [x] Quatre sous-titres dans l onglet Agents
+  - [x] Seuls les dépôts réglés sont listés, le reste replié
+  - [x] Aucun réglage perdu, tests web verts
