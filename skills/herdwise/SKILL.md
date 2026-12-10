@@ -831,7 +831,7 @@ code.
   ADR 0047), you may launch a planned lot whenever **fewer than `maxLots` lots of this repo are open** —
   the bridge checks at your request, counts it in the chain and refuses past the same bounds. `POST
   /api/runs` without `planned` stays refused in every case.
-  **Lots in parallel (ADR 0063):** `maxLots` (“Lots in parallel”, default 1, the user's setting, read
+  **Lots in parallel (ADR 0063):** `maxLots` (“Lots at once”, default 1, the user's setting, read
   in `GET /api/orchestrator/autonomy?repo=`) bounds every launch of yours — idle, armed or under an
   objective: `403` once the repo has `maxLots` lots open. It is also `403` when a card of the lot cites
   a file (Markdown aside) a card of an open lot already cites — the reason names the file: wait for that
