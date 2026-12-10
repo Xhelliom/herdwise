@@ -563,9 +563,9 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Absent : comportement actuel
   - [x] Refusé à un pane ; tests verts
 
-### Lot — Réglages · le projet en quatre sections (planned)
+### Lot — Réglages · le projet en quatre sections (launched)
 
-- **Réglages du projet rangés en quatre sections** — backlog
+- **Réglages du projet rangés en quatre sections** — done
 
   Lot 3 de la revue UX des réglages (livrable reglages-revue-ux.md de la carte « revue UX des réglages », section « Réglages du projet, en quatre sections » : la lire, la maquette y est). L onglet Réglages d un projet (web/src/routes/repo-settings.tsx) est une longue pile de blocs sans ordre. Le ranger en quatre sections titrées, dans cet ordre :
   1. AUTONOMIE — web/src/components/autonomy-settings.tsx ne garde que l autonomie (niveaux Manuel/Prudent/À fond, phrase, objectif actif, règle Claude Code, Réglages fins).
@@ -575,7 +575,7 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   Sur téléphone, Modèles / Outils gardés / Barrière sont des lignes repliées qui montrent leur valeur et ouvrent le contrôle actuel tel quel ; sur grand écran tout est déplié sauf « Réglages fins ». Refonte sans perte : AUCUN réglage ni action ne disparaît, les contrôles existants sont déplacés, pas réécrits ; style et icônes d origine. i18n en/fr dans web/src/i18n/messages/project.ts. Web seul, aucune route du bridge.
   Tests web : chaque réglage existant reste atteignable (adapter les tests en place) ; les quatre titres sont rendus dans l ordre. Fragment bump minor. Recette 2-3 étapes, capture 412 px.
 
-  - [ ] Quatre sections titrées dans l ordre de la maquette
-  - [ ] Aucun réglage ni action perdu
-  - [ ] Lignes repliées avec leur valeur sur téléphone
-  - [ ] Tests web verts, i18n en et fr
+  - [x] Quatre sections titrées dans l ordre de la maquette
+  - [x] Aucun réglage ni action perdu
+  - [x] Lignes repliées avec leur valeur sur téléphone
+  - [x] Tests web verts, i18n en et fr
