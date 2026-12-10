@@ -1029,7 +1029,9 @@ in a card's work. The export is on by default and the user's switch alone (`POST
 A repo may have a **default model per harness** (`claude`, `opencode`): provider (OpenCode only), model, effort
 (Claude `--effort`, OpenCode `#variant`). Claude gets `--model`/`--effort` on every launch there whose template names no
 model; OpenCode, whose TUI takes no model flag, gets an `opencode.json` written beside the repo's worktrees — so card
-launches only, never “New agent” or the orchestrator. Unset: the CLI's own default. The GET also lists the choices,
+launches only, never “New agent” or the orchestrator. Unset: the CLI's own default. Two slots sit beside them, same
+shape: `lead` (the run's lead) and `orchestrator` (model + effort of the project's orchestrator, at start and at
+resume; unset: the repo's `claude` default, which cards keep either way). The GET also lists the choices,
 read from Claude's aliases and OpenCode's own files. The user's setting alone (`POST /api/repos/model` with
 `{path, kind, provider, model, effort}` is refused from a pane).
 

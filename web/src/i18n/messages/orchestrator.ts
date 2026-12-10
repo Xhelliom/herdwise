@@ -97,12 +97,17 @@ export const orchestrator = defineMessages({
     fr: "Pour les cartes de ce dépôt : écrit à côté de leurs worktrees (opencode.json), jamais dans git. Ni « Nouvel agent » ni l'orchestrateur, qui démarrent dans le checkout principal. Aucun : le défaut d'OpenCode.",
   },
   "orch.modelHint": {
-    en: "For every Claude launch in this repo whose template names no model: cards, « New agent », handoffs, the orchestrator. A template's model wins. None: Claude Code's own default, which changes with each release.",
-    fr: "Pour tout lancement Claude de ce dépôt dont le gabarit n'a pas de modèle : cartes, « Nouvel agent », relais, orchestrateur. Le modèle d'un gabarit l'emporte. Aucun : le défaut de Claude Code, qui change à chaque sortie.",
+    en: "For every Claude launch in this repo whose template names no model: cards, « New agent », handoffs, the orchestrator unless it has its own below. A template's model wins. None: Claude Code's own default, which changes with each release.",
+    fr: "Pour tout lancement Claude de ce dépôt dont le gabarit n'a pas de modèle : cartes, « Nouvel agent », relais, orchestrateur s'il n'a pas le sien plus bas. Le modèle d'un gabarit l'emporte. Aucun : le défaut de Claude Code, qui change à chaque sortie.",
   },
   "orch.leadModelHint": {
     en: "The lead that reviews this repo's cards in a run. None: Sonnet.",
     fr: "Le lead qui relit les cartes de ce dépôt pendant un lot. Aucun : Sonnet.",
+  },
+  "orch.orchestratorModel": { en: "Orchestrator", fr: "Orchestrateur" },
+  "orch.orchestratorModelHint": {
+    en: "The model of this project's orchestrator; cards keep their own.",
+    fr: "Le modèle de l'orchestrateur de ce projet ; les cartes gardent le leur.",
   },
   "orch.autoRed": { en: "Stop when a gate or CI is red", fr: "S'arrêter si une barrière ou une CI est rouge" },
   "orch.autoRedHint": { en: "A lot ending red stops everything.", fr: "Un lot fini rouge stoppe tout." },

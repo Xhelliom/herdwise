@@ -395,7 +395,7 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     // « En main » (ADR 0058): its reminder and its expiry, read off `card.held` — before the notifier tails them.
     engine.onUpdate((snap) => void (snap.bridge !== "disconnected" && sweepHeld(board)), "held");
     // hc terminals whose agent was lost (a reboot): the ones at work resumed once, one recap (resume-lost.ts).
-    const resumer = new LostAgentResumer(board, herdr, new ClaudeTranscriptSource(cfg.transcriptRoot), cfg.boardCopilotKind || cfg.boardAgentKind);
+    const resumer = new LostAgentResumer(board, herdr, new ClaudeTranscriptSource(cfg.transcriptRoot), cfg.boardCopilotKind || cfg.boardAgentKind, Date.now, undefined, adapters);
     engine.onUpdate((snap) => resumer.update(snap), "resumeLost");
     const boardNotifier = new BoardNotifier(board, notifyLog, notifications, Date.now, () => copilotBoard.reviewFailures());
     engine.onUpdate((snap) => boardNotifier.update(snap), "boardNotifier");

@@ -158,6 +158,14 @@ describe("LostAgentResumer — one pass", () => {
     expect(db.eventsAfter(0).filter((e) => e.type === RESUMED_EVENT)).toHaveLength(1);
   });
 
+  it("resumes the orchestrator on its own model", async () => {
+    const { db, resumer, starts } = setup();
+    db.setRepoModel("/wt/a", "claude", { provider: null, model: "sonnet", effort: null });
+    db.setRepoModel("/wt/a", "orchestrator", { provider: null, model: "opus", effort: null });
+    await resumer.scan(snap([shell("t3", "/wt/a", { paneLabel: "orchestrator-a" })]));
+    expect(starts).toEqual(["t3 claude --model opus --resume aaaaaaaa-0000-4000-8000-000000000001"]);
+  });
+
   it("a card just started is a shell waiting for its agent, not a lost one", async () => {
     const { db, starts } = setup();
     const c = db.createCard({ title: "neuve", repoPath: "/repo", baseRef: "main", status: "ready" });

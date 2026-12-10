@@ -2,13 +2,12 @@
 // orchestrator lives; POST starts (or adopts) it. Only that POST ever starts one: its cost is the
 // operator's quota, so nothing starts it on its own.
 
-import { modelArgs } from "./templates.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { BoardContext } from "./board-routes.ts";
 import { MAX_ROUNDS_LIMIT, MEMORY_MAX_CHARS } from "./db.ts";
-import { askOrchestratorNote, findOrchestrator, restartOrchestrator, startOrchestrator, type OrchestratorDeps } from "./orchestrator.ts";
+import { askOrchestratorNote, findOrchestrator, restartOrchestrator, startOrchestrator, type OrchestratorDeps, orchestratorModelArgs } from "./orchestrator.ts";
 import { PANE_HEADER } from "./board-routes.ts";
 import { isMaxChain, isMaxLots, isMaxRounds } from "./autonomy.ts";
 import { SINCE_EVENT_TYPES, sinceChanges } from "./since.ts";
@@ -50,7 +49,7 @@ const depsOf = (ctx: BoardContext): OrchestratorDeps => ({
   snapshot: () => ctx.engine.current(),
   memory: (repo) => ctx.db.getMemory(repo),
   db: ctx.db,
-  modelArgs: (repo, kind) => modelArgs(kind, null, ctx.adapters, ctx.db.repoModel(repo, kind)),
+  modelArgs: (repo, kind) => orchestratorModelArgs(ctx.db, repo, kind, ctx.adapters),
   // The test contexts carry no transcript root: no lookup, a fresh start.
   ...(ctx.cfg.transcriptRoot ? { transcripts: new ClaudeTranscriptSource(ctx.cfg.transcriptRoot) } : {}),
 });
