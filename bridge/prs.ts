@@ -7,6 +7,7 @@
 // longer lists open is asked about by itself and what it became is written back, which is how a row
 // leaves. Two reads closer than MIN_READ_MS share the first: tapping twice does not ask twice.
 
+import { protectedRefusal } from "./merge-policy.ts";
 import type { BoardDb, BoardEvent, Card } from "./db.ts";
 import { boardBranchPrefix } from "./config.ts";
 import { closePr, enableAutoMerge, listPrs, MERGE_MODES, prStatusOf, type GhPr, type GitRunner, type MergeMode, type PrStatus } from "./git.ts";
@@ -126,7 +127,7 @@ export async function openPrs(db: BoardDb, check = false, gh?: GitRunner, now: (
       }),
   );
   for (const { row } of rows) {
-    if (row.github) row.pr = { state: "open", url: row.github.url, mergedAt: null, conflicting: row.github.conflicting, mergeable: row.github.mergeable, createdAt: row.github.createdAt };
+    if (row.github) row.pr = { state: "open", url: row.github.url, mergedAt: null, conflicting: row.github.conflicting, mergeable: row.github.mergeable, createdAt: row.github.createdAt, base: null };
   }
   for (const o of others) {
     const roll = o.origin === "plan" ? rollingPlanPr(others.filter((x) => x.repoPath === o.repoPath && x.origin === "plan")) : null;
@@ -169,6 +170,9 @@ export async function prGesture(
   if (!reposOf(db).has(repoPath)) return { ok: false, status: 404, error: "unknown repo" };
   if (!MERGE_MODES.includes(mode)) return { ok: false, status: 400, error: "bad merge mode" };
   if (!Number.isSafeInteger(number) || number <= 0) return { ok: false, status: 400, error: "bad PR number" };
+  const guarded = what === "merge" ? db.repoProtectedBranches(repoPath) : [];
+  const shielded = guarded.length ? protectedRefusal(guarded, (await prStatusOf(repoPath, String(number), gh))?.base) : null;
+  if (shielded) return { ok: false, status: 409, error: shielded };
   const r = what === "merge" ? await enableAutoMerge(repoPath, String(number), gh, [], mode) : await closePr(repoPath, String(number), gh);
   forgetPrRead();
   return r.ok ? r : { ok: false, status: 409, error: r.error };

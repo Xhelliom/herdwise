@@ -1009,6 +1009,13 @@ A repo may also be set to **merge direct** (ADR 0043) — the user's setting too
 finished, the card's branch is merged into the base in the repo's own checkout and pushed if there is an origin. A
 dirty checkout, or one not on the base, halts the card with the reason — tell the user, do not clean it yourself.
 
+A repo may list **protected branches** (production, typically `master`) — the user's setting, never yours (`POST
+/api/repos/merge-policy` with `{path, protectedBranches: [names]}` is refused from a pane). The board never merges
+into one, by any path (card PR, lot PR, « PR & done », auto-merge, local merge, the Merge tap of a PR); it tests the
+base GitHub announces for the PR. The refusal is one sentence, the PR stays open, a lot halts on that card. Opening
+the PR stays allowed. A card you file with a protected `baseRef` gets the default base instead (journaled
+`card.base_replaced`), and a PATCH aiming a card at one is refused. Do not try `gh pr merge` yourself on such a PR.
+
 At the **end of every lot**, the board opens one **“docs(plan)” PR** that writes `docs/plan/roadmap.md` (= the
 `format=md` roadmap), `docs/plan/etapes.md` (= `format=steps`) and `docs/plan/lots/<lot>.md` (the lot's bilan) on
 the base. The user merges it; the board never pushes the base. Do not open that PR yourself, nor commit `docs/plan/`
@@ -1032,6 +1039,7 @@ curl -s "$B/api/repos/kept-mcp?repo=/abs/repo"             # {"kept":[…], "ava
 curl -s "$B/api/repos" | jq '.repos[] | {path, gate}'        # gate = the command, or absent
 curl -s "$B/api/repos/integration?repo=/abs/repo"           # {"integration":"pr"|"direct"}
 curl -s "$B/api/repos/plan-export?repo=/abs/repo"           # {"enabled":true|false} — the end-of-lot plan PR
+curl -s "$B/api/repos/merge-policy?repo=/abs/repo"          # {"protectedBranches":[…]} — never merged into by the board
 curl -s "$B/api/repos/model?repo=/abs/repo" | jq '.harnesses[] | {kind, value}'  # value: {provider, model, effort} | null
 curl -s "$B/api/project/facts[?repo=/abs/repo]"                # per card, read off its journal: gate result, the lead's
                                                               # verdict and reason, review verdict, PR + auto-merge,

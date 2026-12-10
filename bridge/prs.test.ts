@@ -21,6 +21,7 @@ const pr = (state: PrStatus["state"]): PrStatus => ({
   conflicting: false,
   mergeable: false,
   createdAt: null,
+  base: null,
 });
 
 describe("the open-PR list is the journal, folded", () => {
@@ -196,5 +197,23 @@ describe("the open-PR list read on GitHub (the screen's open, and its Re-read ta
     await prGesture(db, "/repo", 9, "merge", gh);
     expect(calls.at(-1)).toEqual(["pr", "merge", "9", "--squash"]);
     expect(await prGesture(db, "/repo", 9, "merge", gh, "--admin" as never)).toMatchObject({ ok: false, status: 400 });
+  });
+});
+
+describe("prGesture on a protected base (merge-policy.ts)", () => {
+  it("refuses the Merge tap on a PR GitHub says targets a protected branch; Close stays allowed", async () => {
+    forgetPrRead();
+    const db = new BoardDb(":memory:");
+    db.createCard({ title: "t", repoPath: "/repo", baseRef: "main" });
+    db.setRepoProtectedBranches("/repo", ["master"]);
+    const calls: string[][] = [];
+    const gh: GitRunner = async (args) => {
+      calls.push(args);
+      if (args[1] === "view") return { ok: true, stderr: "", stdout: JSON.stringify({ state: "OPEN", url: "https://gh/o/r/pull/9", baseRefName: "master" }) };
+      return { ok: true, stderr: "", stdout: "" };
+    };
+    expect(await prGesture(db, "/repo", 9, "merge", gh)).toMatchObject({ ok: false, status: 409, error: expect.stringContaining("master is protected") });
+    expect(calls.some((a) => a[1] === "merge")).toBe(false);
+    expect(await prGesture(db, "/repo", 9, "close", gh)).toEqual({ ok: true });
   });
 });
