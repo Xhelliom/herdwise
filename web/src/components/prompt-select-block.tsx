@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 
 import type { PromptFamily, PromptModel, PromptOption } from "@/lib/blocks";
 import { FreeTextRow, OptionButton, OptionGroupCaption, PromptPanel } from "@/components/option-button";
@@ -27,6 +27,7 @@ const FAMILY_CAPTION: Record<PromptFamily, () => string> = {
   permission: () => t("pane.dialog.permission"),
   trust: () => t("pane.dialog.trust"),
   plan: () => t("pane.dialog.plan"),
+  picker: () => t("pane.dialog.select"),
 };
 
 // Native, tappable rendering of a Claude single-choice dialog. Every visible string — the option
@@ -70,8 +71,8 @@ export function PromptSelectBlock({ prompt, onAction, onFreeText, disabled }: Pr
             index === freeAt ? freeRow : null,
             <OptionButton
               key={index}
-              tone={busy ? "busy" : "default"}
-              keyLabel={KEY_BADGE[option.keys[0]!] ?? option.keys[0]}
+              tone={busy ? "busy" : option.current ? "selected" : "default"}
+              keyLabel={option.badge ?? KEY_BADGE[option.keys[0]!] ?? option.keys[0]}
               label={option.label}
               description={option.description}
               disabled={disabled || sending !== null}
@@ -82,12 +83,21 @@ export function PromptSelectBlock({ prompt, onAction, onFreeText, disabled }: Pr
                     className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground"
                     aria-label={t("pane.dialog.sending")}
                   />
+                ) : option.current ? (
+                  <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-label={t("pane.dialog.current")} />
                 ) : null
               }
             />,
           ];
         })}
         {freeAt === -1 ? freeRow : null}
+        {prompt.family === "picker" ? (
+          <OptionButton
+            label={t("pane.dialog.cancel")}
+            disabled={disabled || sending !== null}
+            onClick={() => press(prompt.options.length, { label: "", keys: ["Escape"] })}
+          />
+        ) : null}
       </div>
     </PromptPanel>
   );

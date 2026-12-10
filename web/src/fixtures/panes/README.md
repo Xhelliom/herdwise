@@ -50,6 +50,15 @@ pane over capturing real work sessions.
 | `claude--v2322-select-paragraphs.txt` | A two-paragraph question: one gutter block, the paragraph break a bare `│` row |
 | `claude--v2322-wizard-long-q1.txt` | Two-question wizard, Q1 the long wrapped question under the `←  ☐ Rollout  ☐ Notify  ✔ Submit  →` stepper |
 
+## Pickers on Claude Code 2.1.341 (captured 2026-12-10, sandbox pane on the hc engine — plain text, no SGR)
+
+| Fixture | State / what's in it |
+|---|---|
+| `claude--v2341-model.txt` | `/model`: numbered rows, `✔` on the model in force, unnumbered `▸ More models`, effort line, "enter to save · esc to cancel" |
+| `claude--v2341-model-expanded.txt` | The same with More models unfolded (14 numbered rows), pointer on `▾`, "enter to collapse" |
+| `claude--v2341-model--w46.txt` | 46 columns: names truncated, descriptions and the footer wrap |
+| `claude--v2341-effort.txt` | `/effort`: a ←/→ slider — **no grammar reads it** |
+
 ## In-flight send / self-race corpus (captured 2026-07-18, `collie-demo` sandbox pane)
 
 Captures of the ~350ms window where the composer's own reply sits on the `❯` line before the
