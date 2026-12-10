@@ -394,7 +394,7 @@ Un projet déclare sa branche de travail, ses branches protégées (jamais fusio
 
   Réflexion (carte explore, livrable = un document publié sur la carte + un projet d ADR), pas de code.
   
-  Contexte opérateur : seul sur un projet, la fusion automatique du board lui va. Sur elber, master part en prod : l équipe travaille sur develop et fait une PR develop → master ; il s interdit de fusionner dans master. Demain, plusieurs personnes (board partagé, ADR 0048 : profils, assignés) lanceront des agents sur le même dépôt. Il manque des réglages.
+  Contexte opérateur : seul sur un projet, la fusion automatique du board lui va. Sur elber (un dépôt privé), master part en prod : l équipe travaille sur develop et fait une PR develop → master ; il s interdit de fusionner dans master. Demain, plusieurs personnes (board partagé, ADR 0048 : profils, assignés) lanceront des agents sur le même dépôt. Il manque des réglages.
   
   Proposition de départ (validée en principe par l opérateur, à challenger) — un bloc « Fusion » par projet :
   1. Branche de travail : où vont les PR des cartes (défaut = branche par défaut du dépôt ; elber → develop), surchargeable par phase.
