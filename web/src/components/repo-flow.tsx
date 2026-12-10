@@ -6,7 +6,7 @@ import { flowName, type Flow } from "@/lib/flows";
 import { setStatus } from "@/lib/status";
 
 // The repo's default flow (ADR 0032) on the project page: the last fallback when neither a card nor its
-// phase names one. The same select as Settings (gate-control.tsx), one repo, one tap away from the roadmap.
+// phase names one. The same select as Settings (repo-defaults.tsx), one repo, one tap away from the roadmap.
 // The repo's current `flowId` rides on the repos list, so it is read once here rather than on every poll.
 export function RepoFlow({ repo, flows }: { repo: string; flows: Flow[] | null | undefined }) {
   const t = useT();

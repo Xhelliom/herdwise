@@ -14,11 +14,11 @@ import { ConnectionInfo } from "@/components/connection-info";
 import { McpSetupCard } from "@/components/mcp-setup";
 import { FollowUpsControl } from "@/components/follow-ups-control";
 import { HelpEntry } from "@/components/help-control";
-import { GateControl } from "@/components/gate-control";
 import { LanguageControl } from "@/components/language-control";
 import { FlowsControl } from "@/components/flows-control";
 import { TemplatesControl } from "@/components/templates-control";
 import { MaxAgentsControl } from "@/components/max-agents-control";
+import { SettingsHeading } from "@/components/settings-heading";
 import { Card } from "@/components/ui/card";
 import { NotifyPrefsControl } from "@/components/notify-prefs-control";
 import { PeersControl } from "@/components/peers-control";
@@ -185,10 +185,12 @@ export function SettingsRoute() {
 
         {tab === "agents" && (
           <>
+            <SettingsHeading>{t("settings.agents.limits")}</SettingsHeading>
             <MaxAgentsControl />
+            <SettingsHeading>{t("settings.agents.automations")}</SettingsHeading>
             <FollowUpsControl />
             <AutoHandoffControl />
-            <GateControl />
+            <SettingsHeading>{t("settings.agents.libraries")}</SettingsHeading>
             <TemplatesControl />
             <FlowsControl />
           </>
