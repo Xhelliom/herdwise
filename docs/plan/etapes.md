@@ -338,7 +338,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · premier lancement plus clair (launched)
 
-- **Premier lancement : retrouver l aide, des étapes qui sont des boutons, une erreur claire sans Claude Code** — working
+- **Premier lancement : retrouver l aide, des étapes qui sont des boutons, une erreur claire sans Claude Code** — done
 
   Retour de l opérateur après un vrai premier lancement (scripts/try-fresh-install.sh, base vide) :
   1. L aide s ouvre bien au premier lancement, mais un toucher à côté la ferme, et ensuite on ne sait pas où la retrouver. Voulu : tant que les premiers pas ne sont pas faits ni écartés, l accueil (web/src/components/home-dashboard.tsx) montre une carte « Premiers pas » bien visible qui rouvre l aide ; et à la première fermeture de l aide, une indication brève montre où elle se rouvre (le bouton d aide de l en-tête, web/src/components/help-control.tsx). La carte peut être écartée (« Masquer ») ; aucune boucle de poll.
@@ -346,10 +346,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   3. « Ask for help » sans Claude Code installé/connecté finit en « The operation timed out ». Voulu : un message qui dit la cause et quoi faire (« L agent d aide a besoin de Claude Code connecté sur cette machine : … »), en vérifiant avant de lancer si c est possible à peu de frais (bridge : launchAgent/agents disponibles), sinon en traduisant l échec. Ne jamais appeler agent.start directement.
   - i18n en/fr. Tests web (aide refermée → carte Premiers pas visible et la rouvre ; étapes = boutons). Fragment bump patch. Recette 2-3 étapes vérifiables avec scripts/try-fresh-install.sh, captures 412 px.
 
-  - [ ] Aide fermée : une carte Premiers pas sur l accueil la rouvre, écartable
-  - [ ] Chaque premier pas est une action avec un bouton, la coche n est qu un état
-  - [ ] Sans Claude Code, l agent d aide dit pourquoi et quoi faire, plus de timeout
-  - [ ] Tests web verts
+  - [x] Aide fermée : une carte Premiers pas sur l accueil la rouvre, écartable
+  - [x] Chaque premier pas est une action avec un bouton, la coche n est qu un état
+  - [x] Sans Claude Code, l agent d aide dit pourquoi et quoi faire, plus de timeout
+  - [x] Tests web verts
 
 ### Lot — Correctif · PR vide classée en décision (planned)
 
@@ -383,6 +383,20 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] Les terminaux finis des cartes terminées et les anciens leads sont retirés
   - [ ] Aucun terminal vivant ni shell de l opérateur touché
   - [ ] Tests bridge verts
+
+### Lot — Connaître · choisir le modèle en mode lecture (planned)
+
+- **Mode lecture : choisir le modèle par des boutons après /model** — backlog
+
+  En mode lecture d un fil d agent (téléphone), taper /model n affiche pas la liste des modèles : l opérateur doit passer en mode terminal, ouvrir le clavier et choisir aux flèches. Le mode lecture sait déjà transformer d autres menus de Claude Code en boutons (web/src/lib/harness/claude/prompt-select.ts, multi-select.ts, preview-select.ts, wizard.ts, et leurs blocs web/src/components/prompt-select-block.tsx etc.).
+  
+  Voulu : le sélecteur ouvert par /model (et, si la forme est la même, les autres sélecteurs à liste de Claude Code comme /effort ou /config simples) est reconnu et rendu en boutons dans le mode lecture : un toucher choisit le modèle (les touches sont envoyées au pane : flèches + Enter, grammaire de docs/reference/HERDR_API.md), le choix courant est marqué, « Annuler » envoie Escape. Capturer d abord l écran réel du sélecteur /model (hc read sur un pane de test) et écrire le test à partir de cette capture (comme prompt-select.test.ts). Si l écran change et n est plus reconnu, le mode lecture retombe sur l affichage actuel, sans rien casser. Le texte du pane reste rendu en nœuds texte (pas d innerHTML).
+  Fragment bump minor. Recette 2 étapes avec capture 412 px.
+
+  - [ ] Après /model en mode lecture, la liste des modèles s affiche en boutons
+  - [ ] Un toucher choisit le modèle, le courant est marqué, Annuler ferme
+  - [ ] Écran non reconnu : affichage actuel inchangé
+  - [ ] Tests web verts, écrits depuis une capture réelle
 
 ## Phase 72 — Travailler en équipe : branches et fusion
 
@@ -463,7 +477,7 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [x] Frontière autonomie / objectif expliquée
   - [x] Découpage en lots ordonné, fichiers nommés
 
-### Lot — Réglages · autonomie en un geste (planned, one at a time)
+### Lot — Réglages · autonomie en un geste (launched, one at a time)
 
 - **Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit** — backlog
   - after: Niveaux d autonomie : Manuel, Prudent, À fond en un geste
@@ -475,7 +489,7 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
   - [ ] L encart de permission est visible avant d allumer
   - [ ] Le plafond Agents simultanés est dit
   - [ ] Tests web verts
-- **Niveaux d autonomie : Manuel, Prudent, À fond en un geste** — backlog
+- **Niveaux d autonomie : Manuel, Prudent, À fond en un geste** — review
 
   Lot 1, carte 1 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) — lis-la (constat 1, § Proposition, tableau des libellés). Niveaux d autonomie Manuel / Prudent / À fond : web/src/lib/autonomy-level.ts (nouveau, pur : niveau ⇄ les quatre valeurs existantes, « Personnalisé » quand elles ne correspondent à aucun niveau, + test), web/src/components/autonomy-settings.tsx (sélecteur en tête, phrase du niveau, « Réglages fins » repliés dessous avec les nouveaux libellés), web/src/i18n/messages/orchestrator.ts (en/fr). Aucun réglage retiré, aucun changement bridge. Pars de main à jour : le lot A (bloc Fusion) touche peut-être le même composant. Fragment bump minor. Recette 2 étapes avec capture 412 px.
 
