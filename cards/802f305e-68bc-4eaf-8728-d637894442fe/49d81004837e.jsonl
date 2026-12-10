@@ -3,3 +3,9 @@
 {"v":1,"hlc":"1796727075032.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet","status":"backlog"},"ts":1796727071155}}
 {"v":1,"hlc":"1796727075033.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"5486e610-d5d4-470d-a70f-8832ff75fe25"}}
 {"v":1,"hlc":"1796916905660.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1796916915948.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/autonomie-ou-objectif-la-phrase-qui-tranche-et-l"}}
+{"v":1,"hlc":"1796916915949.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1796916915949.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1796916908924}}
+{"v":1,"hlc":"1796916915951.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1796916915951.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1796916913299}}
+{"v":1,"hlc":"1796916915951.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":2874},"ts":1796916913524}}
