@@ -9,19 +9,11 @@ import {
   boardErrorMessage,
   fetchAutonomy,
   fetchGoals,
-  fetchPlanExport,
-  fetchRepoIntegration,
   saveAutonomy,
-  setPlanExport,
-  setRepoIntegration,
   type Autonomy,
   type Goal,
-  type RepoIntegration,
 } from "@/lib/board";
 import { setStatus } from "@/lib/status";
-import { RepoModelSettings } from "@/components/repo-model-settings";
-import { KeptMcpSettings } from "@/components/kept-mcp-settings";
-import { MergePolicySettings } from "@/components/merge-policy-settings";
 import { autonomyLevel, LEVEL_NAME, LEVEL_PATCH, type AutonomyLevel } from "@/lib/autonomy-level";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +53,7 @@ function LaunchPermission() {
 
 // Typed in a local draft, saved when the field is left (or on Enter): typing « 12 » never saves 1, and
 // the field can be emptied. The draft stays until the save answers, so the old value never flashes back.
-function NumberField({
+export function NumberField({
   id,
   value,
   max,
@@ -109,14 +101,10 @@ const LEVELS = [
 export function AutonomySettings({ repo }: { repo: string }) {
   const t = useT();
   const [a, setA] = useState<Autonomy | null>(null);
-  const [integration, setIntegration] = useState<RepoIntegration | null>(null);
-  const [planExport, setPlanExportOn] = useState<boolean | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   useEffect(() => {
     const ac = new AbortController();
     setA(null);
-    setIntegration(null);
-    setPlanExportOn(null);
     setGoals([]);
     fetchGoals(repo, ac.signal)
       .then((r) => setGoals(r.goals))
@@ -124,38 +112,14 @@ export function AutonomySettings({ repo }: { repo: string }) {
     fetchAutonomy(repo, ac.signal)
       .then((r) => setA(r.autonomy))
       .catch(() => {});
-    fetchRepoIntegration(repo, ac.signal)
-      .then((r) => setIntegration(r.integration))
-      .catch(() => {});
-    fetchPlanExport(repo, ac.signal)
-      .then((r) => setPlanExportOn(r.enabled))
-      .catch(() => {});
     return () => ac.abort();
   }, [repo]);
 
   if (!a) return null;
 
-  async function save(patch: Partial<Pick<Autonomy, "enabled" | "maxChain" | "stopOnRed" | "startWhenIdle" | "maxRounds" | "maxLots">>) {
+  async function save(patch: Partial<Pick<Autonomy, "enabled" | "maxChain" | "stopOnRed" | "startWhenIdle" | "maxLots">>) {
     try {
       setA((await saveAutonomy(repo, patch)).autonomy);
-      setStatus(t("orch.autoSaved"), "success", 2000);
-    } catch (e) {
-      setStatus(boardErrorMessage(e), "error", null);
-    }
-  }
-
-  async function saveIntegration(mode: RepoIntegration) {
-    try {
-      setIntegration((await setRepoIntegration(repo, mode)).integration);
-      setStatus(t("orch.autoSaved"), "success", 2000);
-    } catch (e) {
-      setStatus(boardErrorMessage(e), "error", null);
-    }
-  }
-
-  async function savePlanExport(on: boolean) {
-    try {
-      setPlanExportOn((await setPlanExport(repo, on)).enabled);
       setStatus(t("orch.autoSaved"), "success", 2000);
     } catch (e) {
       setStatus(boardErrorMessage(e), "error", null);
@@ -231,37 +195,6 @@ export function AutonomySettings({ repo }: { repo: string }) {
             <p className="text-xs text-muted-foreground">{t("orch.autoRedHint")}</p>
           </div>
         </details>
-        {/* Not an autonomy bound: it holds on every run, autonomy on or off — hence never disabled. */}
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="auto-rounds">{t("orch.rounds")}</label>
-          <NumberField id="auto-rounds" value={a.maxRounds} max={15} onSave={(maxRounds) => save({ maxRounds })} />
-        </div>
-        <p className="text-xs text-muted-foreground">{t("orch.roundsHint")}</p>
-        {integration && (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <span>{t("orch.direct")}</span>
-              <Switch
-                checked={integration === "direct"}
-                onCheckedChange={(on) => void saveIntegration(on ? "direct" : "pr")}
-                aria-label={t("orch.direct")}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">{t("orch.directHint")}</p>
-          </>
-        )}
-        <MergePolicySettings repo={repo} />
-        {planExport !== null && (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <span>{t("orch.planExport")}</span>
-              <Switch checked={planExport} onCheckedChange={(on) => void savePlanExport(on)} aria-label={t("orch.planExport")} />
-            </div>
-            <p className="text-xs text-muted-foreground">{t("orch.planExportHint")}</p>
-          </>
-        )}
-        <RepoModelSettings repo={repo} />
-        <KeptMcpSettings repo={repo} />
       </div>
     </section>
   );

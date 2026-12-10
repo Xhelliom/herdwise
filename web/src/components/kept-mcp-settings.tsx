@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { FoldRow } from "@/components/fold-row";
 import { useT } from "@/i18n";
 import { boardErrorMessage, fetchKeptMcp, setKeptMcp, type KeptMcp } from "@/lib/board";
 import { setStatus } from "@/lib/status";
@@ -37,8 +38,8 @@ export function KeptMcpSettings({ repo }: { repo: string }) {
   }
 
   return (
+    <FoldRow title={t("project.keptShort")} value={t("project.keptCount", { count: s.kept.length, total: names.length })}>
     <div className="flex flex-col gap-1.5" role="group" aria-label={t("orch.keptMcp")}>
-      <span className="font-medium">{t("orch.keptMcp")}</span>
       {names.length ? (
         <div className="flex flex-wrap gap-1.5">
           {names.map((n) => {
@@ -64,5 +65,6 @@ export function KeptMcpSettings({ repo }: { repo: string }) {
       )}
       <p className="text-xs text-muted-foreground">{t("orch.keptMcpHint")}</p>
     </div>
+    </FoldRow>
   );
 }

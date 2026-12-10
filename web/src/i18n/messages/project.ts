@@ -4,6 +4,14 @@ import { defineMessages } from "../define";
 // `**bold**` in a message is rendered bold by `rich()` (lib/project-facts.ts).
 export const project = defineMessages({
   "project.title": { en: "Project", fr: "Projet" },
+  "project.sections.review": { en: "Review and merge", fr: "Relecture et fusion" },
+  "project.sections.agents": { en: "Project agents", fr: "Agents du projet" },
+  "project.sections.team": { en: "Team and machines", fr: "Équipe et machines" },
+  "project.gate": { en: "Gate", fr: "Barrière" },
+  "project.models": { en: "Models", fr: "Modèles" },
+  "project.models.orch": { en: "orchestrator", fr: "orchestrateur" },
+  "project.keptShort": { en: "Kept tools", fr: "Outils gardés" },
+  "project.keptCount": { en: "{count} of {total}", fr: "{count} sur {total}" },
   "project.merge": { en: "Merge", fr: "Fusion" },
   "project.mergeWork": { en: "Work branch", fr: "Branche de travail" },
   "project.mergeWorkSave": { en: "Save", fr: "Enregistrer" },
