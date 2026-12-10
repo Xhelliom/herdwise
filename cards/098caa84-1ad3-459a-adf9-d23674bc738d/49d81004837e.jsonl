@@ -2,3 +2,4 @@
 {"v":1,"hlc":"1796915031904.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"phase_id":"92107565-79b4-41dd-a4b6-8ee01bd71236"}}
 {"v":1,"hlc":"1796915031904.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Modèle de l orchestrateur : un réglage à part, qui tient aux relances","status":"backlog"},"ts":1796915025557}}
 {"v":1,"hlc":"1796915031906.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"098776f1-27bd-4577-8a28-e68dd30d44f1"}}
+{"v":1,"hlc":"1796917647360.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
