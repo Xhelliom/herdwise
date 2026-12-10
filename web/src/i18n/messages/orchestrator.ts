@@ -53,6 +53,7 @@ export const orchestrator = defineMessages({
   "orch.guardRed": { en: "Always: stop on red · validating a phase stays yours.", fr: "Toujours : arrêt au rouge · une phase se valide par toi." },
   "orch.guardNoRed": { en: "Validating a phase stays yours. Stop on red is off (Fine settings).", fr: "Une phase se valide par toi. L'arrêt au rouge est éteint (réglages fins)." },
   "orch.fine": { en: "Fine settings", fr: "Réglages fins" },
+  "orch.autoPermTitle": { en: "Claude Code rule to add (once)", fr: "Règle Claude Code à poser (une fois)" },
   "orch.autoPerm": {
     en: "For the orchestrator to launch without asking you in its pane, allow this in Claude Code:",
     fr: "Pour que l'orchestrateur lance sans te demander dans son pane, autorise ceci dans Claude Code :",
@@ -65,7 +66,7 @@ export const orchestrator = defineMessages({
   "orch.autoIdle": { en: "Also start when nothing is running", fr: "Démarrer aussi quand rien ne tourne" },
   "orch.autoIdleHint": { en: "Without waiting for a lot to end.", fr: "Sans attendre la fin d'un lot." },
   "orch.lots": { en: "Lots at once", fr: "Lots de front" },
-  "orch.lotsHint": { en: "How many lots stay open at once; also holds under an objective.", fr: "Combien de lots ouverts à la fois ; vaut aussi sous objectif." },
+  "orch.lotsHint": { en: "How many lots stay open at once; also holds under an objective. « Agents at once » (Settings → Agents) caps it too.", fr: "Combien de lots ouverts à la fois ; vaut aussi sous objectif. « Agents simultanés » (Réglages → Agents) le plafonne aussi." },
   "orch.autoChain": { en: "Stop after N lots in a row", fr: "S'arrêter après N lots à la suite" },
   "orch.autoUnlimited": { en: "Never", fr: "Jamais" },
   "orch.autoChainHint": { en: "It calls you once that many are done.", fr: "Il t'appelle une fois ce nombre atteint." },
@@ -110,7 +111,7 @@ export const orchestrator = defineMessages({
     en: "How many times the lead may send a card back to its worker before it comes to you (1 to 15). Applies to running cards from the next round.",
     fr: "Combien de fois le lead peut renvoyer une carte à son agent avant qu'elle te revienne (1 à 15). S'applique aux cartes en cours dès le prochain tour.",
   },
-  "orch.autoSaved": { en: "Autonomy saved.", fr: "Autonomie enregistrée." },
+  "orch.autoSaved": { en: "Saved.", fr: "Enregistré." },
   "orch.autoMissing": {
     en: "The autonomy settings could not be shown on this page.",
     fr: "Les réglages d'autonomie n'ont pas pu être affichés sur cette page.",

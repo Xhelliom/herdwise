@@ -34,7 +34,7 @@ describe("RepoSettingsRoute", () => {
     expect(await screen.findByRole("button", { name: /make test/ })).toBeInTheDocument();
   });
 
-  it("sets the rounds before calling me, autonomy off, within 1 to 15", async () => {
+  it("saves a number when its field is left, autonomy off, within 1 to 15", async () => {
     const sent: unknown[] = [];
     server.use(
       http.put("*/api/orchestrator/autonomy", async ({ request }) => {
@@ -49,11 +49,14 @@ describe("RepoSettingsRoute", () => {
     expect(input).toBeEnabled();
     await userEvent.clear(input);
     await userEvent.type(input, "16");
+    await userEvent.tab();
+    expect(input).toHaveValue(5); // out of range: back to the saved value
     await userEvent.clear(input);
-    await userEvent.type(input, "8");
-    await screen.findByDisplayValue("8");
-    // "1" then "8" are each sent; "16" and an empty field never are.
-    expect(sent).toEqual([{ repoPath: "/r/new", maxRounds: 1 }, { repoPath: "/r/new", maxRounds: 8 }]);
+    await userEvent.type(input, "12");
+    expect(sent).toEqual([]); // nothing per keystroke
+    await userEvent.tab();
+    await screen.findByDisplayValue("12");
+    expect(sent).toEqual([{ repoPath: "/r/new", maxRounds: 12 }]);
   });
 
   it("sets the four values in one tap, and says Custom for a mix that is no level", async () => {
