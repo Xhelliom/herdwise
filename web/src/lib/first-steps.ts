@@ -26,7 +26,27 @@ export interface FirstSteps {
   project: boolean;
   phone: boolean;
   orchestrator: boolean;
+  /** The first project, where « Start » leads; null without one. */
+  repo: string | null;
 }
+
+const HIDDEN_KEY = "herdwise:first-steps-hidden";
+/** The home's « First steps » card, put away by the operator or because all three are done. */
+export const stepsHidden = (): boolean => {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === "1";
+  } catch {
+    return true;
+  }
+};
+export const hideSteps = (): void => {
+  try {
+    localStorage.setItem(HIDDEN_KEY, "1");
+  } catch {
+    /* nothing to remember it with */
+  }
+};
+export const stepsDone = (s: FirstSteps): boolean => s.project && s.phone && s.orchestrator;
 
 /** A fresh install has no card and no listed project. Null when the bridge can't be read. */
 export async function readFirstSteps(): Promise<FirstSteps | null> {
@@ -39,6 +59,7 @@ export async function readFirstSteps(): Promise<FirstSteps | null> {
       project: projects.length > 0,
       phone: about.rows.some((r) => r.id === "push" && r.state === "ok"),
       orchestrator: orch.some(Boolean),
+      repo: projects[0] ?? null,
     };
   } catch {
     return null;

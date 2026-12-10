@@ -98,6 +98,36 @@ function claudeBin(): string | null {
   return claudeCandidates(homedir(), Bun.which("claude")).find(existsSync) ?? null;
 }
 
+export type ClaudeAuth = "ok" | "missing" | "loggedOut";
+
+/** `claude auth status`'s JSON. Anything unreadable (an older CLI) is "ok": never block on a guess. Pure. */
+export function parseAuth(out: string): ClaudeAuth {
+  try {
+    return (JSON.parse(out) as { loggedIn?: unknown }).loggedIn === false ? "loggedOut" : "ok";
+  } catch {
+    return "ok";
+  }
+}
+
+/** Whether a Claude agent can be launched here — asked before the help agent, which would otherwise hang. */
+export async function claudeAuth(): Promise<ClaudeAuth> {
+  // shortcut: a claude installed outside claudeCandidates (nvm) and off the service's PATH reads as
+  // missing; add its location there if one shows up.
+  const bin = claudeBin();
+  if (bin === null) return "missing";
+  try {
+    const proc = Bun.spawn([bin, "auth", "status", "--json"], { cwd: homedir(), stdout: "pipe", stderr: "ignore", stdin: "ignore" });
+    const timer = setTimeout(() => proc.kill(), 5_000);
+    try {
+      return parseAuth(await new Response(proc.stdout).text());
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return "ok";
+  }
+}
+
 /** Run the CLI. Separate from the parse so the test never spawns anything. */
 async function readUsage(): Promise<string | null> {
   const bin = claudeBin();
