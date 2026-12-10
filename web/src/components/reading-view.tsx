@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Clock, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { ChatMessageList, type ChatMessageListHandle } from "@/components/ui/chat/chat-message-list";
 import { FileLinksProvider } from "@/components/file-links";
@@ -7,11 +7,8 @@ import { TranscriptView } from "@/components/transcript-view";
 import { PromptPin } from "@/components/prompt-pin";
 import { pinFor, topTurn } from "@/lib/prompt-pin";
 import { ButtonsPaneContext } from "@/components/action-buttons";
-import { QuestionHeading } from "@/components/option-button";
-import { PromptSelectBlock } from "@/components/prompt-select-block";
-import { WizardBlock } from "@/components/wizard-block";
-import { PreviewSelectBlock, type PreviewBlockAction } from "@/components/preview-select-block";
-import { MultiSelectBlock } from "@/components/multi-select-block";
+import { DialogCard, QueuedMessages } from "@/components/pane-dialog";
+import type { PreviewBlockAction } from "@/components/preview-select-block";
 import type { MultiSelectIntent } from "@/lib/multi-select-action";
 import { fetchHistory, isApiErrorStatus } from "@/lib/api";
 import { addTickPull } from "@/lib/tick";
@@ -270,45 +267,16 @@ export function ReadingView({
               </FileLinksProvider>
             </ButtonsPaneContext.Provider>
           )}
-          {/* The open dialog, if any — same native card the mirror shows, at the tail of the
-              conversation. `question` isn't repeated for wizard/preview/multi-select (each block
-              carries its own heading); a single-choice prompt-select doesn't, because in the mirror
-              it stays visible in the raw scrollback just above (option-button.tsx), which reading
-              mode has none of — so it gets one added here. */}
-          {dialogBlock && (
-            <div className="pt-2">
-              {dialogBlock.kind === "prompt-select" && (
-                <QuestionHeading>{dialogBlock.prompt.question}</QuestionHeading>
-              )}
-              {dialogBlock.kind === "prompt-select" ? (
-                <PromptSelectBlock
-                  prompt={dialogBlock.prompt}
-                  disabled={dialogDisabled}
-                  onAction={(option) => onPromptAction?.(option, dialogBlock.prompt)}
-                  onFreeText={onFreeText && ((text) => onFreeText(text, dialogBlock.prompt))}
-                />
-              ) : dialogBlock.kind === "wizard" ? (
-                <WizardBlock
-                  wizard={dialogBlock.wizard}
-                  disabled={dialogDisabled}
-                  onAction={(keys) => onWizardAction?.(keys, dialogBlock.wizard)}
-                  onFreeText={onFreeText && ((text) => onFreeText(text, dialogBlock.wizard))}
-                />
-              ) : dialogBlock.kind === "preview-select" ? (
-                <PreviewSelectBlock
-                  preview={dialogBlock.preview}
-                  disabled={dialogDisabled}
-                  onAction={(action) => onPreviewAction?.(action, dialogBlock.preview)}
-                />
-              ) : dialogBlock.kind === "multi-select" ? (
-                <MultiSelectBlock
-                  multi={dialogBlock.multi}
-                  disabled={dialogDisabled}
-                  onAction={(action) => onMultiSelectAction?.(action, dialogBlock.multi)}
-                />
-              ) : null}
-            </div>
-          )}
+          {/* The open dialog, if any — same native card the mirror shows, at the tail of the conversation. */}
+          <DialogCard
+            block={dialogBlock}
+            disabled={dialogDisabled}
+            onPromptAction={onPromptAction}
+            onWizardAction={onWizardAction}
+            onFreeText={onFreeText}
+            onPreviewAction={onPreviewAction}
+            onMultiSelectAction={onMultiSelectAction}
+          />
           {/* A draft on the terminal's "❯" line is NOT repeated here: the composer's field
               offers it grey in both modes, so showing it a
               second time inside the conversation body was a duplicate, not a second piece of
@@ -319,29 +287,8 @@ export function ReadingView({
               {t("pane.reading.writing")}
             </div>
           )}
-          {/* The one state that never reaches the transcript at all if it's cleared (recalled, or
-              taken and answered) before the next poll. Inside the scroller, below "still writing",
-              so it auto-follows to the bottom with everything else. */}
-          {queued.length > 0 && (
-            // Folded: a queue of long messages would otherwise push the conversation off screen.
-            <details className="group mt-3 rounded-md border border-dashed bg-muted/30 px-3 py-2">
-              <summary className="flex cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-1.5 text-xs text-muted-foreground">
-                <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
-                <Clock className="size-3" />
-                {t("pane.reading.queue", { count: queued.length })}
-              </summary>
-              <div className="mt-1 space-y-1.5">
-                {queued.map((text, i) => (
-                  <div
-                    key={i}
-                    className="whitespace-pre-wrap break-words text-base text-muted-foreground"
-                  >
-                    {text}
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
+          {/* Inside the scroller, below "still writing", so it auto-follows to the bottom with everything else. */}
+          <QueuedMessages queued={queued} />
           </div>
         </ChatMessageList>
       </div>

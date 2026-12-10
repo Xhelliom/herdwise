@@ -28,10 +28,11 @@ import { usePendingConfirm } from "@/hooks/use-pending-confirm";
 import { isConnecting } from "@/lib/connection";
 import { closePane, fetchHistory, revealSecret, sendKeys } from "@/lib/api";
 import { BlockedScreenBanner } from "@/components/blocked-screen-banner";
-import { submitFreeText, type FreeTextModel } from "@/lib/free-text-action";
 import { boardErrorMessage, cardPath, handoffCard } from "@/lib/board";
 import { collectImages, openLightbox } from "@/lib/lightbox";
 import { setStatus } from "@/lib/status";
+import { useDialogActions } from "@/hooks/use-dialog-actions";
+import { findDialog } from "@/components/pane-dialog";
 import { ChatMessageList, type ChatMessageListHandle } from "@/components/ui/chat/chat-message-list";
 import { BottomSheet } from "@/components/ui/sheet";
 import { MigrateHcButton } from "@/components/migrate-hc-button";
@@ -63,22 +64,10 @@ import { ReadingView } from "@/components/reading-view";
 import { LastTurnButtons } from "@/components/last-turn-buttons";
 import { HC_SPACE, isHcAgent, isOrchestrator, placeOf } from "@/lib/agent-groups";
 import { nameOf } from "@/lib/agent-identity";
-import { submitPromptOption } from "@/lib/prompt-action";
-import { submitWizardKeys } from "@/lib/wizard-action";
-import { submitPreviewKeys, submitPreviewNote, submitPreviewOption } from "@/lib/preview-action";
-import { submitMultiSelectIntent, type MultiSelectIntent } from "@/lib/multi-select-action";
-import type { PreviewBlockAction } from "@/components/preview-select-block";
 import { canGrowRequestedLines, growRequestedLines, HISTORY_PAGE_SIZE } from "@/lib/loaders";
 import { historyPath, homePath, paneArtifactsPath, panePath, spacePath, zoomPath } from "@/lib/nav";
 import { isReadOnly } from "@/lib/types";
 import type { AgentView, BridgeStatus, DeviceAuth, TabView } from "@/lib/types";
-import type {
-  MultiSelectModel,
-  PreviewSelectModel,
-  PromptModel,
-  PromptOption,
-  WizardModel,
-} from "@/lib/blocks";
 
 interface AgentChatProps {
   paneId: string;
@@ -274,12 +263,7 @@ export function AgentChat({
   // mirror does (its own dialog probe is downstream of this one), so both need the model, not just
   // its presence.
   const dialogBlock = useMemo(
-    () =>
-      grammarsOn
-        ? (adapterFor(agent?.agent)?.buildBlocks(splitLines(parseAnsi(display))) ?? []).find(
-            (b) => b.kind !== "raw",
-          ) ?? null
-        : null,
+    () => (grammarsOn ? findDialog(display, agent?.agent) : null),
     [display, agent?.agent, grammarsOn],
   );
   const dialogPresent = dialogBlock !== null;
@@ -450,168 +434,22 @@ export function AgentChat({
     listRef.current?.scrollToBottom();
   };
 
-  // Tap a prompt-select option. This can type into a real terminal, so it runs the revision-based
-  // race guard first (fresh fetch → revision + re-derived-menu equality); only a clean match sends
-  // the option's keys. The guard checks against the FROZEN pair's revision — the menu the user
-  // tapped was derived from `shown.text`, so `shown.revision` is the revision of what they saw
-  // (the live `revision` prop may have advanced under a frozen mirror). A stale tap is discarded
-  // with a "menu changed" notice and a revalidate; a clean send snaps back to the tail so the
-  // result is visible. The free-text row has its own handler (handleFreeText).
-  const handlePromptAction = useCallback(
-    async (option: PromptOption, prompt: PromptModel) => {
-      if (readOnly) {
-        setStatus(tr("pane.readOnlyStatus"), "error");
-        return;
-      }
-      const result = await submitPromptOption({
-        paneId,
-        session,
-        requestedLines,
-        detectedRevision: shown.revision,
-        prompt,
-        option,
-      });
-      if (result.status === "sent") {
+  // Answering a dialog's buttons (hooks/use-dialog-actions.ts), against the FROZEN pair's revision: the
+  // menu the user tapped was derived from `shown.text`; the live `revision` may have advanced since.
+  const { handlePromptAction, handleFreeText, handleWizardAction, handlePreviewAction, handleMultiSelectAction } =
+    useDialogActions({
+      paneId,
+      session,
+      requestedLines,
+      revision: shown.revision,
+      readOnly,
+      revalidate: () => revalidator.revalidate(),
+      onSent: () => {
         setFollowing(true);
         revalidator.revalidate();
         listRef.current?.scrollToBottom();
-      } else if (result.status === "changed") {
-        setStatus(tr("pane.changed.menu"), "warn");
-        revalidator.revalidate();
-      } else {
-        setStatus(result.error || tr("pane.sendFailed"), "error");
-      }
-    },
-    [readOnly, paneId, session, requestedLines, shown.revision, revalidator, tr],
-  );
-
-  // Answer a dialog's "Type something." row: same guard, then digit → text → Enter.
-  const handleFreeText = useCallback(
-    async (text: string, model: FreeTextModel) => {
-      if (readOnly) {
-        setStatus(tr("pane.readOnlyStatus"), "error");
-        return;
-      }
-      const result = await submitFreeText({ paneId, session, requestedLines, detectedRevision: shown.revision, model, text });
-      if (result.status === "sent") {
-        setFollowing(true);
-        revalidator.revalidate();
-        listRef.current?.scrollToBottom();
-      } else if (result.status === "changed") {
-        setStatus(tr("pane.changed.menu"), "warn");
-        revalidator.revalidate();
-      } else {
-        setStatus(result.error || tr("pane.sendFailed"), "error");
-      }
-    },
-    [readOnly, paneId, session, requestedLines, shown.revision, revalidator, tr],
-  );
-
-  // Tap a wizard control (an option digit, step navigation, or the review step's submit/cancel).
-  // Same shape as handlePromptAction — the guard re-derives the wizard from a FRESH read and only
-  // a clean match sends the single keystroke (incremental round-trip; grammar/WIZARD_NOTES.md).
-  // gate: claude-only (see hasBlockGrammar) — wizard blocks only ever exist for a Claude pane
-  // (buildBlocks gates on ctx.agent), so this handler can't fire for other agents.
-  const handleWizardAction = useCallback(
-    async (keys: string[], wizard: WizardModel) => {
-      if (readOnly) {
-        setStatus(tr("pane.readOnlyStatus"), "error");
-        return;
-      }
-      const result = await submitWizardKeys({
-        paneId,
-        session,
-        requestedLines,
-        detectedRevision: shown.revision,
-        wizard,
-        keys,
-      });
-      if (result.status === "sent") {
-        setFollowing(true);
-        revalidator.revalidate();
-        listRef.current?.scrollToBottom();
-      } else if (result.status === "changed") {
-        setStatus(tr("pane.changed.wizard"), "warn");
-        revalidator.revalidate();
-      } else {
-        setStatus(result.error || tr("pane.sendFailed"), "error");
-      }
-    },
-    [readOnly, paneId, session, requestedLines, shown.revision, revalidator, tr],
-  );
-
-  // Tap a preview-dialog control (an option, the note add/edit/remove, or the wizard step nav).
-  // Same guard-first shape as the two handlers above, but the choreography behind an intent is
-  // MULTI-step (digit→verify→Enter; n→verify→type→Escape — see lib/preview-action.ts and
-  // grammar/NOTES_NOTES.md), so the handler dispatches on the intent kind.
-  // gate: claude-only (see hasBlockGrammar) — preview blocks only ever exist for a Claude pane.
-  const handlePreviewAction = useCallback(
-    async (action: PreviewBlockAction, preview: PreviewSelectModel) => {
-      if (readOnly) {
-        setStatus(tr("pane.readOnlyStatus"), "error");
-        return;
-      }
-      const base = {
-        paneId,
-        session,
-        requestedLines,
-        detectedRevision: shown.revision,
-        preview,
-      };
-      const result =
-        action.kind === "option"
-          ? await submitPreviewOption({ ...base, option: action.option })
-          : action.kind === "note"
-            ? await submitPreviewNote({ ...base, text: action.text })
-            : await submitPreviewKeys({ ...base, keys: action.keys });
-      if (result.status === "sent") {
-        if (action.kind === "note") setStatus(action.text ? tr("pane.note.saved") : tr("pane.note.removed"), "success");
-        setFollowing(true);
-        revalidator.revalidate();
-        listRef.current?.scrollToBottom();
-      } else if (result.status === "changed") {
-        setStatus(tr("pane.changed.dialog"), "warn");
-        revalidator.revalidate();
-      } else {
-        setStatus(result.error || tr("pane.sendFailed"), "error");
-        revalidator.revalidate();
-      }
-    },
-    [readOnly, paneId, session, requestedLines, shown.revision, revalidator, tr],
-  );
-
-  // Tap a multi-select control (toggle a checkbox, Submit, the "Chat about this" escape, or the
-  // review screen's confirm/cancel). Same guard-first shape as the wizard handler — the guard
-  // re-derives the dialog from a FRESH read; toggle sends one digit, Submit drives the closed-loop
-  // Down→Up→verify→Enter macro (see lib/multi-select-action.ts). gate: claude-only (multi-select
-  // blocks only ever exist for a Claude pane, buildBlocks gates on ctx.agent).
-  const handleMultiSelectAction = useCallback(
-    async (action: MultiSelectIntent, multi: MultiSelectModel) => {
-      if (readOnly) {
-        setStatus(tr("pane.readOnlyStatus"), "error");
-        return;
-      }
-      const result = await submitMultiSelectIntent({
-        paneId,
-        session,
-        requestedLines,
-        detectedRevision: shown.revision,
-        multi,
-        intent: action,
-      });
-      if (result.status === "sent") {
-        setFollowing(true);
-        revalidator.revalidate();
-        listRef.current?.scrollToBottom();
-      } else if (result.status === "changed") {
-        setStatus(tr("pane.changed.selection"), "warn");
-        revalidator.revalidate();
-      } else {
-        setStatus(result.error || tr("pane.sendFailed"), "error");
-      }
-    },
-    [readOnly, paneId, session, requestedLines, shown.revision, revalidator, tr],
-  );
+      },
+    });
 
   // NOTE: the composer is deliberately NOT auto-focused on open/switch — that would pop the Android
   // keyboard and cover the output. You read the pane first, then tap the input to type. (Explicit

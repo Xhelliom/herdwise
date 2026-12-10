@@ -129,7 +129,7 @@ describe("project loader, poll tick", () => {
     await load();
     urls = [];
     const tick = await load();
-    expect(paths()).toEqual(["/api/cards", "/api/orchestrator", "/api/pane/p1/history", "/api/phases", "/api/project/facts", "/api/runs"]);
+    expect(paths()).toEqual(["/api/cards", "/api/orchestrator", "/api/pane/p1", "/api/pane/p1/history", "/api/phases", "/api/project/facts", "/api/runs"]);
     expect(tick.roadmap?.revision).toBe(1);
     expect(tick.orchestratorMemory?.note).toBe("n1");
     expect(tick.templates).toEqual({ templates: [] });

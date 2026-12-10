@@ -402,7 +402,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · questions et attente dans la fenêtre de l orchestrateur (launched)
 
-- **Fenêtre de l orchestrateur : afficher ses questions en boutons et les messages en attente** — working
+- **Fenêtre de l orchestrateur : afficher ses questions en boutons et les messages en attente** — done
 
   Dans la fenêtre de l orchestrateur (web/src/components/orchestrator-panel.tsx : tiroir, plein écran, panneau grand écran), deux choses que le fil d un agent montre (web/src/components/reading-view.tsx) n apparaissent pas :
   1. Les questions à l écran du pane : oui/non, choix à liste, sélecteur /model, permission… Dans le fil d un agent elles sont rendues en boutons (blocs prompt-select, multi-select, preview-select, wizard — web/src/lib/harness/claude/, rendus via reading-view/ansi-output). Dans la fenêtre de l orchestrateur rien ne s affiche : l opérateur ne voit pas qu il attend une réponse et doit ouvrir le terminal.
@@ -411,14 +411,14 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   Voulu : la fenêtre de l orchestrateur affiche les deux, en réutilisant ce que reading-view fait déjà (extraire un morceau partagé plutôt que copier ; ou faire rendre le fil de l orchestrateur par le même composant si c est le plus simple — dire le choix dans la PR). Un toucher sur un bouton répond comme dans le fil d un agent. Pas de nouvelle boucle de poll : même tick (web/src/lib/tick.ts, addTickPull). Texte du pane en nœuds texte uniquement.
   Tests web : une question à l écran du pane de l orchestrateur → boutons dans le panneau ; un message en attente → visible. Fragment bump minor. Recette 2 étapes, capture 412 px.
 
-  - [ ] Une question à l écran de l orchestrateur s affiche en boutons dans sa fenêtre
-  - [ ] Un toucher y répond
-  - [ ] Les messages en attente sont visibles
-  - [ ] Code partagé avec le fil d un agent, tests web verts
+  - [x] Une question à l écran de l orchestrateur s affiche en boutons dans sa fenêtre
+  - [x] Un toucher y répond
+  - [x] Les messages en attente sont visibles
+  - [x] Code partagé avec le fil d un agent, tests web verts
 
-### Lot — Correctif · fusion et erreur 5xx de GitHub (planned)
+### Lot — Correctif · fusion et erreur 5xx de GitHub (launched)
 
-- **Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise** — backlog
+- **Fusion : une erreur 5xx de GitHub ne doit ni cacher une PR fusionnée ni bloquer la reprise** — review
 
   Le 10/12, un lot s est arrêté sur « PR not merged: merge refused: non-200 OK status code: 504 Gateway Timeout » alors que GitHub avait bien fusionné la PR (état MERGED relu une minute après). Deux défauts : 1) après un échec de la commande de fusion, le bridge ne relit pas l état de la PR — une PR déjà MERGED doit compter comme fusionnée (la carte passe à done, le lot continue) ; 2) une erreur réseau ou 5xx de GitHub à la fusion est classée « décision » (bridge/resume.ts), donc l orchestrateur ne peut pas reprendre : elle doit être mécanique, comme le « PR: » vide corrigé par la carte 05a11a46. Chercher où la fusion est faite (bridge/git.ts, bridge/integrate.ts, bridge/run.ts) ; garder « décision » pour les vrais refus (checks rouges, conflit, branche protégée). Tests bridge : fusion qui échoue en 504 puis état MERGED → done ; 504 puis état OPEN → arrêt mécanique reprenable par un pane. Fragment bump patch. Carte interne : pas de recette.
 
