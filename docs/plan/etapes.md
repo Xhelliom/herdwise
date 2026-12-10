@@ -336,9 +336,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Comportement par défaut de install.sh inchangé pour un vrai utilisateur
   - [x] shellcheck et tests verts
 
-### Lot — Connaître · premier lancement plus clair (planned)
+### Lot — Connaître · premier lancement plus clair (launched)
 
-- **Premier lancement : retrouver l aide, des étapes qui sont des boutons, une erreur claire sans Claude Code** — backlog
+- **Premier lancement : retrouver l aide, des étapes qui sont des boutons, une erreur claire sans Claude Code** — working
 
   Retour de l opérateur après un vrai premier lancement (scripts/try-fresh-install.sh, base vide) :
   1. L aide s ouvre bien au premier lancement, mais un toucher à côté la ferme, et ensuite on ne sait pas où la retrouver. Voulu : tant que les premiers pas ne sont pas faits ni écartés, l accueil (web/src/components/home-dashboard.tsx) montre une carte « Premiers pas » bien visible qui rouvre l aide ; et à la première fermeture de l aide, une indication brève montre où elle se rouvre (le bouton d aide de l en-tête, web/src/components/help-control.tsx). La carte peut être écartée (« Masquer ») ; aucune boucle de poll.
@@ -394,7 +394,7 @@ Un projet déclare sa branche de travail, ses branches protégées (jamais fusio
 
   Réflexion (carte explore, livrable = un document publié sur la carte + un projet d ADR), pas de code.
   
-  Contexte opérateur : seul sur un projet, la fusion automatique du board lui va. Sur elber (un dépôt privé), master part en prod : l équipe travaille sur develop et fait une PR develop → master ; il s interdit de fusionner dans master. Demain, plusieurs personnes (board partagé, ADR 0048 : profils, assignés) lanceront des agents sur le même dépôt. Il manque des réglages.
+  Contexte opérateur : seul sur un projet, la fusion automatique du board lui va. Sur elber (~/git/elber), master part en prod : l équipe travaille sur develop et fait une PR develop → master ; il s interdit de fusionner dans master. Demain, plusieurs personnes (board partagé, ADR 0048 : profils, assignés) lanceront des agents sur le même dépôt. Il manque des réglages.
   
   Proposition de départ (validée en principe par l opérateur, à challenger) — un bloc « Fusion » par projet :
   1. Branche de travail : où vont les PR des cartes (défaut = branche par défaut du dépôt ; elber → develop), surchargeable par phase.
@@ -497,11 +497,11 @@ Des réglages organisés et compréhensibles : des niveaux d autonomie ou des pr
 
 ### Lot — Réglages · le budget arrête tout (launched, one at a time)
 
-- **Objectif en pause pour budget : l autonomie s arrête aussi** — review
+- **Objectif en pause pour budget : l autonomie s arrête aussi** — done
 
   Décision de l opérateur (08/12) : un objectif mis en pause PARCE QUE son budget est atteint (lots au plus, % du quota, échéance) retient aussi l autonomie du projet : aucune fin de lot ni départ à vide ne lance de lot tant que l opérateur n a pas répondu (rouvrir l objectif, augmenter le budget, le fermer). Une pause demandée par l opérateur garde le comportement actuel (l autonomie reprend la main). Contexte : la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté), constat 3. Code : bridge/autonomy.ts (endOfLot, idleRefusal, ~l.65-93), bridge/autonomy.test.ts ; amender l ADR 0056 par une nouvelle ADR (ne pas réécrire 0056, voir .adr/README.md). Le refus donne une raison lisible (« budget de l objectif atteint »). Fragment bump patch. Recette 1 étape.
 
-  - [ ] Budget atteint : aucun lot ne part par l autonomie tant que l opérateur n a pas répondu
-  - [ ] Pause manuelle : comportement inchangé
-  - [ ] Nouvelle ADR qui amende 0056
-  - [ ] Tests bridge verts
+  - [x] Budget atteint : aucun lot ne part par l autonomie tant que l opérateur n a pas répondu
+  - [x] Pause manuelle : comportement inchangé
+  - [x] Nouvelle ADR qui amende 0056
+  - [x] Tests bridge verts
