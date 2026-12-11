@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -83,6 +83,23 @@ describe("the orchestrator's identity", () => {
     expect(p).toContain("tu ne pousses que tes questions");
     expect(p).toContain("/api/board/notify");
     expect(p).toContain('kind: "question"');
+  });
+});
+
+describe("startOrchestrator — trust", () => {
+  // CLAUDE_CONFIG_DIR is a temp dir in tests (test-preload.ts): never the real ~/.claude.json.
+  const trusted = (dir: string) => JSON.parse(readFileSync(join(process.env.CLAUDE_CONFIG_DIR!, ".claude.json"), "utf8")).projects?.[dir]?.hasTrustDialogAccepted;
+
+  it("trusts a fresh repo before launching Claude, on a start and on a renewal", async () => {
+    await startOrchestrator({ herdr: fakeHerdr().herdr, cfg, snapshot: () => snap(), wait: noWait }, "/g/fresh-start");
+    expect(trusted("/g/fresh-start")).toBe(true);
+    await startOrchestrator({ herdr: fakeHerdr().herdr, cfg, snapshot: () => snap(), wait: noWait }, "/g/fresh-renew", "old");
+    expect(trusted("/g/fresh-renew")).toBe(true);
+  });
+
+  it("leaves other agent kinds alone", async () => {
+    await startOrchestrator({ herdr: fakeHerdr().herdr, cfg: { boardAgentKind: "codex", boardCopilotKind: "" } as never, snapshot: () => snap(), wait: noWait }, "/g/codex-repo");
+    expect(trusted("/g/codex-repo")).toBeUndefined();
   });
 });
 

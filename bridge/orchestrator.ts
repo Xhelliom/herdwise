@@ -10,7 +10,7 @@
 import { basename } from "node:path";
 
 import { BUILTIN_ADAPTERS, type AgentAdapter } from "./adapters.ts";
-import { agentNameFor, launchAgent, promptAndConfirm } from "./cards.ts";
+import { agentNameFor, launchAgent, promptAndConfirm, trustFolder } from "./cards.ts";
 import { projectThreadKey, type BoardDb } from "./db.ts";
 import { projectMentionNotice, projectMentionOwed, recordProjectMentionTold, whileLaunching } from "./mention-wake.ts";
 import type { Config } from "./config.ts";
@@ -218,6 +218,8 @@ async function doStart(deps: OrchestratorDeps, repoPath: string, ignore?: string
   const shell = shellPane ?? snap.shellPanes.find((p) => spaceLabel(p) === label && samePath(p.cwd, repoPath))?.paneId;
   const paneId = shell ?? (await herdr.createWorkspace({ cwd: repoPath, label, show: orchestratorTab(repoPath) })).paneId;
   const kind = cfg.boardCopilotKind || cfg.boardAgentKind;
+  // A folder Claude Code doesn't know asks "Do you trust this folder?" and herdr refuses the prompt past it.
+  if (kind === "claude") trustFolder(repoPath);
   // A renewal (`ignore`) wants a fresh one; a plain start picks the last conversation back up.
   const prior = ignore === undefined && kind === "claude" && transcripts ? await priorOrchestrator(transcripts, repoPath) : null;
   const args = modelArgs?.(repoPath, kind) ?? [];
