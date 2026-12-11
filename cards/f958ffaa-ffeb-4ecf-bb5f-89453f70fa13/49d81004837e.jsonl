@@ -4,3 +4,6 @@
 {"v":1,"hlc":"1797018126698.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Orchestrateur : ne plus s arrêter sur « faites-vous confiance à ce dossier ? »","status":"backlog"},"ts":1797018122554}}
 {"v":1,"hlc":"1797018126698.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"4180b572-5bce-42a8-b512-1dbf404e4f63"}}
 {"v":1,"hlc":"1797018126681.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1797018132388.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/orchestrateur-ne-plus-s-arreter-sur-faites-vous"}}
+{"v":1,"hlc":"1797018132389.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1797018132389.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1797018131492}}
