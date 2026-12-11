@@ -9,6 +9,12 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [0.401.1] - 2026-12-11
+
+### Fixed
+
+- Starting or renewing an orchestrator in a folder Claude Code doesn't know no longer stops on "Do you trust this folder?". (242aac1)
+
 ## [0.401.0] - 2026-12-10
 
 ### Added

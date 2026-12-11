@@ -1,6 +1,6 @@
 id = "herdr.herdwise"
 name = "Herdwise"
-version = "0.401.0"
+version = "0.401.1"
 min_herdr_version = "0.7.0"
 description = "Talk to an orchestrator — even out loud — that plans your project in phases and batches while Herdr agents carry them out. Follow it all from your phone, across your machines, as a team."
 platforms = ["linux", "macos", "windows"]
