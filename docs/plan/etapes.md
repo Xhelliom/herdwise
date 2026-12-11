@@ -427,6 +427,18 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Les vrais refus restent des décisions
   - [x] Tests bridge verts
 
+### Lot — Correctif · confiance du dossier de l orchestrateur (launched)
+
+- **Orchestrateur : ne plus s arrêter sur « faites-vous confiance à ce dossier ? »** — done
+
+  Au premier démarrage d un orchestrateur dans un dossier que Claude Code ne connaît pas encore, Claude affiche « Do you trust this folder ? » (défaut « No, exit » depuis Claude Code 2.1.x). Herdr signale alors le pane « blocked » et refuse le prompt : l orchestrateur ne se lance pas, l opérateur doit répondre à la main. Cause lue dans le code : trustFolder(dir) (bridge/cards.ts:718, qui écrit hasTrustDialogAccepted dans ~/.claude.json) est appelé pour une carte (cards.ts:1025), le copilote (copilot.ts:1254), « Nouvel agent » (open-routes.ts:55), un pair (node.ts:425) et la réparation de mise à jour (update-repair.ts:46) — mais PAS par doStart() de bridge/orchestrator.ts (~l.200-225), que POST /api/orchestrator et le renouvellement (restartOrchestrator) appellent. L historique git ne montre aucun trustFolder dans orchestrator*.ts : ce n est pas une régression, l orchestrateur n a jamais été couvert.
+  
+  À faire : dans doStart, appeler trustFolder(repoPath) avant launchAgent quand kind === "claude" (même ligne que open-routes.ts:55). Test bridge : doStart sur un dépôt neuf marque le dossier de confiance dans un fichier de config de test (trustFolder prend le fichier en paramètre ; garder la logique pure/injectable — passer par OrchestratorDeps si besoin, sans écrire dans le vrai ~/.claude.json en test). Vérifier à la main avec le script d essai d installation vierge (scripts/try-fresh-install.sh) : « Démarrer l orchestrateur » sur un dossier neuf ne montre plus la question. Fragment bump patch. Carte interne : pas de recette.
+
+  - [x] Le démarrage de l orchestrateur marque le dossier de confiance pour Claude
+  - [x] Test bridge sur un dossier neuf, sans toucher au vrai ~/.claude.json
+  - [x] Démarrage et renouvellement couverts
+
 ## Phase 72 — Travailler en équipe : branches et fusion
 
 Un projet déclare sa branche de travail, ses branches protégées (jamais fusionnées par le board) et son mode de fusion (automatique seul, après relecture en équipe) ; la mise en prod reste un geste humain.
