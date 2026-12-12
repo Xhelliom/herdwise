@@ -1,7 +1,7 @@
 import type { CardView } from "./board";
 import { assignedToMe, cardPerson, mainEmail, matchesWho, personName } from "./identities";
 
-// ADR 0064: this pair's own email may be an alias of a `.collie/people.toml` person.
+// ADR 0064: this pair's own email may be an alias of a `.herdwise/people.toml` person.
 describe("identities — an alias is the same person", () => {
   const ids = {
     "/r/s": {

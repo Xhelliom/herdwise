@@ -1536,8 +1536,8 @@ type SharedKind = keyof typeof SHARED;
 const REVIEW_COLUMNS = { id: false, verdict: false, notes: false, todos: true, created_at: false } as const;
 const EVENT_COLUMNS = { type: false, payload: true, ts: false } as const;
 
-/** A card's journal lines that stay on this machine: sessions, handoffs, wrapups, pane notes, worktree paths, and the `@agent` marker (its `upTo` is a local event id). */
-const LOCAL_EVENT_SQL = "(type LIKE 'session.%' OR type LIKE 'handoff.%' OR type LIKE 'wrapup.%' OR type IN ('agent.notify', 'card.worktree', 'card.mention_told'))";
+/** A card's journal lines that stay on this machine: sessions, handoffs, wrapups, pane notes, worktree paths, a double launch this machine is half of, and the `@agent` marker (its `upTo` is a local event id). */
+const LOCAL_EVENT_SQL = "(type LIKE 'session.%' OR type LIKE 'handoff.%' OR type LIKE 'wrapup.%' OR type IN ('agent.notify', 'card.worktree', 'card.mention_told', 'card.double_launch'))";
 
 /** A JSON object of `cols` read from `row` (NEW, or a table alias) — only the changed ones when `changed`, NULL when none. */
 function fieldsSql(cols: Record<string, boolean>, changed: boolean, has: Set<string>, row = "NEW"): string {
@@ -3662,7 +3662,7 @@ export class BoardDb {
     if (email) this.peerIdentities.set(repo, email);
   }
 
-  /** repo → its `.collie/people.toml` roster, read by journal-sync on each fetch. Runtime: the file is the truth. */
+  /** repo → its `.herdwise/people.toml` roster, read by journal-sync on each fetch. Runtime: the file is the truth. */
   private readonly repoPeople = new Map<string, Person[]>();
 
   setRepoPeople(repo: string, people: Person[]): void {

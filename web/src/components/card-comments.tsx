@@ -24,7 +24,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 const typing = (before: string) => /(?:^|[\s(])@([\p{L}\p{N}_.+-]*)$/u.exec(before)?.[1] ?? null;
 
 /**
- * The members a `@query` may name (`.collie/people.toml` names, ADR 0064), me aside, each with the
+ * The members a `@query` may name (`.herdwise/people.toml` names, ADR 0064), me aside, each with the
  * handle to insert: the first name when no other member shares it, else the whole name run together,
  * the email only as a last resort — what the bridge resolves to that one person (comments.ts
  * `resolveMention`). Pure.

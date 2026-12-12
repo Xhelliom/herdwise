@@ -165,7 +165,7 @@ Any other key is refused, on `POST` and `PATCH` alike: `400 unknown field "descr
 
 Read-only, on a shared board (ADR 0048 §5): `createdBy` is the git `user.email` of the pair that created the card — derived by the bridge, never taken from a body (an agent's card too: `origin: agent`, `createdBy` = the machine's owner). `null` on an unshared repo and on cards older than the field. Both travel through the shared journal. `GET /api/cards` and `GET /api/cards/:id` also return `identities`: per shared repo, `{ me, people }` — this pair's `user.email` and every identity the repo knows (journal authors, creators, assignees); an unshared repo is absent. Each also carries `names`: `{ "<email>": { name, initials, email } }` for every email seen, aliases included — `email` is the person's main email — and `people` lists one main email per person. `me` stays this clone's raw `user.email`, which may be an alias: compare through `names[me].email`. `GET /api/cards` (both views) also returns `unread`: `{ "<card id>" | "repo:<path>": n }` — comments not written by this pair's person, past the last time a person (no `x-herdwise-pane`) read that thread here; local to this machine, never journaled. An agent's GET of a thread does not mark it read.
 
-Naming the members — a versioned `.collie/people.toml` at the repo root, read from the **default branch's tree** (commit it; a working-copy edit is not read) when the board is shared and on every journal fetch (about once a minute, even one that brings nothing); a failed read keeps the last roster:
+Naming the members — a versioned `.herdwise/people.toml` at the repo root, read from the **default branch's tree** (commit it; a working-copy edit is not read) when the board is shared and on every journal fetch (about once a minute, even one that brings nothing); a failed read keeps the last roster:
 
 ```toml
 [[people]]
@@ -350,7 +350,7 @@ Each card has a thread, shown on its page. On a shared repo it travels with the 
 this pair pushes within ~10 s of the write, each colleague's board fetches about once a minute. Not a
 chat channel: don't wait on a colleague's answer in a tight loop. The author is derived,
 never sent: this machine's git identity, marked `agent` (or `orchestrator`) when `x-herdwise-pane`
-is set — send it, or your comment reads as the operator's. `@name` in the text is a mention: resolved on `.collie/people.toml` (first name, name, initials, email) to the member's email in `mentions`, it pushes a note to that colleague's board until they open the card.
+is set — send it, or your comment reads as the operator's. `@name` in the text is a mention: resolved on `.herdwise/people.toml` (first name, name, initials, email) to the member's email in `mentions`, it pushes a note to that colleague's board until they open the card.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8788/api/cards/<id>/comments -H 'content-type: application/json' \

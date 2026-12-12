@@ -49,7 +49,7 @@ function install(repo: string, pairId: string, clock: { t: number }, git?: Journ
 }
 
 const state = (over: Partial<RepoSync> = {}): RepoSync => ({
-  busy: false, lastFetch: 0, lastSend: 0, refetch: false, offline: false, readOnly: null, rewritten: false, error: null, syncedAt: null, ...over,
+  busy: false, lastFetch: 0, lastSend: 0, refetch: false, offline: false, readOnly: null, rewritten: false, foreign: false, legacy: false, outdated: [], error: null, syncedAt: null, ...over,
 });
 
 describe("plan — the throttle, on an injected clock", () => {
@@ -71,6 +71,7 @@ describe("plan — the throttle, on an injected clock", () => {
     expect(plan(state({ offline: true }), SEND_EVERY_MS, 5)).toBeNull();
     expect(plan(state({ readOnly: "no" }), SEND_EVERY_MS, 5)).toBeNull();
     expect(plan(state({ rewritten: true }), SEND_EVERY_MS, 5)).toBeNull();
+    expect(plan(state({ foreign: true }), SEND_EVERY_MS, 5)).toBeNull();
     expect(plan(state({ offline: true }), FETCH_EVERY_MS, 5)).toEqual({ fetch: true });
   });
 });
@@ -287,7 +288,7 @@ describe("two installations, one bare remote", () => {
   });
 });
 
-describe("JournalSync — .collie/people.toml reaches identities (ADR 0064)", () => {
+describe("JournalSync — .herdwise/people.toml reaches identities (ADR 0064)", () => {
   const ROSTER = [{ email: "me@corp", name: "Me Main", aliases: ["me@t"] }];
   const fake = (people: () => Promise<typeof ROSTER>): JournalGit => ({
     receive: async () => ({ ok: true, entries: [] }),

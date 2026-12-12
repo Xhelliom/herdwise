@@ -5502,7 +5502,7 @@ describe("promptLanded", () => {
   });
 });
 
-describe("identities — .collie/people.toml (ADR 0064)", () => {
+describe("identities — .herdwise/people.toml (ADR 0064)", () => {
   it("names a listed email and folds its alias into one person", async () => {
     const store = db();
     store.setRepoShare("/r/shared", "origin");

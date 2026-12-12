@@ -10,7 +10,7 @@ import { setStatus } from "@/lib/status";
 
 // « Mon profil » (bridge/profile.ts): how colleagues on a shared board see me — name, initials, photo.
 // The photo is shrunk HERE to a small square before it leaves the device: the journal carries it to
-// every pair, so it must stay a thumbnail. `.collie/people.toml` still wins on the name if it lists me.
+// every pair, so it must stay a thumbnail. `.herdwise/people.toml` still wins on the name if it lists me.
 
 interface Profile {
   email: string | null;

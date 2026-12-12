@@ -20,6 +20,7 @@ import {
   receiveJournal,
   sendJournal,
   type JournalFailure,
+  type JournalRead,
 } from "./git.ts";
 import type { Hlc } from "./journal.ts";
 import { peopleOnDefaultBranch, type Person } from "./people.ts";
@@ -45,12 +46,18 @@ export interface RepoSync {
    * on the rewritten tree and drop from JOURNAL_REF the very lines the resend reads back.
    */
   rewritten: boolean;
+  /** The remote has a branch of the board's name that is no board: nothing is sent until a fetch finds it gone. */
+  foreign: boolean;
+  /** Transition (legacy-journal.ts): the old branch is on the remote — assumed so until a fetch says. */
+  legacy: boolean;
+  /** Transition: the other pairs still writing to the old branch — machines to update. */
+  outdated: string[];
   error: string | null;
   /** When a fetch or a push last got through — « Synchro il y a 40 s ». */
   syncedAt: number | null;
 }
 
-const fresh = (): RepoSync => ({ busy: false, lastFetch: -Infinity, lastSend: -Infinity, refetch: false, offline: false, readOnly: null, rewritten: false, error: null, syncedAt: null });
+const fresh = (): RepoSync => ({ busy: false, lastFetch: -Infinity, lastSend: -Infinity, refetch: false, offline: false, readOnly: null, rewritten: false, foreign: false, legacy: true, outdated: [], error: null, syncedAt: null });
 
 /**
  * What a repo's tick does: nothing, a send, or a fetch then a send. Pure, so the throttle is tested
@@ -60,13 +67,13 @@ const fresh = (): RepoSync => ({ busy: false, lastFetch: -Infinity, lastSend: -I
 export function plan(s: RepoSync, now: number, unsent: number): { fetch: boolean } | null {
   if (s.busy) return null;
   if (s.refetch || now - s.lastFetch >= FETCH_EVERY_MS) return { fetch: true };
-  if (unsent > 0 && !s.offline && !s.readOnly && !s.rewritten && now - s.lastSend >= SEND_EVERY_MS) return { fetch: false };
+  if (unsent > 0 && !s.offline && !s.readOnly && !s.rewritten && !s.foreign && now - s.lastSend >= SEND_EVERY_MS) return { fetch: false };
   return null;
 }
 
 /** The git half, injectable so the consumer is tested without a remote. */
 export interface JournalGit {
-  receive(repo: string, remote: string): Promise<{ ok: true; entries: JournalEntry[]; rewritten?: true } | JournalFailure>;
+  receive(repo: string, remote: string): Promise<JournalRead | JournalFailure>;
   send(repo: string, remote: string, pairId: string, outbox: JournalEntry[], message?: string): Promise<{ ok: true; pushed: boolean } | JournalFailure>;
   email(repo: string): Promise<string>;
   remotes(repo: string): Promise<string[]>;
@@ -74,7 +81,7 @@ export interface JournalGit {
   forget(repo: string): Promise<void>;
   /** Every line this pair wrote, read back from its own journal ref. */
   own(repo: string, pairId: string): Promise<JournalEntry[]>;
-  /** The repo's `.collie/people.toml` on its default branch (ADR 0064), empty when absent. */
+  /** The repo's `.herdwise/people.toml` on its default branch (ADR 0064), empty when absent. */
   people(repo: string): Promise<Person[]>;
 }
 
@@ -95,10 +102,10 @@ const states = new Map<string, RepoSync>();
 export function journalStatus(
   db: BoardDb,
   path: string,
-): { unsent: number; readOnly: string | null; offline: boolean; rewritten: boolean; error: string | null } | null {
+): { unsent: number; readOnly: string | null; offline: boolean; rewritten: boolean; foreign: boolean; outdated: boolean; error: string | null } | null {
   if (!db.repoShare(path)) return null;
   const s = states.get(path) ?? fresh();
-  return { unsent: db.journalUnsent(path), readOnly: s.readOnly, offline: s.offline, rewritten: s.rewritten, error: s.error };
+  return { unsent: db.journalUnsent(path), readOnly: s.readOnly, offline: s.offline, rewritten: s.rewritten, foreign: s.foreign, outdated: s.outdated.length > 0, error: s.error };
 }
 
 /**
@@ -121,6 +128,7 @@ export type Activation =
 
 /** How many pushes a claim tries while other pairs keep moving the branch under it. */
 const CLAIM_ATTEMPTS = 3;
+const REWRITTEN = "the remote's herdwise-board branch was rewritten — resend this pair's journal (project settings) before launching";
 const IN_FLIGHT = "a sync of this repo is in flight — try again in a moment";
 
 export class JournalSync {
@@ -155,7 +163,7 @@ export class JournalSync {
       if (!p) return { ok: false, error: IN_FLIGHT };
       await p;
     }
-    if (s.rewritten) return { ok: false, error: "the remote's collie-board branch was rewritten — resend this pair's journal (project settings) before launching" };
+    if (s.rewritten) return { ok: false, error: REWRITTEN };
     s.busy = true;
     const op = this.claimLoop(repo, remote, s, cardId, force)
       .catch((err): ClaimResult => ({ ok: false, error: (s.error = (err as Error).message) }))
@@ -165,32 +173,42 @@ export class JournalSync {
   }
 
   private async claimLoop(repo: string, remote: string, s: RepoSync, cardId: string, force: boolean): Promise<ClaimResult> {
-    for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
+    const settled = (): ClaimResult | null => {
       const card = this.db.getCard(cardId);
       if (!card || card.repoPath !== repo) return { ok: false, error: "card not found" };
       const held = force ? null : claimHolder(card, this.clock.pairId);
       if (held) return { ok: false, error: claimReason(held) };
       // Already this pair's, and on the remote: an applied claim is a pushed one.
-      if (!force && card.claim?.pair === this.clock.pairId) return { ok: true };
+      return !force && card.claim?.pair === this.clock.pairId ? { ok: true } : null;
+    };
+    for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
+      let done = settled();
+      if (done) return done;
+      // Another pair pushed first: read what it pushed, then look at the card again. In the transition,
+      // read before the first push too: an old machine's claim is on the old branch, where no push of
+      // ours is ever refused for it.
+      if (attempt > 0 || s.legacy) {
+        s.refetch = false;
+        s.lastFetch = this.now();
+        const r = await this.git.receive(repo, remote);
+        if (!r.ok) {
+          this.fail(s, r);
+          return { ok: false, offline: r.kind === "unreachable" ? true : undefined, error: r.error } as ClaimResult;
+        }
+        this.received(repo, s, r);
+        if (s.rewritten) return { ok: false, error: REWRITTEN };
+        await this.loadPeople(repo);
+        done = settled();
+        if (done) return done;
+      }
       if (!this.emails.has(repo)) await this.identity(repo);
       const entry = this.db.claimEntry(repo, cardId, this.clock, this.emails.get(repo)!);
-      if (await this.send(repo, remote, s, `collie-board: ${entry.event.by} claims ${cardId}`, undefined, [entry])) {
+      if (await this.send(repo, remote, s, `herdwise-board: ${entry.event.by} claims ${cardId}`, undefined, [entry])) {
         this.db.applyJournal(repo, [entry], this.clock);
         return { ok: true };
       }
       if (s.offline) return { ok: false, offline: true, error: s.error ?? "remote unreachable" };
       if (!s.refetch) return { ok: false, error: s.readOnly ?? s.error ?? "the claim could not be pushed" };
-      // Another pair pushed first: read what it pushed, then look at the card again.
-      s.refetch = false;
-      s.lastFetch = this.now();
-      const r = await this.git.receive(repo, remote);
-      if (!r.ok) {
-        this.fail(s, r);
-        return { ok: false, offline: r.kind === "unreachable" ? true : undefined, error: r.error } as ClaimResult;
-      }
-      if (r.rewritten) return { ok: false, error: "the remote's collie-board branch was rewritten — resend this pair's journal (project settings) before launching" };
-      if (r.entries.length > 0) this.db.applyJournal(repo, r.entries, this.clock);
-      await this.loadPeople(repo);
     }
     return { ok: false, error: "the shared board kept moving — the claim could not be pushed, try again" };
   }
@@ -221,7 +239,7 @@ export class JournalSync {
       const imported = this.db.importJournal(repo);
       // « Mon profil » saved before the share: the table is not a SHARED entity, so it is queued here.
       this.db.queueOwnProfile(repo);
-      const pushed = await this.send(repo, remote, s, `collie-board: import of ${imported} entities from ${this.clock.pairId}`);
+      const pushed = await this.send(repo, remote, s, `herdwise-board: import of ${imported} entities from ${this.clock.pairId}`);
       return { ok: true, backup: saved, existed: r.entries.length > 0, imported, pushed, error: s.error };
     } finally {
       s.busy = false;
@@ -288,17 +306,41 @@ export class JournalSync {
       if (!r.ok) return this.fail(s, r);
       s.offline = false;
       s.syncedAt = this.now();
-      if (r.rewritten) s.rewritten = true;
       // Unshared while the fetch was out: what it brought is no longer this repo's to apply.
       if (this.db.repoShare(repo) !== remote) return;
-      if (r.entries.length > 0) this.db.applyJournal(repo, r.entries, this.clock);
+      this.received(repo, s, r);
       await this.loadPeople(repo);
     }
     if (s.rewritten && !own) return;
     await this.send(repo, remote, s, undefined, own);
   }
 
-  /** The repo's `.collie/people.toml` roster (ADR 0064), on every fetch. A failed read keeps the last one and never stops the sync. */
+  /** Take in what a fetch brought: its lines, and what it says of the remote. */
+  private received(repo: string, s: RepoSync, r: JournalRead): void {
+    if (r.rewritten) s.rewritten = true;
+    s.foreign = false;
+    s.legacy = !!r.legacy;
+    s.outdated = (r.legacy?.outdated ?? []).filter((p) => p !== this.clock.pairId);
+    if (r.entries.length === 0) return;
+    this.noteDoubleClaims(s, r.entries);
+    this.db.applyJournal(repo, r.entries, this.clock);
+  }
+
+  /**
+   * Transition (ADR 0080): an old machine does not see this pair's claims, so it may launch a card
+   * already launched here. Written once on the card, which the bell tells.
+   */
+  private noteDoubleClaims(s: RepoSync, entries: JournalEntry[]): void {
+    for (const { entity, event } of entries) {
+      if (event.type !== "card.claimed" || !s.outdated.includes(String(event.fields.pair))) continue;
+      const card = this.db.getCard(entity.slice("cards/".length));
+      if (card?.claim?.pair !== this.clock.pairId || card.status === "done" || card.status === "archived") continue;
+      const told = this.db.listEventsOf(card.id, ["card.double_launch"]).some((e) => (e.payload as { claim?: unknown } | null)?.claim === event.hlc);
+      if (!told) this.db.recordEvent(card.id, "card.double_launch", { by: event.by, claim: event.hlc });
+    }
+  }
+
+  /** The repo's `.herdwise/people.toml` roster (ADR 0064), on every fetch. A failed read keeps the last one and never stops the sync. */
   private async loadPeople(repo: string): Promise<void> {
     const people = await this.git.people(repo).catch(() => null);
     if (people) this.db.setRepoPeople(repo, people);
@@ -335,6 +377,7 @@ export class JournalSync {
     // No retry loop: each case waits for a later tick, which plan() paces.
     if (f.kind === "rejected") s.refetch = true;
     else if (f.kind === "unreachable") s.offline = true;
+    else if (f.kind === "foreign") s.foreign = true;
     else if (f.kind === "denied") s.readOnly = `read-only: the remote refused this pair's push — ${f.error}`;
   }
 }

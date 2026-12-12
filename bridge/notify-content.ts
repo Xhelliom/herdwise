@@ -35,6 +35,7 @@ export type NotifyFact =
   | { kind: "lotDone"; cards: number; prs?: number[]; merged?: number; blocked?: { cause: HaltCause; title: string }[]; recipes?: number }
   | { kind: "goal"; reason: "half" | "spent" | "claimed" | "paused"; recipes?: number }
   | { kind: "mention"; who: string; thread?: boolean }
+  | { kind: "doubleLaunch"; who: string }
   | { kind: "manualMerge"; refused: boolean }
   | { kind: "resumed"; agents: number }
   | { kind: "lateCommits"; commits: number; base: string };
@@ -165,6 +166,8 @@ function say(a: NotifySubject, subtitle: string | null, lang: NotifyLang): [fact
     }
     case "mention":
       return [fr ? `${f.who} t'a mentionné` : `${f.who} mentioned you`, f.thread ? (fr ? "Ouvrir la discussion du projet" : "Open the project thread") : card];
+    case "doubleLaunch":
+      return [fr ? `carte lancée aussi par ${f.who}` : `card also started by ${f.who}`, fr ? `Arrêter l'un des deux${quoted}` : `Stop one of the two${quoted}`];
     case "manualMerge":
       return [
         fr ? "PR à merger à la main" : "PR to merge by hand",

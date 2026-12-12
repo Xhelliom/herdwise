@@ -183,10 +183,15 @@ tools (not read-only): `reply_to_agent`, `create_card`, `launch_lot`, `finish_ca
   [ADR 0049](../../.adr/0049-appairage-de-pairs-par-code-depuis-l-ui.md).
 - **No event sourcing.** State is the snapshot poll, as in Herdwise. Nothing to resync.
   A repo's board shared over git (opt-in, [ADR 0048](../../.adr/0048-board-partage-par-git-pair-a-pair-multi-utilisateur.md))
-  is the exception: an append-only journal on an orphan `collie-board` branch. **Protect that branch
+  is the exception: an append-only journal on an orphan `herdwise-board` branch. **Protect that branch
   on the remote** (GitHub: block deletion and force-pushes) — a force-push to an older state drops
   lines that only *Resend my journal*, in the project settings, puts back. What the journal exposes:
   [`SECURITY.md`](../../SECURITY.md#the-shared-boards-journal).
+  A board shared before the branch had this name moves by itself from `collie-board`, with its history.
+  Update every machine: one left behind is still read, but does not see what the others write, and the
+  project settings say so. Once they no longer do, delete the old branch yourself
+  (`git push <remote> --delete collie-board`) — Herdwise never does
+  ([ADR 0080](../../.adr/0080-la-branche-du-board-partage-s-appelle-herdwise-board.md)).
 - **No drag & drop as the primary verb.** Most transitions are automatic, and dragging on a phone is
   miserable. Dragging exists on the wide-screen board, only between the columns a human owns.
 - **No heuristic context gauge.** It could only produce a number that looks authoritative and isn't.

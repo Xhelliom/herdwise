@@ -154,7 +154,10 @@ door** — [ADR 0001](./.adr/0001-one-managed-front-door.md).
 
 - **The old names are read in one place.** `COLLIE_BOARD_*` and `x-collie-pane` are translated by
   `bridge/legacy-names.ts` (and `adopt_legacy_env` in the ctl script), nowhere else; formats keep their
-  name (DB, backup `kind`, journal refs) — [ADR 0076](./.adr/0076-collie-board-devient-herdwise-anciens-noms-acceptes.md).
+  name (DB, backup `kind`, local journal refs) — [ADR 0076](./.adr/0076-collie-board-devient-herdwise-anciens-noms-acceptes.md).
+  The shared board's branch is `herdwise-board`; the move from `collie-board` is all in
+  `bridge/legacy-journal.ts`, and that old branch is never deleted by the board —
+  [ADR 0080](./.adr/0080-la-branche-du-board-partage-s-appelle-herdwise-board.md).
 - **New behaviour goes in new files with a hook, not into `server.ts`/`index.ts`.** Those two are
   the files every card in flight fights over.
 - **No new poll loop.** Anything periodic hangs off `engine.onUpdate`. If it's expensive, throttle it
