@@ -10,6 +10,7 @@ import { useT } from "@/i18n";
 import { cardPath, fetchComments, postComment, type CardComment, type ThreadSync } from "@/lib/board";
 import { useThreadOnScreen } from "@/lib/unread";
 import { addTickPull } from "@/lib/tick";
+import { openLightbox } from "@/lib/lightbox";
 import { mainEmail, useIdentities, type RepoIdentities, localPart, personName } from "@/lib/identities";
 import { setStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -86,13 +87,29 @@ export function mentionedEmail(handle: string, ids: RepoIdentities | undefined):
   return hits.size === 1 ? [...hits][0]! : null;
 }
 
-type MessagePart = string | { id: string; label: string } | { mention: string };
+type MessagePart = string | { id: string; label: string } | { mention: string } | { image: string; alt: string };
 
-/** A comment's text, its cited cards and its `@mentions` cut out — the same grammar as the bridge's `mentionsOf`. Pure. */
+// SECURITY: the only address that ever becomes an <img> — a card's own raster deliverable. The name is
+// what the bridge's `sanitizeName` keeps, a space written as is or `%20`; no other `%`, no `/`, no leading dot.
+// A newline on either side goes with it: the image is already a block.
+const IMAGE = /\n?!\[([^\]\n]*)\]\((\/api\/cards\/[\w-]+\/deliverables\/[\w-](?:[\w. -]|%20)*\.(?:png|jpe?g|gif|webp))\)\n?/g;
+
+/** A comment's text, its images, its cited cards and its `@mentions` cut out — the same grammar as the bridge's `mentionsOf`. Pure. */
 export function messageParts(
   text: string,
   cards: { id: string; title: string }[] = [],
 ): MessagePart[] {
+  // Images first: a card title or an `@word` in a caption stays in the caption.
+  const out: MessagePart[] = [];
+  let at = 0;
+  for (const m of text.matchAll(IMAGE)) {
+    out.push(...wordParts(text.slice(at, m.index), cards), { image: m[2]!, alt: m[1]! });
+    at = m.index + m[0].length;
+  }
+  return [...out, ...wordParts(text.slice(at), cards)];
+}
+
+function wordParts(text: string, cards: { id: string; title: string }[]): MessagePart[] {
   return citations(text, cards).flatMap((part): MessagePart[] => {
     if (typeof part !== "string") return [part];
     const out: MessagePart[] = [];
@@ -108,12 +125,29 @@ export function messageParts(
   });
 }
 
+/** An image of a message, its caption under it; one that doesn't load leaves the caption. */
+function MessageImage({ src, alt, onOpen }: { src: string; alt: string; onOpen: () => void }) {
+  const [missing, setMissing] = useState(false);
+  const name = alt || src.split("/").pop()!;
+  return (
+    <span className="my-1 block">
+      {!missing && (
+        <button type="button" className="block max-w-full" onClick={onOpen}>
+          <img src={src} alt={name} onError={() => setMissing(true)} className="max-h-64 max-w-full rounded-lg object-contain" />
+        </button>
+      )}
+      {(alt || missing) && <span className="block text-xs opacity-70">{name}</span>}
+    </span>
+  );
+}
+
 /** How long ago, in the unit a reader takes in at a glance: « 40 s », « 3 min », « 2 h ». Pure. */
 export function agoShort(ts: number, now: number): string {
   const s = Math.max(0, Math.round((now - ts) / 1000));
   return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;
 }
 
+const openAt = (images: string[], index: number) => () => openLightbox(images, index);
 const dayKey = (ts: number) => new Date(ts).toDateString();
 const SERIES_MS = 10 * 60_000;
 
@@ -218,6 +252,9 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
               const newDay = !prev || dayKey(prev.ts) !== dayKey(c.ts);
               const first = newDay || author(prev!) !== author(c) || c.ts - prev!.ts > SERIES_MS;
               const me = mine(c);
+              const parts = messageParts(c.text, cards);
+              const images = parts.flatMap((p) => (typeof p !== "string" && "image" in p ? [p.image] : []));
+              let image = 0;
               return (
                 <Fragment key={c.id}>
                   {newDay && (
@@ -244,9 +281,11 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
                         )}
                       >
                         <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                          {messageParts(c.text, cards).map((part, j) =>
+                          {parts.map((part, j) =>
                             typeof part === "string" ? (
                               part
+                            ) : "image" in part ? (
+                              <MessageImage key={j} src={part.image} alt={part.alt} onOpen={openAt(images, image++)} />
                             ) : "mention" in part ? (
                               <span
                                 key={j}

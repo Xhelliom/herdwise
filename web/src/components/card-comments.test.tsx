@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { server } from "@/test/setup";
+import { closeLightbox, useLightbox } from "@/lib/lightbox";
 import { publishIdentities } from "@/lib/identities";
 import { MemoryRouter } from "react-router";
 import { CardComments, citations, mentionChoices, mentionedEmail, messageParts } from "./card-comments";
@@ -138,5 +139,62 @@ describe("CardComments", () => {
     expect(screen.queryByText("hello team")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Project discussion" }));
     await screen.findByText("hello team");
+  });
+
+  // Security first: only the exact deliverable form may ever become an <img>.
+  it.each([
+    "http://evil.test/a.png",
+    "https://evil.test/api/cards/c1/deliverables/a.png",
+    "//evil.test/api/cards/c1/deliverables/a.png",
+    "data:image/png;base64,AAAA",
+    "javascript:alert(1)",
+    "/api/uploads/a.png",
+    "/api/cards/c1/deliverables/a.svg",
+    "/api/cards/c1/deliverables/a.png?x=1",
+    "/api/cards/c1/deliverables/sub/a.png",
+    "/api/cards/c1/deliverables/../a.png",
+    "/api/cards/../deliverables/a.png",
+    "/api/cards/c1/deliverables/%2e%2e%2fa.png",
+    "/api/cards/c1/deliverables/%2E%2E/a.png",
+    "/api/cards/c1/deliverables/.a.png",
+    "/api/cards/c1/deliverables/a\\..\\b.png",
+  ])("images: %s stays text", (url) => {
+    const text = `![x](${url})`;
+    expect(messageParts(text).every((p) => typeof p === "string")).toBe(true);
+    expect(messageParts(text).join("")).toBe(text);
+  });
+
+  it("images: a deliverable is a part of its own, a card title in its caption included", () => {
+    const cards = [{ id: "k1", title: "Refonte du fil" }];
+    expect(messageParts("vu ![Refonte du fil](/api/cards/c1/deliverables/shot%201.webp) @agent Refonte du fil", cards)).toEqual([
+      "vu ",
+      { image: "/api/cards/c1/deliverables/shot%201.webp", alt: "Refonte du fil" },
+      " ",
+      { mention: "agent" },
+      " ",
+      { id: "k1", label: "Refonte du fil" },
+    ]);
+  });
+
+  it("images: the newlines around one add no blank line", () => {
+    const a = "/api/cards/c1/deliverables/a.png";
+    expect(messageParts(`vu :\n![a](${a})\n![b](${a})\nok`)).toEqual(["vu :", { image: a, alt: "a" }, { image: a, alt: "b" }, "ok"]);
+  });
+
+  it("images: shown in the bubble with their caption, open full screen together, a missing one keeps its caption", async () => {
+    const a = "/api/cards/c1/deliverables/a.png";
+    const b = "/api/cards/c1/deliverables/b.jpg";
+    server.use(http.get("/api/cards/c1/comments", () => HttpResponse.json({ comments: [c(1, `![avant](${a}) ![après](${b})`)] })));
+    render(<CardComments thread="/api/cards/c1/comments" repoPath={null} />);
+    const img = await screen.findByRole("img", { name: "après" });
+    expect(img.getAttribute("src")).toBe(b);
+    expect(screen.getByText("après")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "après" }));
+    const { result } = renderHook(() => useLightbox());
+    expect(result.current).toEqual({ images: [a, b], index: 1 });
+    act(() => closeLightbox());
+    fireEvent.error(img);
+    expect(screen.queryByRole("img", { name: "après" })).toBeNull();
+    expect(screen.getByText("après")).toBeTruthy();
   });
 });

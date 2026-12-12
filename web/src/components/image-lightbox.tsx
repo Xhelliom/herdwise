@@ -111,6 +111,13 @@ export function ImageLightbox({
       tabIndex={-1}
       onClose={onClose}
       aria-label={t("lightbox.label")}
+      // It may open over a sheet (a Radix modal), though mounted outside it: the sheet puts
+      // `pointer-events: none` on <body> and cancels wheel/touchmove outside itself at the document.
+      // `data-lightbox` is how ui/sheet.tsx knows a press or an Escape here is not its own.
+      data-lightbox
+      style={{ pointerEvents: "auto" }}
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
       // The UA stylesheet centres a dialog in a box; this one is the whole viewport.
       className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white outline-none backdrop:bg-black/80"
       // ← / → step a pane on a desktop keyboard. Touch needs nothing: the scroller IS the gesture.
