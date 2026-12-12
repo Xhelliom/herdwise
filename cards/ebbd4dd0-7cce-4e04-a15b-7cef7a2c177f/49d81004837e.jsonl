@@ -9,3 +9,7 @@
 {"v":1,"hlc":"1797067994492.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/board-partage-tous-les-projets-passent-sur-la-br"}}
 {"v":1,"hlc":"1797067994492.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
 {"v":1,"hlc":"1797067994504.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1797067988435}}
+{"v":1,"hlc":"1797068005516.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.template","payload":{"templateId":"4dd8307e-1607-49de-993e-5cda5698931c","name":"Implementer (Opus)","key":null,"kind":"claude","args":["--model","opus"],"model":"opus"},"ts":1797067995388}}
+{"v":1,"hlc":"1797068005523.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
+{"v":1,"hlc":"1797068005523.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1797067999595}}
+{"v":1,"hlc":"1797068005523.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":5907},"ts":1797067999960}}
