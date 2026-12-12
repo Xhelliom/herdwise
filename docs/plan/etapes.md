@@ -494,9 +494,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Un agent mentionné reçoit le chemin du fichier
   - [x] Routes documentées, refus testés, tests verts
 
-### Lot — Discussions · mise en forme (planned)
+### Lot — Discussions · mise en forme (launched)
 
-- **Discussions : gras, listes et code mis en forme** — backlog
+- **Discussions : gras, listes et code mis en forme** — review
   - after: Discussions : joindre une image, comme dans le fil d un agent
 
   Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), la mise en forme Markdown s affiche en texte brut : **gras**, listes à tirets, `code`. Les agents et l orchestrateur en écrivent souvent.
@@ -538,7 +538,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Partage · branche herdwise-board (launched)
 
-- **Board partagé : tous les projets passent sur la branche herdwise-board** — working
+- **Board partagé : tous les projets passent sur la branche herdwise-board** — done
 
   La branche du board partagé s appelle encore collie-board, l ancien nom du produit, et la liste des membres .collie/people.toml. L ADR 0076 les avait gardés pour ne pas couper les machines entre elles. Décision de l opérateur : un seul nom, herdwise-board, pour tous les projets, les anciens migrés — avant la 1.0, tant que peu de machines sont concernées.
   
@@ -559,11 +559,11 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Tests bridge avec un remote local et deux machines : projet neuf ; migration sans perte (mêmes cartes, mêmes messages) ; ancienne machine qui écrit pendant la transition ; migration simultanée ; remote injoignable ; lecture seule ; branche homonyme ; ancienne branche supprimée ensuite. Ne jamais lancer de migration sur un vrai remote pendant le travail. Fragment bump minor. Recette 2 étapes.
 
-  - [ ] Un projet déjà partagé migre sans perdre une ligne
-  - [ ] Ce qu une machine pas encore à jour écrit est toujours lu
-  - [ ] Un nouveau projet crée herdwise-board
-  - [ ] L ancienne branche n est jamais supprimée automatiquement
-  - [ ] ADR écrite, tests à deux machines verts
+  - [x] Un projet déjà partagé migre sans perdre une ligne
+  - [x] Ce qu une machine pas encore à jour écrit est toujours lu
+  - [x] Un nouveau projet crée herdwise-board
+  - [x] L ancienne branche n est jamais supprimée automatiquement
+  - [x] ADR écrite, tests à deux machines verts
 
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
