@@ -65,7 +65,7 @@ export function collectImages(entries: TranscriptEntry[]): string[] {
   return [...seen];
 }
 
-/** The filename shown for an image — none for a `data:` URL, whose tail is base64, not a name. Pure. */
+/** The filename shown for an image — none for a `data:` URL or a thread's image, whose tail is base64 or a hash, not a name. Pure. */
 export function imageName(image: string): string | null {
-  return image.startsWith("data:") ? null : (image.split("/").pop() ?? image);
+  return image.startsWith("data:") || image.startsWith("/api/project/images/") ? null : (image.split("/").pop() ?? image);
 }

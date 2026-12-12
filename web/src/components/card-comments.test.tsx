@@ -12,6 +12,8 @@ import { ProjectThreadButton } from "./project-thread";
 
 const c = (id: number, text: string, as = "person") => ({ id, ts: id, by: null, as, text, mentions: [] });
 
+const H = "a".repeat(64);
+
 describe("CardComments", () => {
   it("shows the thread in order, an agent's marked, and posts at the bottom", async () => {
     let sent: unknown = null;
@@ -158,6 +160,11 @@ describe("CardComments", () => {
     "/api/cards/c1/deliverables/%2E%2E/a.png",
     "/api/cards/c1/deliverables/.a.png",
     "/api/cards/c1/deliverables/a\\..\\b.png",
+    "/api/project/images/a.png",
+    `/api/project/images/${H}.svg`,
+    `/api/project/images/${H}.png?repo=/etc`,
+    `/api/project/images/../${H}.png`,
+    `https://evil.test/api/project/images/${H}.png`,
   ])("images: %s stays text", (url) => {
     const text = `![x](${url})`;
     expect(messageParts(text).every((p) => typeof p === "string")).toBe(true);

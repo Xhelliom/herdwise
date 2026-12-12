@@ -40,6 +40,7 @@ const PERSISTENCE: Record<string, string> = {
   "rollback.ts": "update-target in the plugin config dir, consumed and deleted by the next update — nothing to restore",
   "server.ts": "uploads/ under the state dir — walked by collectFiles",
   "snooze.ts": "state dir file — walked by collectFiles",
+  "thread-images.ts": "thread-images/<repo>/ under the state dir — walked by collectFiles",
   "update.ts": "state dir file — walked by collectFiles",
   "voice-persona.ts": "state dir file (voice-persona.json) — walked by collectFiles",
   "voice-preview.ts": "voice-previews/ under the state dir — a regenerable audio cache, skipped by collectFiles",

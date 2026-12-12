@@ -13,11 +13,13 @@ import type { PersonName } from "./people.ts";
 import { promptAndConfirm } from "./cards.ts";
 import { PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
 import { findOrchestrator } from "./orchestrator.ts";
+import { threadImageFiles, threadImagesIn } from "./thread-images.ts";
 
 export const MENTION_TOLD_EVENT = "card.mention_told";
 /** `@orchestrateur` in a project's thread: same marker, under `repo:<path>` — never journaled (no card behind the key). */
 export const PROJECT_MENTION_TOLD_EVENT = "project.mention_told";
 const SCAN_MS = 5_000;
+const MAX_NOTICE_IMAGES = 5;
 
 /**
  * Cards whose start (or pipeline step) has not typed its first prompt yet: the session is open before
@@ -47,6 +49,8 @@ export interface MentionTold {
 }
 export interface MentionDue extends MentionTold {
   from: string;
+  /** The images of the messages it covers (thread-images.ts names), newest last; absent when none. */
+  images?: string[];
 }
 
 /** A person, for the loop guard: written from the app. A POST with no `Origin` (curl, a script, an agent that forgot `x-herdwise-pane`) is not. */
@@ -73,7 +77,9 @@ export function mentionDue(comments: Comment[], told: MentionTold | null, handle
   const agentOnly = calls.every((c) => !byPerson(c));
   if (agentOnly && told?.agentOnly && !fresh.some(byPerson)) return null;
   const last = calls.reduce((a, b) => (b.id > a.id ? b : a));
-  return { upTo: Math.max(...fresh.map((c) => c.id)), agentOnly, from: authorLabel(last, names) };
+  // An image may come in its own message, before the call: all of them — the last few, in a notice typed in a terminal.
+  const images = [...new Set(fresh.flatMap((c) => threadImagesIn(c.text)))].slice(-MAX_NOTICE_IMAGES);
+  return { upTo: Math.max(...fresh.map((c) => c.id)), agentOnly, from: authorLabel(last, names), ...(images.length ? { images } : {}) };
 }
 
 /**
@@ -86,9 +92,12 @@ export function mentionDelivery(where: { open: boolean; held: boolean; status?: 
   return where.status === "idle" || where.status === "done" ? "send" : "wait";
 }
 
-export function mentionNotice(cardId: string, from: string): string {
+/** The images as files an agent opens: their paths on this machine. Empty when none is here. */
+const imagesNote = (files: string[]) => (files.length ? ` · images jointes, à ouvrir : ${files.join(" , ")}` : "");
+
+export function mentionNotice(cardId: string, from: string, files: string[] = []): string {
   // The header is what marks the answer `agent` — without it the loop guard would read a person.
-  return `[fil] ${from} t'a mentionné — lis le fil : GET /api/cards/${cardId}/comments · réponds-y : POST /api/cards/${cardId}/comments -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…"}`;
+  return `[fil] ${from} t'a mentionné — lis le fil : GET /api/cards/${cardId}/comments · réponds-y : POST /api/cards/${cardId}/comments -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…"}${imagesNote(files)}`;
 }
 
 type Db = Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities">;
@@ -105,9 +114,9 @@ export function recordMentionTold(db: Db, cardId: string, due: MentionDue): void
   db.recordEvent(cardId, MENTION_TOLD_EVENT, { upTo: due.upTo, agentOnly: due.agentOnly } satisfies MentionTold);
 }
 
-export function projectMentionNotice(repoPath: string, from: string): string {
+export function projectMentionNotice(repoPath: string, from: string, files: string[] = []): string {
   const url = `/api/project/comments?repo=${encodeURIComponent(repoPath)}`;
-  return `[fil projet] ${from} t'a mentionné — lis le fil : GET ${url} · réponds-y : POST ${url} -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…"}`;
+  return `[fil projet] ${from} t'a mentionné — lis le fil : GET ${url} · réponds-y : POST ${url} -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…"}${imagesNote(files)}`;
 }
 
 /** `@orchestrateur` owed in the repo's project thread, out of the journal. */
@@ -130,6 +139,7 @@ export class MentionWaker {
   constructor(
     private readonly db: BoardDb,
     private readonly herdr: Mux,
+    private readonly stateDir: string,
     private readonly now: () => number = Date.now,
     private readonly confirm: (herdr: Mux, paneId: string, text: string) => Promise<boolean> = promptAndConfirm,
   ) {}
@@ -147,7 +157,7 @@ export class MentionWaker {
       const status = snap.agents.find((a) => a.paneId === paneId)?.status;
       if (mentionDelivery({ open: true, held: !!this.db.getCard(cardId)?.held, status }) !== "send") continue;
       this.inFlight.add(cardId);
-      void this.confirm(this.herdr, paneId, mentionNotice(cardId, due.from))
+      void this.confirm(this.herdr, paneId, mentionNotice(cardId, due.from, threadImageFiles(this.stateDir, this.db.getCard(cardId)?.repoPath, due.images)))
         .then((ok) => ok && recordMentionTold(this.db, cardId, due))
         .catch((err) => console.warn(`[board] mention notice failed: ${(err as Error).message}`))
         .finally(() => this.inFlight.delete(cardId));
@@ -162,7 +172,7 @@ export class MentionWaker {
       const status = snap.agents.find((a) => a.paneId === paneId)?.status;
       if (mentionDelivery({ open: true, held: false, status }) !== "send") continue;
       this.inFlight.add(key);
-      void this.confirm(this.herdr, paneId, projectMentionNotice(repoPath, due.from))
+      void this.confirm(this.herdr, paneId, projectMentionNotice(repoPath, due.from, threadImageFiles(this.stateDir, repoPath, due.images)))
         .then((ok) => ok && recordProjectMentionTold(this.db, repoPath, due))
         .catch((err) => console.warn(`[board] project mention notice failed: ${(err as Error).message}`))
         .finally(() => this.inFlight.delete(key));

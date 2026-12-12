@@ -824,6 +824,18 @@ export const fetchComments = (thread: string, signal?: AbortSignal): Promise<{ c
 export const postComment = (thread: string, text: string): Promise<{ comment: CardComment | null; sync?: ThreadSync }> =>
   apiRequest(thread, { method: "POST", body: JSON.stringify({ text }) });
 
+const THREAD_IMAGES = "/api/project/images";
+/** Keep an image of a thread on the bridge; `url` is what the message carries, the same on every machine. */
+export const postThreadImage = (repo: string, file: File): Promise<{ url: string }> =>
+  apiRequest(
+    `${THREAD_IMAGES}?repo=${encodeURIComponent(repo)}&name=${encodeURIComponent(`image.${file.type.split("/")[1] ?? ""}`)}`,
+    { method: "POST", body: file, headers: { "content-type": file.type || "application/octet-stream" } },
+    60_000,
+  );
+export const isThreadImage = (url: string): boolean => url.startsWith(`${THREAD_IMAGES}/`);
+/** An image of a message, as this machine reads it: a thread's own says which repo, a deliverable needs nothing. */
+export const messageImageSrc = (url: string, repo: string | null): string => (isThreadImage(url) && repo ? `${url}?repo=${encodeURIComponent(repo)}` : url);
+
 /** How a deliverable opens, by extension — the bridge's own rule (bridge/deliverables.ts `servedAs`). Pure. */
 export function deliverableKind(name: string): "image" | "markdown" | "html" | "pdf" | "file" {
   const ext = name.toLowerCase().split(".").pop() ?? "";

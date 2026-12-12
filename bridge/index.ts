@@ -427,7 +427,7 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     const haltedWaker = new HaltedWaker(board, herdr);
     engine.onUpdate((snap) => haltedWaker.update(snap), "haltedWaker");
     // `@agent` in a card's thread: a notice to the card's agent at rest, never while the card is in hand.
-    const mentionWaker = new MentionWaker(board, herdr);
+    const mentionWaker = new MentionWaker(board, herdr, cfg.stateDir);
     engine.onUpdate((snap) => mentionWaker.update(snap), "mentionWaker");
     // …and of a lot's card whose agent stalls (blocked, idle or gone for 10 min) — once per episode;
     // any card « en cours » whose agent sat idle or frozen for 1 h is asked by the board itself.

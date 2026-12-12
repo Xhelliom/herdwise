@@ -461,6 +461,7 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "comments.placeholder": { en: "Comment… (@name to mention)", fr: "Commenter… (@nom pour mentionner)" },
   "comments.send": { en: "Send the comment", fr: "Envoyer le commentaire" },
   "comments.mentionList": { en: "Mention a member", fr: "Mentionner un membre" },
+  "comments.imageAbsent": { en: "image not arrived on this machine", fr: "image pas arrivée sur cette machine" },
   "comments.sent": { en: "sent", fr: "envoyé" },
   "comments.shared": { en: "shared", fr: "partagé" },
   "comments.retrying": { en: "not shared yet, trying again", fr: "pas encore partagé, nouvel essai" },

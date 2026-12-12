@@ -392,6 +392,24 @@ curl -s "http://127.0.0.1:8788/api/project/comments?repo=/abs/path/to/repo"   # 
 (`[fil projet] X t'a mentionné — lis le fil : GET …/project/comments?repo=…`), once it is at rest;
 with none running, the notice rides its next start's prompt. Same loop guard.
 
+### Images in a thread
+
+A message shows an image written `![caption](address)`, for two addresses only: a card's deliverable
+(`/api/cards/<id>/deliverables/<name>`, above) or a thread's own image, sent by the operator from the
+discussion box. That store is durable, one per repo, for the cards' threads and the project's:
+
+```bash
+curl -s -X POST "http://127.0.0.1:8788/api/project/images?repo=/abs/path/to/repo&name=shot.png" \
+  -H "x-herdwise-pane: ${HERDR_PANE_ID:-$HC_TERMINAL_ID}" --data-binary @shot.png   # → {url, name, size}
+curl -s "http://127.0.0.1:8788/api/project/images/<name>?repo=/abs/path/to/repo" -o shot.png
+```
+
+Put the returned `url` in the message **as is**, without `repo`: the path is this machine's own. To read
+an image of a thread, add `?repo=`. The name is the content's SHA-256, so the same image is kept once.
+png, jpg, gif, webp (415 otherwise, never SVG), 25 MB max (413), a repo the board does not know is a 403.
+The `@agent` / `@orchestrateur` notice ends with the local path of the images it covers (5 at most):
+open those files. On a shared repo the image itself does not travel yet: a GET is a 404 elsewhere.
+
 **With the MCP server**: `comment_project {repoPath, text}` and `read_project_thread {repoPath}` — the
 same routes, your pane relayed, so an agent's or the orchestrator's message is marked as such.
 

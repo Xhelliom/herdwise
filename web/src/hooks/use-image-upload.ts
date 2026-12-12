@@ -53,6 +53,8 @@ export interface UseImageUploadOptions {
   setText: Dispatch<SetStateAction<string>>;
   /** The draft's textarea — the token lands at its caret; without it, at the end. */
   inputRef?: RefObject<HTMLTextAreaElement | null>;
+  /** Where the file goes, and what stands in for its token when sent; default: the host's uploads, and its path. */
+  upload?: (file: File) => Promise<string>;
   /** Ran after a token lands — the composer re-focuses its input so the keyboard stays up. */
   onAppended?: () => void;
 }
@@ -76,7 +78,7 @@ export interface ImageUpload {
   images: AttachedImage[];
   /** Take an image's token back out of the draft. */
   remove(n: number): void;
-  /** What to send: the draft with every token replaced by its image's path, set off by spaces. */
+  /** What to send: the draft with every token replaced by its image's path (or what `upload` gave), set off by spaces. */
   expand(text: string): string;
   /** Upload one file and put its token in the draft — the preview's Attach. */
   uploadImage(file: File): Promise<void>;
@@ -94,6 +96,7 @@ export function useImageUpload({
   text,
   setText,
   inputRef,
+  upload,
   onAppended,
 }: UseImageUploadOptions): ImageUpload {
   const key = `${session ?? ""}|${paneId}`;
@@ -108,7 +111,7 @@ export function useImageUpload({
     setPending(null);
     setUploading(true);
     try {
-      const res = await api.uploadImage(paneId, file, session);
+      const res = upload ? { ok: true as const, path: await upload(file) } : await api.uploadImage(paneId, file, session);
       if (res.ok) {
         const url = await dataUrl(file);
         const n = Math.max(0, ...images.map((a) => a.n)) + 1;
