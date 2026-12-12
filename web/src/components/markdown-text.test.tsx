@@ -1,7 +1,68 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { MarkdownText } from "./markdown-text";
+import { docImageUrl } from "@/lib/docs";
+
+import { DocImageContext, MarkdownText } from "./markdown-text";
+
+// Images exist only inside a document (DocImageContext), and only as files of its repo: the app builds
+// the URL, so nothing a document says can make the phone fetch an outside address (ADR 0079).
+describe("MarkdownText — a document's images", () => {
+  const doc = (text: string) =>
+    render(
+      <DocImageContext.Provider value={(src) => docImageUrl("/r/app", "docs/plan/a.md", src)}>
+        <MarkdownText text={text} />
+      </DocImageContext.Provider>,
+    );
+
+  it.each([
+    "https://evil.test/x.png",
+    "http://evil.test/x.png",
+    "HTTPS://evil.test/x.png",
+    "//evil.test/x.png",
+    "/etc/x.png",
+    "\\\\evil.test\\x.png",
+    "data:image/png;base64,AAAA.png",
+    "javascript:alert/x.png",
+    "file:///etc/x.png",
+    "../img/x.svg",
+    "../../../x.png",
+    "%2e%2e/%2e%2e/%2e%2e/x.png",
+    "%68ttps:x.png",
+    "%zz.png",
+  ])("never makes an image of %s: its text stays", (src) => {
+    const { container } = doc(`before ![alt](${src}) after`);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container).toHaveTextContent("alt");
+    expect(container).toHaveTextContent(/^before !.* after$/);
+  });
+
+  it.each([
+    ["../img/a.png", "docs/img/a.png"],
+    ["./b.JPG", "docs/plan/b.JPG"],
+    ["c.webp", "docs/plan/c.webp"],
+    ["vue%20d'%C3%A9t%C3%A9.png", "docs/plan/vue d'été.png"],
+  ])("shows %s from the repo, resolved against the document's folder", (src, path) => {
+    doc(`see ![The board](${src})`);
+    const img = screen.getByRole("img", { name: "The board" });
+    expect(img).toHaveAttribute("src", `/api/docs/image?repo=%2Fr%2Fapp&path=${encodeURIComponent(path)}`);
+    expect(img).toHaveClass("max-w-full");
+  });
+
+  it("keeps the alt as text, and shows it when the image fails", () => {
+    const { container } = doc('![<b onload="x()">bold</b>](a.png)\n\nstill here');
+    fireEvent.error(screen.getByRole("img"));
+    expect(container.querySelector("img, b")).toBeNull();
+    expect(screen.getByText('<b onload="x()">bold</b>')).toBeInTheDocument();
+    expect(screen.getByText("still here")).toBeInTheDocument();
+  });
+
+  it("outside a document, the same Markdown stays text", () => {
+    const { container } = render(<MarkdownText text="![alt](a.png)" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container).toHaveTextContent("![alt](a.png)");
+  });
+});
 
 // Copy button on transcript code blocks (UI_AUDIT §6.4) — the AST's block.text is already the exact
 // string to copy, so the only real behavior to pin is the secure-context gate (disabled, not hidden,

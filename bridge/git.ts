@@ -71,32 +71,30 @@ export interface GitRunner {
   (args: string[], cwd: string, stdin?: string): Promise<{ ok: boolean; stdout: string; stderr: string }>;
 }
 
-/** The real runner. Injectable so every parser below is testable without a repo on disk. */
-export const runGit: GitRunner = async (args, cwd, stdin) => {
+/** The environment every git call runs under. */
+function gitEnv(): Record<string, string | undefined> {
   // Git locates its directory from the ENVIRONMENT before it looks at the `cwd` below — and git
   // exports GIT_DIR to its hooks, so a bridge started under one (or any parent leaking these)
   // would run every card operation on the wrong repository. Drop the locating vars outright.
   const childEnv: Record<string, string | undefined> = { ...process.env };
   for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_INDEX_FILE"]) delete childEnv[key];
+  // A git subprocess must never wait on a credential prompt or a pager — both hang forever
+  // under a service with no tty.
+  //
+  // LC_ALL=C because we READ these messages. git is localised, and on a French system a conflict
+  // announces itself as "CONFLIT", which the merge path's `/conflict/i` silently missed — so a
+  // conflict was reported as a generic git failure, with no offer to hand it to the agent. Every
+  // parser here now sees the same English git the tests do.
+  return { ...childEnv, GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat", PAGER: "cat", LC_ALL: "C", LANG: "C" };
+}
+
+/** The real runner. Injectable so every parser below is testable without a repo on disk. */
+export const runGit: GitRunner = async (args, cwd, stdin) => {
   const cap = args[0] === "push" ? PUSH_TIMEOUT_MS : args[0] === "fetch" ? NETWORK_TIMEOUT_MS : GIT_TIMEOUT_MS;
   return spawnCapped(["git", ...args], cap, args[0] === "push" || args[0] === "fetch", {
     cwd,
     stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
-    // A git subprocess must never wait on a credential prompt or a pager — both hang forever
-    // under a service with no tty.
-    //
-    // LC_ALL=C because we READ these messages. git is localised, and on a French system a conflict
-    // announces itself as "CONFLIT", which the merge path's `/conflict/i` silently missed — so a
-    // conflict was reported as a generic git failure, with no offer to hand it to the agent. Every
-    // parser here now sees the same English git the tests do.
-    env: {
-      ...childEnv,
-      GIT_TERMINAL_PROMPT: "0",
-      GIT_PAGER: "cat",
-      PAGER: "cat",
-      LC_ALL: "C",
-      LANG: "C",
-    },
+    env: gitEnv(),
   });
 };
 
@@ -416,6 +414,20 @@ export async function pagesOnRef(repoPath: string, ref: string, git: GitRunner =
   return r.ok ? parsePageTree(r.stdout) : [];
 }
 
+/** The regular file at `path` in `ref`'s tree; a symlink, a folder or an absent path is null. `path` is already validated. */
+export async function blobOnRef(repoPath: string, ref: string, path: string, git: GitRunner = runGit): Promise<{ sha: string; size: number } | null> {
+  const ls = await git(["ls-tree", "-z", "-l", "--full-tree", ref, "--", path], repoPath);
+  const m = ls.ok ? /^(?:100644|100755) blob ([0-9a-f]+) +(\d+)\t(.+)$/s.exec(ls.stdout.split("\0")[0] ?? "") : null;
+  return m && m[3] === path ? { sha: m[1]!, size: Number(m[2]) } : null;
+}
+
+/** A blob's exact bytes — {@link runGit} decodes to text, which mangles an image. Null when git fails. */
+export async function blobBytes(repoPath: string, sha: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const proc = Bun.spawn(["git", "cat-file", "blob", sha], { cwd: repoPath, env: gitEnv(), stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: GIT_TIMEOUT_MS });
+  const [bytes, code] = await Promise.all([new Response(proc.stdout).bytes(), proc.exited]);
+  return code === 0 ? bytes : null;
+}
+
 /** One doc's text on `ref`: its blob found by `ls-tree … -- <path>`, then `cat-file`. Null: bad path or absent. */
 export async function readDocOnRef(
   repoPath: string,
@@ -425,12 +437,11 @@ export async function readDocOnRef(
   ext: RegExp = /\.md$/i,
 ): Promise<{ text: string; truncated: boolean } | null> {
   if (!isSafeDocPath(path, ext)) return null;
-  const ls = await git(["ls-tree", "-z", "-l", "--full-tree", ref, "--", path], repoPath);
-  const m = ls.ok ? /^(?:100644|100755) blob ([0-9a-f]+) +(\d+)\t(.+)$/s.exec(ls.stdout.split("\0")[0] ?? "") : null;
-  if (!m || m[3] !== path) return null;
-  const blob = await git(["cat-file", "blob", m[1]!], repoPath);
+  const found = await blobOnRef(repoPath, ref, path, git);
+  if (!found) return null;
+  const blob = await git(["cat-file", "blob", found.sha], repoPath);
   if (!blob.ok) return null;
-  const truncated = Number(m[2]) > MAX_DIFF_BYTES;
+  const truncated = found.size > MAX_DIFF_BYTES;
   return { text: truncated ? blob.stdout.slice(0, MAX_DIFF_BYTES) : blob.stdout, truncated };
 }
 

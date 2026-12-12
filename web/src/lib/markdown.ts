@@ -8,7 +8,9 @@
 // no dependency to a phone bundle that currently has seven.
 //
 // SCOPE. The subset agents actually emit: headings, fenced code, lists, blockquotes, rules,
-// paragraphs, GFM tables; inline bold/italic/code/links. Not images, not HTML passthrough.
+// paragraphs, GFM tables; inline bold/italic/code/links. Not HTML passthrough. An image is parsed only
+// when it names a raster file by relative path, and drawn only inside a document (ADR 0079): any
+// other image — an outside URL, `data:`, SVG — is not one here, and reads as it always did.
 //
 // TABLES. Agents emit them constantly (a comparison, a file/status matrix), and as literal text they
 // were the single worst thing on this screen: a phone re-wraps every `| a | b |` line mid-cell, so the
@@ -35,7 +37,9 @@ export type MdSpan =
   | { kind: "bold"; spans: MdSpan[] }
   | { kind: "italic"; spans: MdSpan[] }
   /** `href` is already scheme-checked; anything unsafe never becomes a link (see `safeHref`). */
-  | { kind: "link"; href: string; spans: MdSpan[] };
+  | { kind: "link"; href: string; spans: MdSpan[] }
+  /** `src` as written: a relative path, never a URL. The renderer resolves it, or shows `![alt](src)`. */
+  | { kind: "image"; alt: string; src: string };
 
 export type MdBlock =
   | { kind: "heading"; level: number; spans: MdSpan[] }
@@ -83,8 +87,10 @@ const INLINE_RE = new RegExp(
     "\\*\\*(\\S(?:[^\\n]*?\\S)?)\\*\\*", // 3    bold
     "\\*(\\S(?:[^\\n*]*?\\S)?)\\*", // 4    italic
     "\\[([^\\]\\n]*)\\]\\(([^)\\s]+)\\)", // 5,6  link
+    // 7,8  image: no `:` (so no scheme), no leading `/`, no `\`, a raster extension
+    "!\\[([^\\]\\n]*)\\]\\(([^)\\s:?#\\\\/][^)\\s:?#\\\\]*\\.(?:png|jpe?g|gif|webp))\\)",
   ].join("|"),
-  "g",
+  "gi",
 );
 
 // Emphasis nests, so parsing recurses into each body. Every level strips at least one delimiter pair,
@@ -106,7 +112,7 @@ export function parseInline(text: string, depth = 0): MdSpan[] {
 
   // A fresh regex per call: INLINE_RE is stateful (`g`), and recursion would otherwise clobber the
   // parent's lastIndex mid-scan.
-  const re = new RegExp(INLINE_RE.source, "g");
+  const re = new RegExp(INLINE_RE);
   let last = 0;
   let m: RegExpExecArray | null;
 
@@ -120,7 +126,7 @@ export function parseInline(text: string, depth = 0): MdSpan[] {
       // An unsafe target keeps its literal Markdown, so nothing silently disappears from the text.
       if (href) push({ kind: "link", href, spans: parseInline(m[5] || href, depth + 1) });
       else push({ kind: "text", text: m[0] });
-    }
+    } else if (m[7] !== undefined && m[8] !== undefined) push({ kind: "image", alt: m[7], src: m[8] });
     last = m.index + m[0].length;
   }
   push({ kind: "text", text: text.slice(last) });

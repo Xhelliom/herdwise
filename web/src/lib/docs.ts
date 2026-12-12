@@ -145,6 +145,17 @@ export function resolveDocLink(from: string, href: string): string | null {
   return parts.length > 0 ? parts.join("/") : null;
 }
 
+/** The bridge URL of the image a document of `repo` names by relative path, or null when it climbs out of the repo. Pure. */
+export function docImageUrl(repo: string, from: string, src: string): string | null {
+  let path: string | null;
+  try {
+    path = resolveDocLink(from, decodeURIComponent(src)); // a space is written %20 in Markdown
+  } catch {
+    return null; // a malformed %-escape
+  }
+  return path && `/api/docs/image?${q(repo)}&path=${encodeURIComponent(path)}`;
+}
+
 /** A doc kept by the search: its title or path holds the query, or the bridge found it in the text. Pure. */
 export const docMatches = (d: DocEntry, query: string, inText: ReadonlySet<string>): boolean => {
   const needle = query.trim().toLowerCase();

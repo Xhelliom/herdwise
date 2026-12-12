@@ -464,6 +464,9 @@ files a card (the file + what to change) and the agent that takes it opens the P
   docs up to standard” files a card: the agent asks first (an open decision with the card's `cardId`), then
   proposes a mapping by PR — nothing moved or deleted outside one.
 - `GET /api/docs/file?repo=<path>&path=<repo-relative .md>` — `{ path, text, truncated }`; 404 when absent.
+- `GET /api/docs/image?repo=<path>&path=<repo-relative image>` — the image's bytes, from the same tree: png, jpg,
+  jpeg, gif or webp (anything else, SVG included, is 415), 25 MB max (413), 400 on a path that leaves the repo.
+  The Documents tab shows `![alt](relative/path.png)` this way; an outside URL is never loaded.
 - `GET /api/docs/search?repo=<path>&q=<text>` — `{ paths }` whose text contains `q` (case-insensitive).
 - `GET /api/docs/pages?repo=<path>` — `{ ref, pages:[{name,size}] }`: the custom pages (below).
 - `GET /api/docs/page?repo=<path>&name=<name>` — that page's HTML, scrubbed, under its own sandbox CSP.
