@@ -76,6 +76,8 @@
 - **Refonte des notifications** — validated 2026-12-05, 6 steps
 - **Revue avant publication** — validated 2026-12-05, 4 steps
 - **Prêt à montrer** — validated 2026-12-06, 22 steps
+- **Travailler en équipe : branches et fusion** — validated 2026-12-12, 3 steps
+- **Réglages clairs et autonomie en un geste** — validated 2026-12-12, 9 steps
 
 ## Phase 71 — Faire connaître Herdwise
 
@@ -439,172 +441,126 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Test bridge sur un dossier neuf, sans toucher au vrai ~/.claude.json
   - [x] Démarrage et renouvellement couverts
 
-## Phase 72 — Travailler en équipe : branches et fusion
+### Lot — Documents · les images du dépôt (launched)
 
-Un projet déclare sa branche de travail, ses branches protégées (jamais fusionnées par le board) et son mode de fusion (automatique seul, après relecture en équipe) ; la mise en prod reste un geste humain.
+- **Onglet Documents : afficher les images du dépôt, sans rien ouvrir de plus** — done
 
-### Lot — Équipe · réflexion sur la fusion (launched)
-
-- **Réflexion : branche de travail, branches protégées et fusion en équipe** — done
-
-  Réflexion (carte explore, livrable = un document publié sur la carte + un projet d ADR), pas de code.
+  L onglet Documents (GET /api/docs/file, bridge/docs.ts ; rendu web/src/lib/markdown.ts + web/src/components/markdown-text.tsx) ne montre pas les images d un document Markdown : le rendu dit « Not images, not HTML passthrough » et le bridge ne sert que du .md. Voulu : une image du dépôt, référencée par ![alt](chemin/relatif.png) dans un document, s affiche dans l onglet Documents.
   
-  Contexte opérateur : seul sur un projet, la fusion automatique du board lui va. Sur elber (~/git/elber), master part en prod : l équipe travaille sur develop et fait une PR develop → master ; il s interdit de fusionner dans master. Demain, plusieurs personnes (board partagé, ADR 0048 : profils, assignés) lanceront des agents sur le même dépôt. Il manque des réglages.
+  Bridge : nouvelle route de lecture GET /api/docs/image?repo=<path>&path=<chemin relatif au dépôt> qui lit l octet DANS L ARBRE GIT de la branche par défaut (même mécanisme que readDocOnRef / git cat-file de bridge/git.ts — jamais le dossier de travail, jamais le disque). Contraintes de sécurité, une par test : (1) extensions png, jpg, jpeg, gif, webp SEULEMENT, type MIME fixé par l extension, JAMAIS svg ni rien d autre (415) ; (2) chemin validé comme celui des documents : relatif, sans « .. », sans « \ » ni octet nul, après normalisation, une tentative de sortie du dépôt est refusée (400) et testée avec ../../etc/passwd, %2e%2e, chemin absolu ; (3) en-têtes comme les livrables (bridge/deliverables.ts ~l.237) : x-content-type-options nosniff, cache-control private no-cache, etag ; (4) plafond de taille (25 Mo comme les livrables, 413) ; (5) même barrière d accès que les autres routes /api/docs (checkAccess, et un dépôt inconnu du board est refusé 403 comme pour /api/docs/file) ; (6) lecture seule, aucun processus nouveau hors git.ts (ADR 0072 inchangé). NE PAS toucher à la CSP (img-src self suffit) ni à PAGE_CSP.
   
-  Proposition de départ (validée en principe par l opérateur, à challenger) — un bloc « Fusion » par projet :
-  1. Branche de travail : où vont les PR des cartes (défaut = branche par défaut du dépôt ; elber → develop), surchargeable par phase.
-  2. Branches protégées : le board n y fusionne jamais, même si une carte le demande (refus clair). Garde-fou prod.
-  3. Mode de fusion : automatique (aujourd hui) | après relecture (le board ouvre la PR, demande une relecture à un autre membre, ne fusionne qu après approbation + CI verte ; relecture depuis l app).
-  4. Mise en prod humaine : le board peut préparer la PR develop → master (résumé), jamais la fusionner.
+  Web : le rendu Markdown accepte ![alt](chemin) UNIQUEMENT pour un chemin relatif du dépôt (résolu contre le dossier du document, normalisé, jamais « .. » au-dessus de la racine) et produit une <img> dont la src est /api/docs/image?repo=…&path=… construite par l app, alt en nœud texte ; toute URL externe (http:, https:, //, data:, javascript:, file:) reste du texte comme aujourd hui — c est le test à écrire en premier. Une image qui ne charge pas montre l alt, sans casser la page. Texte du document toujours en nœuds texte, jamais innerHTML. Largeur max 100 % de la colonne.
   
-  À faire :
-  - Lire ce qui existe et le dire précisément, avec fichiers : baseRef des cartes et son défaut (origin/HEAD), lots à une PR (integration lot, lotBase, lotBranch — bridge/run.ts, bridge/lot.ts, ADR 0041), fusion par le board (ADR 0027, 0029, 0035 ; bridge/pr-follow.ts, mergeWhenReady, merge-plan.ts), respect des protections GitHub (reviews requises, checks), réglages par dépôt existants (node.toml / repo settings), partage (ADR 0048).
-  - Pour chaque point 1-4 : ce qui existe déjà, ce qui manque, le plus petit ajout, les pièges (un agent qui choisit baseRef master ; la PR develop→master ; conflits entre cartes de deux personnes ; qui relit quand on est seul ; GitHub refuse sans review).
-  - Pratiques courantes (git flow léger vs trunk-based, branche d intégration + staging, revue croisée) : 5 lignes max, et ce que le board doit en tirer.
-  - Livrables : (a) document « Fusion en équipe » publié sur la carte, en français, court ; (b) projet d ADR (dans le document, pas commité) ; (c) découpage en lots de cartes avec fichiers nommés, ordonné : d abord 1+2 (protéger elber vite), puis 3+4. Ne crée PAS les cartes : l orchestrateur les créera après lecture.
+  Tests bridge (route : chemin ok, svg refusé, traversée refusée, type MIME, taille, dépôt inconnu) et web (image relative rendue ; externe, data:, javascript: restent du texte ; alt échappé). Documenter la route dans skills/herdwise/SKILL.md (bridge/skill.test.ts l exige). Écrire une ADR courte (.adr/, format .adr/README.md) : « les images d un document sont lues dans l arbre git, par chemin relatif, jamais d URL externe ni de svg » — c est une décision qui ferme une option qu on reproposera. Fragment bump minor. Recette 2 étapes avec capture 412 px.
 
-  - [x] Document publié sur la carte : existant, manques, plus petit ajout, pièges, pour chacun des 4 points
-  - [x] Un projet d ADR
-  - [x] Un découpage en lots ordonné, fichiers nommés, 1+2 d abord
+  - [x] Une image relative du dépôt s affiche dans un document
+  - [x] Chemin hors dépôt, svg, URL externe, data: et javascript: refusés ou laissés en texte, chacun testé
+  - [x] Lecture dans l arbre git, CSP inchangée
+  - [x] Route documentée dans la skill, ADR écrite, tests verts
 
-### Lot — Équipe · lot A protéger les branches (launched, one at a time)
+### Lot — Discussions · afficher les images (launched)
 
-- **Branche de travail du projet : la base des cartes ne dépend plus de la machine** — done
-  - after: Branches protégées : le board refuse d y fusionner, par tous les chemins
+- **Discussions : afficher les images d un message** — review
 
-  Lot A, carte 2 de docs/revues/fusion-en-equipe.md (constat 2). Lis le document. Dépend de la carte « Branches protégées » (même route /api/repos/merge-policy, même bloc Fusion) : pars de son travail fusionné.
+  Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), un message qui contient ![légende](/api/cards/<id>/deliverables/<nom>.png) montre ce texte brut au lieu de l image. L orchestrateur en écrit pour montrer des livrables.
   
-  Branche de travail par dépôt : repo_pref.work_branch (bridge/db.ts), lue en premier par withDefaultBaseRef à la création d une carte et par le sélecteur de dépôt (bridge/repos.ts:163, :264) ; vide = comportement actuel (origin/HEAD). bridge/plan-export.ts:238 lit le même réglage quand le lot n a pas de lotBase. Une carte d agent dont la base serait protégée est ramenée à la branche de travail (au lieu de la branche par défaut). Champ dans le bloc Fusion, même route, i18n en/fr, SKILL.md. Ne pas toucher aux lectures de docs (people.ts, docs.ts, page-tabs.ts). Fragment bump minor. Recette 1-2 étapes.
-
-  - [x] Une carte créée sans base part de la branche de travail réglée
-  - [x] Vide : comportement inchangé
-  - [x] La PR docs(plan) vise la branche de travail
-  - [x] Tests verts
-- **Branches protégées : le board refuse d y fusionner, par tous les chemins** — done
-
-  Lot A, carte 1 de docs/revues/fusion-en-equipe.md (constats 1 et 4, et le projet d ADR du document, à écrire dans .adr/ au prochain numéro libre). Lis le document en entier avant de commencer.
+  Voulu : l image s affiche dans la bulle (largeur max de la bulle, hauteur bornée), légende en alt et sous l image ; un toucher l ouvre en plein écran avec openLightbox (web/src/lib/lightbox.ts, qui accepte déjà les adresses /api/…), les images du même message se parcourent.
   
-  Branches protégées par dépôt : repo_pref.protected_branches (liste), réglage de l opérateur (refusé à un pane, comme integration). Fonction pure protectedRefusal(protégées, base) dans un fichier neuf bridge/merge-policy.ts (+ test), appelée par les cinq chemins de fusion : bridge/integrate.ts mergeCard, mergeOpenPr, armAutoMerge, mergeWhenReady ; bridge/prs.ts prGesture. La base testée est celle que GitHub annonce pour la PR (baseRefName) : l ajouter à prStatusOf dans bridge/git.ts. Refus = une phrase, la PR reste ouverte ; dans un lot la carte s arrête avec cette raison. Ouvrir une PR vers une branche protégée reste permis. Une carte déposée par un agent (en-tête x-herdwise-pane) ne peut pas avoir une base protégée : remplacée par la branche par défaut et journalisé (bridge/board-routes.ts). Route de lecture/écriture /api/repos/merge-policy (bridge/board-routes.ts, documentée dans skills/herdwise/SKILL.md). Bloc « Fusion » dans les réglages du projet côté web (le composant qui porte aujourd hui integration, web/src/lib/board.ts, i18n en/fr). Vérifier aussi si la PR docs(plan) est fusionnée par un autre chemin (section « Non vérifié »). Fragment bump minor. Recette 1-2 étapes.
-
-  - [x] Les cinq chemins de fusion refusent une base protégée, testée sur la base GitHub de la PR
-  - [x] Refus en une phrase, PR laissée ouverte, lot arrêté sur la carte avec la raison
-  - [x] Une carte d agent ne peut pas viser une branche protégée
-  - [x] Réglage dans le bloc Fusion, refusé à un pane ; ADR écrite
-  - [x] Tests bridge et web verts
-
-## Phase 73 — Réglages clairs et autonomie en un geste
-
-Des réglages organisés et compréhensibles : des niveaux d autonomie ou des préréglages en un geste, les options fines rangées en avancé, et une frontière nette entre autonomie globale du projet et objectif.
-
-### Lot — Réglages · revue UX (launched)
-
-- **Revue UX des réglages : organisation, niveaux d autonomie, frontière avec l objectif** — done
-
-  Revue UX (carte explore : livrable = document publié sur la carte, captures comprises ; aucun code). Regard neuf : ne pas partir de mes hypothèses.
+  Sécurité : seule la forme exacte /api/cards/<id>/deliverables/<nom> avec extension png, jpg, jpeg, gif ou webp devient une <img>. Toute autre adresse (http:, https:, //, data:, javascript:, autre route /api, « .. » même encodé, svg) reste du texte : test à écrire en premier. Texte en nœuds texte, jamais innerHTML ; CSP inchangée. Une image introuvable montre sa légende.
   
-  Remarque de l opérateur, telle quelle en substance : les réglages contiennent beaucoup de choses, on ne sait pas trop ce que fait chacune, il manque une organisation plus claire et des interrupteurs plus globaux. Ce qu il fait à CHAQUE projet : activer l autonomie, puis recocher derrière pour que tous les lots puissent partir, puis augmenter le nombre de lots en parallèle. Il trouve bien qu il y ait des garde-fous, mais veut que ce soit plus fluide et mieux catégorisé. Ses pistes (à évaluer, pas à appliquer telles quelles) : préréglages définis dans les réglages généraux et appliqués à un projet ; options rangées dans « Options avancées » ; trois grands niveaux d autonomie pour aller à fond d un coup. Autre point : l Objectif (GoalPanel, page Projet) borne l autonomie à un cadre défini ; on ne sait pas bien ce qui relève de l objectif et ce qui relève de l autonomie globale du projet : analyser cette frontière.
+  Étendre messageParts() (fonction pure, déjà testée) d un type « image » plutôt que d écrire un second analyseur ; les cartes citées et les @mentions du même message marchent comme avant, et un titre de carte présent dans la légende ne casse pas l image. Web seul. Tests dans web/src/components/card-comments.test.tsx. Fragment bump minor. Recette 2 étapes, capture 412 px.
+
+  - [ ] Une image publiée en livrable s affiche dans la bulle et s ouvre en plein écran
+  - [ ] Toute autre adresse reste du texte, testé
+  - [ ] Mentions et cartes citées inchangées, tests web verts
+
+### Lot — Discussions · joindre une image (planned)
+
+- **Discussions : joindre une image, comme dans le fil d un agent** — backlog
+  - after: Discussions : afficher les images d un message
+
+  Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), on ne peut pas joindre d image, alors que le fil d un agent et la fenêtre de l orchestrateur le permettent (web/src/hooks/use-image-upload.ts, web/src/components/image-attach.tsx : coller, choisir, aperçu, vignettes). La carte précédente affiche déjà les images d un message.
   
-  À faire :
-  - Inventaire réel de tous les réglages : Réglages de l app (web/src/routes/ — la page Réglages et ses sections) et réglages d un projet (autonomie, intégration, gate, flow, modèle, partage, le bloc Fusion qui arrive avec le lot A en cours), et l Objectif. Pour chacun : où il est, ce qu il fait en une phrase d utilisateur, son défaut, qui l utilise vraiment (bridge : repo_pref (table des préférences par dépôt du bridge), ADR 0030 autonomie, ADR 0051, les ADR objectif).
-  - Parcourir l app en vrai sur téléphone (412 px) et grand écran : captures des écrans de réglages publiées sur la carte.
-  - Le parcours « je veux un projet autonome » : combien de gestes aujourd hui, où on hésite.
-  - Proposer une organisation : niveaux d autonomie (combien, nommés comment, ce que chacun règle exactement, garde-fous gardés), préréglages ou pas (dire honnêtement si c est trop pour un seul utilisateur), ce qui passe en avancé, libellés et aides d une phrase. Frontière autonomie / objectif clarifiée, avec la phrase qui l explique dans l app.
-  - Aucune action supprimée : tout réglage existant reste atteignable (règle « refonte sans perte »).
-  - Livrables : document « Réglages : revue UX » en français, court, avec maquettes ASCII des écrans proposés ; puis découpage en lots de cartes avec fichiers nommés, ordonné du plus utile au moins utile. Ne crée PAS les cartes.
-
-  - [x] Inventaire de chaque réglage : où, ce qu il fait, défaut
-  - [x] Captures des écrans actuels publiées
-  - [x] Proposition d organisation avec maquettes, niveaux d autonomie, avancé
-  - [x] Frontière autonomie / objectif expliquée
-  - [x] Découpage en lots ordonné, fichiers nommés
-
-### Lot — Réglages · autonomie en un geste (launched, one at a time)
-
-- **Bloc autonomie : champs qui s enregistrent bien, permission visible, plafond d agents dit** — done
-  - after: Niveaux d autonomie : Manuel, Prudent, À fond en un geste
-
-  Lot 1, carte 2 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 1, « Où on hésite », et défauts du bloc). Après la carte des niveaux, même fichier web/src/components/autonomy-settings.tsx : brouillon local sur le champ « à la suite », enregistrement à la sortie du champ, interrupteur « Jamais » au lieu de la case Illimité, message d enregistrement neutre (plus « Autonomie enregistrée » pour tout), encart de permission Claude Code visible avant d allumer et repliable, une ligne qui dit que « Agents simultanés » plafonne aussi les lots de front. Mettre à jour docs/media/demo-src/capture.mjs (scène autonomy) si l écran change. Fragment bump patch. Recette 1-2 étapes.
-
-  - [x] Le champ à la suite s enregistre en sortie, sans sauter
-  - [x] Jamais remplace Illimité
-  - [x] L encart de permission est visible avant d allumer
-  - [x] Le plafond Agents simultanés est dit
-  - [x] Tests web verts
-- **Niveaux d autonomie : Manuel, Prudent, À fond en un geste** — done
-
-  Lot 1, carte 1 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) — lis-la (constat 1, § Proposition, tableau des libellés). Niveaux d autonomie Manuel / Prudent / À fond : web/src/lib/autonomy-level.ts (nouveau, pur : niveau ⇄ les quatre valeurs existantes, « Personnalisé » quand elles ne correspondent à aucun niveau, + test), web/src/components/autonomy-settings.tsx (sélecteur en tête, phrase du niveau, « Réglages fins » repliés dessous avec les nouveaux libellés), web/src/i18n/messages/orchestrator.ts (en/fr). Aucun réglage retiré, aucun changement bridge. Pars de main à jour : le lot A (bloc Fusion) touche peut-être le même composant. Fragment bump minor. Recette 2 étapes avec capture 412 px.
-
-  - [x] Un sélecteur à 3 niveaux règle les quatre valeurs existantes en un geste
-  - [x] Une combinaison hors niveau s affiche « Personnalisé »
-  - [x] Les réglages fins restent accessibles, repliés
-  - [x] Tests web verts
-
-### Lot — Réglages · autonomie et objectif dits clairement (launched, one at a time)
-
-- **Autonomie ou objectif : la phrase qui tranche, et la ligne fausse de la page Projet** — done
-
-  Lot 2, carte 3 de la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté) (constat 2, § Frontière autonomie / objectif). La phrase qui tranche, même explication dans le panneau Objectif et sous le niveau d autonomie : web/src/components/goal-panel.tsx, web/src/routes/project.tsx (~l.466 : la ligne fausse « Pas d objectif : l orchestrateur ne lance rien seul » devient « Pas d objectif · autonomie : <niveau> »), web/src/components/home-dashboard.tsx (~l.222), web/src/i18n/messages/goal.ts et project.ts, web/src/components/autonomy-settings.tsx (ligne « Objectif actif : il remplace le niveau » ; après le lot 1, réutiliser web/src/lib/autonomy-level.ts). Fragment bump patch. Recette 2 étapes.
-
-  - [x] Sans objectif, la page Projet dit le niveau d autonomie réel
-  - [x] Avec un objectif actif, l écran d autonomie dit qu il remplace le niveau
-  - [x] Même explication dans le panneau Objectif
-  - [x] Tests web verts
-
-### Lot — Réglages · le budget arrête tout (launched, one at a time)
-
-- **Objectif en pause pour budget : l autonomie s arrête aussi** — done
-
-  Décision de l opérateur (08/12) : un objectif mis en pause PARCE QUE son budget est atteint (lots au plus, % du quota, échéance) retient aussi l autonomie du projet : aucune fin de lot ni départ à vide ne lance de lot tant que l opérateur n a pas répondu (rouvrir l objectif, augmenter le budget, le fermer). Une pause demandée par l opérateur garde le comportement actuel (l autonomie reprend la main). Contexte : la revue publiée sur la carte 9deb6919-102a-4369-892f-24c7e55615ef (GET /api/cards/9deb6919-102a-4369-892f-24c7e55615ef/deliverables/reglages-revue-ux.md, captures à côté), constat 3. Code : bridge/autonomy.ts (endOfLot, idleRefusal, ~l.65-93), bridge/autonomy.test.ts ; amender l ADR 0056 par une nouvelle ADR (ne pas réécrire 0056, voir .adr/README.md). Le refus donne une raison lisible (« budget de l objectif atteint »). Fragment bump patch. Recette 1 étape.
-
-  - [x] Budget atteint : aucun lot ne part par l autonomie tant que l opérateur n a pas répondu
-  - [x] Pause manuelle : comportement inchangé
-  - [x] Nouvelle ADR qui amende 0056
-  - [x] Tests bridge verts
-
-### Lot — Réglages · modèle de l orchestrateur (launched)
-
-- **Modèle de l orchestrateur : un réglage à part, qui tient aux relances** — done
-
-  L orchestrateur d un projet redémarre en Sonnet après chaque relance ou redémarrage de la machine, alors que l opérateur le veut en Opus. Cause lue dans le code : bridge/orchestrator.ts (~l.200-213) lance l orchestrateur avec modelArgs(repoPath, kind), c est-à-dire le modèle par défaut du dépôt pour le harness claude — celui que l opérateur a réglé sur sonnet pour les CARTES. Le réglage par dépôt connaît déjà trois emplacements (GET /api/repos/model : claude, opencode, lead) mais aucun pour l orchestrateur.
+  Voulu : le même bouton image, le même collage et le même aperçu dans la boîte de la discussion, en réutilisant ces composants. Envoyer un message avec une image seule est permis.
   
-  Voulu : un emplacement « orchestrateur » dans le modèle par dépôt (même forme que lead : modèle + effort), lu par le démarrage ET la reprise (--resume) de l orchestrateur ; absent = comportement actuel (défaut claude du dépôt). Réglage de l opérateur seulement (refusé à un pane, comme les autres). Côté web : une ligne « Orchestrateur » dans le bloc des modèles du projet (web/src/components/repo-model-settings.tsx), i18n en/fr, aide d une phrase (« Le modèle de l orchestrateur de ce projet ; les cartes gardent le leur »). Documenter dans skills/herdwise/SKILL.md. Regarder si un défaut global (tous les projets) existe pour les autres emplacements ; si oui l offrir aussi, sinon ne pas l inventer.
-  Tests bridge (start et resume passent --model de l emplacement orchestrateur ; absent → défaut claude) et web. Fragment bump minor. Recette 2 étapes.
+  Stockage : PAS le dossier des uploads, purgé après 48 h (bridge/uploads.ts) — une discussion se relit plus tard. Un seul magasin pour les images de discussion, fil de carte ou de projet : un dossier durable sous le dossier d état, rangé par dépôt, chaque fichier nommé par l empreinte de son contenu (une image envoyée deux fois n est gardée qu une fois, un nom ne change jamais de contenu ; la carte suivante s appuie dessus pour les partager). Route d envoi et route de lecture aux mêmes règles que les livrables (png, jpg, gif, webp, jamais svg ; nom validé ; plafond de taille ; nosniff ; même contrôle d accès ; dépôt inconnu refusé). Le message porte ![légende](adresse de lecture), et le rendu de la carte précédente accepte cette forme exacte en plus des livrables. Avant l envoi, l image est réduite dans le navigateur (grand côté 2000 px au plus, sauf gif) : elle finira dans un historique git. Code neuf dans un nouveau fichier du bridge avec un simple branchement.
+  
+  Un @agent ou @orchestrateur mentionné doit pouvoir OUVRIR l image : la notification qui lui est tapée porte le chemin local du fichier. Dépôt partagé : le voyage du fichier est la carte suivante ; ici, une image absente de cette machine montre sa légende et dit qu elle n est pas arrivée.
+  
+  Tests bridge (envoi, lecture, svg et traversée refusés, taille, dépôt inconnu, chemin dans la mention) et web (coller, choisir, envoyer une image seule). Documenter les routes dans skills/herdwise/SKILL.md. Fragment bump minor. Recette 3 étapes, capture 412 px.
 
-  - [x] Un emplacement Orchestrateur dans les modèles du projet
-  - [x] Démarrage et reprise de l orchestrateur l utilisent
-  - [x] Absent : comportement actuel
-  - [x] Refusé à un pane ; tests verts
+  - [ ] Coller ou choisir une image dans le fil d une carte et d un projet
+  - [ ] L image reste lisible après 48 h
+  - [ ] Un agent mentionné reçoit le chemin du fichier
+  - [ ] Routes documentées, refus testés, tests verts
 
-### Lot — Réglages · le projet en quatre sections (launched)
+### Lot — Discussions · mise en forme (planned)
 
-- **Réglages du projet rangés en quatre sections** — done
+- **Discussions : gras, listes et code mis en forme** — backlog
+  - after: Discussions : joindre une image, comme dans le fil d un agent
 
-  Lot 3 de la revue UX des réglages (livrable reglages-revue-ux.md de la carte « revue UX des réglages », section « Réglages du projet, en quatre sections » : la lire, la maquette y est). L onglet Réglages d un projet (web/src/routes/repo-settings.tsx) est une longue pile de blocs sans ordre. Le ranger en quatre sections titrées, dans cet ordre :
-  1. AUTONOMIE — web/src/components/autonomy-settings.tsx ne garde que l autonomie (niveaux Manuel/Prudent/À fond, phrase, objectif actif, règle Claude Code, Réglages fins).
-  2. RELECTURE ET FUSION — nouveau web/src/components/project-review-settings.tsx : allers-retours avant d appeler, barrière, fusionner sans PR, bloc Fusion (branches protégées, branche de travail), export du plan.
-  3. AGENTS DU PROJET — nouveau web/src/components/project-agents-settings.tsx : modèles (dont la ligne Orchestrateur), outils gardés, flux par défaut.
-  4. ÉQUIPE ET MACHINES — partage du board sur git, offrir le dépôt aux autres postes.
-  Sur téléphone, Modèles / Outils gardés / Barrière sont des lignes repliées qui montrent leur valeur et ouvrent le contrôle actuel tel quel ; sur grand écran tout est déplié sauf « Réglages fins ». Refonte sans perte : AUCUN réglage ni action ne disparaît, les contrôles existants sont déplacés, pas réécrits ; style et icônes d origine. i18n en/fr dans web/src/i18n/messages/project.ts. Web seul, aucune route du bridge.
-  Tests web : chaque réglage existant reste atteignable (adapter les tests en place) ; les quatre titres sont rendus dans l ordre. Fragment bump minor. Recette 2-3 étapes, capture 412 px.
+  Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), la mise en forme Markdown s affiche en texte brut : **gras**, listes à tirets, `code`. Les agents et l orchestrateur en écrivent souvent.
+  
+  Voulu : un message rend le gras, l italique, le code, les listes, les titres et les blocs de code comme le fil d un agent, en réutilisant web/src/components/markdown-text.tsx et web/src/lib/markdown.ts — pas un second analyseur. À garder tel quel : les cartes citées (lien /card/<id> ou titre exact), les @mentions, les images (carte « Discussions : afficher les images d un message »), l heure en bas de bulle, les retours à la ligne simples d un message tapé par une personne, et la lisibilité dans la bulle de couleur de l opérateur. Les mentions et cartes citées marchent aussi dans une puce ou du gras, mais pas dans du code. Texte toujours en nœuds texte, jamais innerHTML ; les liens externes suivent la règle déjà en place dans markdown-text.tsx.
+  
+  Web seul. Tests dans web/src/components/card-comments.test.tsx : gras, liste, mention dans une puce, carte citée dans du gras, HTML laissé en texte, retour à la ligne simple conservé. Fragment bump minor. Recette 2 étapes, capture 412 px.
 
-  - [x] Quatre sections titrées dans l ordre de la maquette
-  - [x] Aucun réglage ni action perdu
-  - [x] Lignes repliées avec leur valeur sur téléphone
-  - [x] Tests web verts, i18n en et fr
+  - [ ] Gras, listes et code rendus dans la bulle
+  - [ ] Mentions, cartes citées, images et retours à la ligne inchangés
+  - [ ] HTML laissé en texte, tests web verts
 
-### Lot — Réglages · les réglages de l app lisibles (launched, one at a time)
+### Lot — Discussions · images partagées par GitHub (planned)
 
-- **Réglages de l app : l onglet dans l adresse, et un onglet Voix** — done
+- **Discussions partagées : les images voyagent par GitHub avec les messages** — backlog
+  - after: Discussions : joindre une image, comme dans le fil d un agent
 
-  Lot 4 de la revue UX des réglages (livrable reglages-revue-ux.md, constat 7). 1) L onglet actif des réglages de l app n est ni mémorisé ni dans l URL (web/src/routes/settings.tsx ~l.47) : le passer en paramètre (/settings?tab=agents), lu au chargement, mis à jour au changement d onglet sans empiler l historique ; un onglet inconnu retombe sur le premier. 2) « Système » mélange mise à jour, sauvegarde, diagnostic et tous les réglages de voix (web/src/components/dictation-control.tsx) : créer un onglet « Voix » entre Agents et Pairs qui reçoit tout DictationControl, tel quel ; Système garde le reste. Mettre à jour les liens internes qui disaient « Réglages → Système » pour la voix (chercher dans web/src et l aide). i18n en/fr dans web/src/i18n/messages/settings.ts. Ne pas réorganiser l intérieur de l onglet Agents (autre carte du lot). Web seul. Tests web. Fragment bump minor. Recette 2 étapes.
+  Sur un dépôt au board partagé, les messages d une discussion voyagent par la branche orpheline collie-board du remote (ADR 0048, bridge/journal-sync.ts, bridge/git.ts), mais pas leurs images : un collègue ou une autre machine ne voit que la légende.
+  
+  Décision de l opérateur : les images d une discussion vont sur GitHub, dans un dossier à part. Elles vont sur la branche collie-board, à côté des messages, dans un dossier discussions/ — pas sur la branche principale : pas de PR ni de CI pour une image, aucun commit dans l historique du code, et les mêmes droits que les messages.
+  
+  Voulu :
+  - l envoi du journal pousse aussi les images citées par les messages envoyés, dans le même commit que la ligne qui les cite ou avant elle : jamais un message reçu dont l image n a pas été poussée. Fichier nommé par l empreinte du contenu, jamais modifié : deux pairs qui envoient la même image écrivent le même chemin avec le même contenu, donc la fusion par union des chemins reste sans conflit ;
+  - un livrable image cité dans un message (forme /api/cards/<id>/deliverables/<nom>, ce que les agents écrivent) voyage aussi, et se lit chez le collègue qui n a pas ce livrable ;
+  - à la réception, l image est lue dans la branche, avec les contrôles de la route de lecture (extension, type réel des premiers octets, taille, empreinte égale au nom) : ce qui arrive d un pair n est pas digne de confiance ; un fichier refusé laisse la légende ;
+  - aucune nouvelle boucle : même tick et mêmes délais que le journal ; un échec d image ne bloque pas les messages plus longtemps qu un échec de push ordinaire ;
+  - un dépôt non partagé ne pousse RIEN ;
+  - les anciennes versions qui lisent la branche ignorent le dossier discussions/ : le vérifier dans le code de réception et par un test ;
+  - près du bouton image, sur un dépôt partagé, une phrase courte dit que l image part sur le remote et reste dans son historique (visible de tous si le dépôt est public).
+  
+  Écrire l ADR (amende 0048) : pourquoi cette branche et pas la principale, et le coût — un historique git ne s efface pas, d où la réduction avant envoi et le plafond. Tests bridge avec deux pairs sur un remote local : aller-retour d une image, même image des deux côtés, contenu falsifié refusé, dépôt non partagé, reprise après hors ligne. Mettre à jour skills/herdwise/SKILL.md. Fragment bump minor. Recette 2 étapes.
+  
+  Nom de la branche : la carte « Board partagé : tous les projets passent sur la branche herdwise-board » est à fusionner AVANT celle-ci. Partout où cette spec dit collie-board, lire herdwise-board.
 
-  - [x] L onglet actif est dans l adresse et survit au rechargement
-  - [x] Un onglet Voix contient tous les réglages de voix
-  - [x] Aucun réglage perdu, tests web verts
-- **Réglages de l app, onglet Agents : sous-titres et seulement les dépôts réglés** — done
+  - [ ] Une image envoyée sur une machine s affiche sur l autre
+  - [ ] Elle va sur la branche collie-board, jamais sur la branche principale
+  - [ ] Un dépôt non partagé ne pousse rien
+  - [ ] Contenu falsifié refusé, ADR écrite, tests à deux pairs verts
 
-  Lot 4 de la revue UX des réglages (livrable reglages-revue-ux.md de la carte « revue UX des réglages », constat 5 et section « Réglages de l app » : la maquette y est). Réglages → Agents liste aujourd hui tous les dépôts connus deux fois (barrière dans web/src/components/gate-control.tsx, flux dans web/src/components/flows-control.tsx), presque tous à « aucune » : Templates et Flux sont hors de vue. Voulu : sous-titres LIMITES / AUTOMATISMES / BIBLIOTHÈQUES / PAR DÉPÔT ; sous PAR DÉPÔT, une seule liste des dépôts qui ont une valeur (barrière et flux sur le même dépôt), puis « Tous les dépôts (N) » replié qui montre le reste. Refonte sans perte : rien n est retiré, les contrôles existants sont déplacés. NE PAS toucher web/src/routes/settings.tsx au-delà de l intérieur de l onglet Agents (une autre carte du lot y travaille : onglets et URL) ; i18n en/fr dans web/src/i18n/messages/settings.ts, clés nouvelles seulement. Web seul. Tests web adaptés. Fragment bump minor. Recette 2 étapes, capture 412 px.
+### Lot — Partage · branche herdwise-board (planned)
 
-  - [x] Quatre sous-titres dans l onglet Agents
-  - [x] Seuls les dépôts réglés sont listés, le reste replié
-  - [x] Aucun réglage perdu, tests web verts
+- **Board partagé : tous les projets passent sur la branche herdwise-board** — backlog
+
+  La branche du board partagé s appelle encore collie-board, l ancien nom du produit, et la liste des membres .collie/people.toml. L ADR 0076 les avait gardés pour ne pas couper les machines entre elles. Décision de l opérateur : un seul nom, herdwise-board, pour tous les projets, les anciens migrés — avant la 1.0, tant que peu de machines sont concernées.
+  
+  Branche (bridge/git.ts ~l.1630-1870, JOURNAL_BRANCH, receiveJournal, sendJournal, journalBranchOn ; bridge/journal-sync.ts) :
+  - toute écriture va sur herdwise-board. Si elle n existe pas et que collie-board existe, elle est créée à partir du dernier commit de collie-board : même historique, aucune ligne réécrite ;
+  - transition : tant que collie-board existe sur le remote, la lire AUSSI à chaque fetch et unir ses lignes (un fichier par machine, ajout seul : l union est sans conflit et peut se rejouer). Ce qu une machine pas encore à jour écrit n est donc jamais perdu ; elle ne voit pas les nouveautés tant qu elle n est pas mise à jour ;
+  - tant que l ancienne branche reçoit des lignes nouvelles d une autre machine, le dire dans les réglages du projet (« une autre machine doit être mise à jour ») ;
+  - ne JAMAIS supprimer collie-board automatiquement : c est un geste de l opérateur ; une fois supprimée, plus rien ne la lit ni ne la recrée ;
+  - deux machines qui migrent en même temps finissent sur la même branche ; un remote injoignable ne migre rien ; une branche herdwise-board qui n est pas un journal n est ni prise ni écrasée, erreur claire ; un pair en lecture seule sur le remote continue de lire collie-board ;
+  - les réservations de cartes (bridge/claim.ts) passent par cette branche : pendant la transition, une machine à jour et une ancienne ne doivent pas lancer la même carte sans que ce soit signalé ; écrire dans l ADR ce qui est garanti et ce qui ne l est pas ;
+  - les refs locales refs/collie-board/* ne se voient nulle part : les laisser. Vérifier que la détection « branche réécrite » ne se déclenche pas à la migration.
+  
+  Tout le code de transition dans un seul endroit, marqué, facile à retirer ensuite.
+  
+  Membres (bridge/people.ts, PEOPLE_FILE) : lire .herdwise/people.toml, sinon .collie/people.toml ; la documentation ne montre que le nouveau chemin.
+  
+  Textes de l app (web/src/i18n/messages/project.ts ~l.484) : herdwise-board. Nouvelle ADR qui amende 0048, 0064 et la ligne de 0076 qui excluait ce changement ; mettre à jour CLAUDE.md si sa phrase sur les formats devient fausse, et skills/herdwise/SKILL.md.
+  
+  Tests bridge avec un remote local et deux machines : projet neuf ; migration sans perte (mêmes cartes, mêmes messages) ; ancienne machine qui écrit pendant la transition ; migration simultanée ; remote injoignable ; lecture seule ; branche homonyme ; ancienne branche supprimée ensuite. Ne jamais lancer de migration sur un vrai remote pendant le travail. Fragment bump minor. Recette 2 étapes.
+
+  - [ ] Un projet déjà partagé migre sans perdre une ligne
+  - [ ] Ce qu une machine pas encore à jour écrit est toujours lu
+  - [ ] Un nouveau projet crée herdwise-board
+  - [ ] L ancienne branche n est jamais supprimée automatiquement
+  - [ ] ADR écrite, tests à deux machines verts
