@@ -31,6 +31,7 @@ const INDEX: DocsIndex = {
 
 const FILES: Record<string, string> = {
   "docs/plan/phase-1.md": "# Phase 1\n\nSee [the door](../../.adr/0001-door.md). <script>alert(1)</script>\n",
+  "NOTES.md": "# Notes\n\n![The board](docs/board.png)\n",
   ".adr/0001-door.md": "# 0001 — One door\n\n**Status:** Accepted\n",
 };
 
@@ -106,6 +107,11 @@ describe("docs helpers", () => {
 });
 
 describe("DocumentsRoute", () => {
+  it("shows a document's image, read from the repo", async () => {
+    mount("/board/documents?repo=%2Fr%2Fapp&doc=NOTES.md");
+    expect(await screen.findByRole("img", { name: "The board" })).toHaveAttribute("src", "/api/docs/image?repo=%2Fr%2Fapp&path=docs%2Fboard.png");
+  });
+
   it("asks for a project when none is picked", async () => {
     mount("/board/documents");
     expect(await screen.findByText("Pick a project to read its documents.")).toBeInTheDocument();

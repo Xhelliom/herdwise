@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight, FilePlus2, Square, SquareCheck, FileText, Fold
 
 import { AppHeader } from "@/components/app-header";
 import { BoardTabs, RepoTitle } from "@/components/board-tabs";
-import { DocLinkContext, MarkdownText } from "@/components/markdown-text";
+import { DocImageContext, DocLinkContext, MarkdownText } from "@/components/markdown-text";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -13,6 +13,7 @@ import { cardPath, createCard, repoName } from "@/lib/board";
 import { setStatus } from "@/lib/status";
 import {
   bilanLine,
+  docImageUrl,
   decisionStatus,
   docMatches,
   docTree,
@@ -581,7 +582,9 @@ function MarkdownDoc({ repo, gitRef, path, open }: { repo: string; gitRef: strin
     <>
       {loaded.truncated && <p className="text-xs text-muted-foreground">{t("docs.truncated")}</p>}
       <DocLinkContext.Provider value={openLink}>
-        <MarkdownText text={loaded.text} />
+        <DocImageContext.Provider value={(src) => docImageUrl(repo, path, src)}>
+          <MarkdownText text={loaded.text} />
+        </DocImageContext.Provider>
       </DocLinkContext.Provider>
     </>
   );

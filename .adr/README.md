@@ -98,3 +98,4 @@ A superseded ADR is never deleted or edited into agreement with the present. Mar
 | [0076](./0076-collie-board-devient-herdwise-anciens-noms-acceptes.md) | Collie Board devient Herdwise ; `COLLIE_BOARD_*`, `x-collie-pane` et l'ancien script restent acceptés, la mise à jour migre l'install | Accepted |
 | [0077](./0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md) | Le board ne fusionne jamais dans une branche protégée (base lue sur la PR GitHub, refus en une phrase, PR laissée ouverte) ; une carte d'agent ne vise pas une branche protégée | Accepted (en partie) |
 | [0078](./0078-une-pause-pour-budget-retient-aussi-l-autonomie.md) | Une pause d'objectif due au budget retient aussi l'autonomie | Accepted — amends 0056 |
+| [0079](./0079-les-images-d-un-document-sont-lues-dans-l-arbre-git.md) | Les images d'un document sont lues dans l'arbre git, par chemin relatif, jamais d'URL externe ni de SVG | Accepted |

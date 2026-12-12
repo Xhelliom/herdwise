@@ -5,7 +5,9 @@
 
 import type { BoardContext } from "./board-routes.ts";
 import type { DecisionStatus } from "./db.ts";
-import { defaultBranchOf, docsOnRef, grepDocsOnRef, isSafePageName, pagesOnRef, PAGES_DIR, readDocOnRef, type DocLine, type TreeDoc } from "./git.ts";
+import { blobBytes, blobOnRef, defaultBranchOf, docsOnRef, grepDocsOnRef, isSafeDocPath, isSafePageName, pagesOnRef, PAGES_DIR, readDocOnRef, type DocLine, type TreeDoc } from "./git.ts";
+import { MAX_DELIVERABLE_BYTES, servedAs } from "./deliverables.ts";
+import { notModified } from "./http-cache.ts";
 import { repoPathOf, samePath } from "./paths.ts";
 import { redactText } from "./redact.ts";
 import { scrubHtml } from "./scrub.ts";
@@ -15,6 +17,7 @@ import { homedir } from "node:os";
 
 export const DOCS_ROUTE = "/api/docs";
 const DOCS_FILE = "/api/docs/file";
+const DOCS_IMAGE = "/api/docs/image";
 const DOCS_SEARCH = "/api/docs/search";
 const MAX_QUERY = 200;
 const PAGES = "/api/docs/pages";
@@ -268,8 +271,22 @@ export async function knownRepoRoot(repo: string, known: readonly string[]): Pro
   return root && known.some((k) => samePath(k, root) || samePath(k, repo)) ? root : null;
 }
 
+/** An image of `ref`'s tree, by repo-relative path. The deliverables' types and headers; never SVG. ADR 0079. */
+async function serveImage(root: string, ref: string, path: string, ifNoneMatch: string | null, ctx: BoardContext): Promise<Response> {
+  if (!isSafeDocPath(path, /./)) return ctx.text("path must be relative to the repo", 400);
+  const as = servedAs(path);
+  if (as.kind !== "image") return ctx.text("not an image: png, jpg, jpeg, gif or webp only", 415);
+  const blob = await blobOnRef(root, ref, path);
+  if (!blob) return ctx.text("no such image on the default branch", 404);
+  if (blob.size > MAX_DELIVERABLE_BYTES) return ctx.text("too large (25 MB max)", 413);
+  const headers = { "cache-control": "private, no-cache", "x-content-type-options": "nosniff", etag: `"${blob.sha}"` };
+  if (notModified(ifNoneMatch, headers.etag)) return new Response(null, { status: 304, headers });
+  const bytes = await blobBytes(root, blob.sha);
+  return bytes ? new Response(bytes, { headers: { ...headers, "content-type": as.mime } }) : ctx.text("cannot read the image", 404);
+}
+
 export async function handleDocsRoute(pathname: string, req: Request, ctx: BoardContext): Promise<Response | null> {
-  if (![DOCS_ROUTE, DOCS_FILE, DOCS_SEARCH, PAGES, PAGE].includes(pathname)) return null;
+  if (![DOCS_ROUTE, DOCS_FILE, DOCS_IMAGE, DOCS_SEARCH, PAGES, PAGE].includes(pathname)) return null;
   if (req.method !== "GET") return ctx.text("method not allowed", 405);
   const denied = ctx.guard("read");
   if (denied) return denied;
@@ -288,6 +305,8 @@ export async function handleDocsRoute(pathname: string, req: Request, ctx: Board
     if (!doc) return ctx.text("no such document on the default branch", 404);
     return ctx.json({ ref, path, text: redactText(doc.text), truncated: doc.truncated });
   }
+
+  if (pathname === DOCS_IMAGE) return serveImage(root, ref, q.get("path") ?? "", req.headers.get("if-none-match"), ctx);
 
   if (pathname === PAGES) return ctx.json({ ref, pages: await pagesOnRef(root, ref) });
 

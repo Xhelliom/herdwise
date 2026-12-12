@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 
 import { ActionButtons, parseButtons, useButtonsPane } from "@/components/action-buttons";
@@ -24,6 +24,9 @@ const QueryContext = createContext("");
 
 /** Where a relative `.md` link goes when the text is itself a document (the Documents page). Absent: a plain link. */
 export const DocLinkContext = createContext<((href: string) => void) | null>(null);
+
+/** The URL of a document's relative image, built by the app (the Documents page). Absent or null: the Markdown stays text. */
+export const DocImageContext = createContext<((src: string) => string | null) | null>(null);
 
 /** Literal text with find hits marked. Still text nodes — `<mark>` is structure, never parsed markup. */
 function Hit({ text }: { text: string }) {
@@ -96,9 +99,19 @@ function Span({ span }: { span: MdSpan }) {
       );
     case "link":
       return <LinkSpan span={span} />;
+    case "image":
+      return <ImageSpan span={span} />;
     default:
       return <FileText text={span.text} />;
   }
+}
+
+function ImageSpan({ span }: { span: Extract<MdSpan, { kind: "image" }> }) {
+  const url = useContext(DocImageContext)?.(span.src);
+  const [failed, setFailed] = useState(false);
+  if (!url) return <FileText text={`![${span.alt}](${span.src})`} />;
+  if (failed) return <span className="text-muted-foreground italic">{span.alt || span.src}</span>;
+  return <img src={url} alt={span.alt} onError={() => setFailed(true)} className="h-auto max-w-full rounded-md" />;
 }
 
 // A link to the board's own card/session becomes a live card; every other link stays a link.
