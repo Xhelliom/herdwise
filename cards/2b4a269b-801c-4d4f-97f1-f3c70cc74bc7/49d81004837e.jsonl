@@ -7,3 +7,7 @@
 {"v":1,"hlc":"1797028377073.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/onglet-documents-afficher-les-images-du-depot-sa"}}
 {"v":1,"hlc":"1797028377073.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
 {"v":1,"hlc":"1797028377073.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1797028368947}}
+{"v":1,"hlc":"1797062483623.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"ready"}}
+{"v":1,"hlc":"1797062483623.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"ready","reason":"no agent ever came up in this pane — start the card again"},"ts":1797062481508}}
+{"v":1,"hlc":"1797062483623.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.start_failed","payload":{"stage":"no-agent","paneId":"t24j","error":"no agent ever came up in this pane — start the card again"},"ts":1797062481509}}
+{"v":1,"hlc":"1797062483623.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"run.halted","payload":{"runId":"404afd4c-5aca-45d9-a200-9639dac631b6","reason":"no agent ever came up in this pane — start the card again"},"ts":1797062481884}}
