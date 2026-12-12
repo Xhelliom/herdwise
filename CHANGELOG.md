@@ -9,6 +9,26 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [0.402.0] - 2026-12-12
+
+### Added
+
+- Project settings say when another machine must be updated, and when the remote's `herdwise-board` branch is not a shared board (029abdf)
+- A card also started by a machine not yet updated is signalled on the card and in the bell (029abdf)
+- A discussion message shows a published deliverable image in its bubble; tap it for full screen (f2ec42e)
+- Attach an image to a card's or a project's discussion: paste or pick it, preview, send it alone or with text (cb17e30)
+- An agent or orchestrator mentioned in the discussion is given the image's file path, so it can open it (cb17e30)
+- Documents: an image of the repo, referenced by a relative path in a Markdown file, is displayed (PNG, JPEG, GIF, WebP) (1a7903d)
+
+### Changed
+
+- Shared boards live on a `herdwise-board` branch; an existing `collie-board` one moves by itself with its history, stays read while it exists, and is never deleted for you (029abdf)
+- Members are read from `.herdwise/people.toml`, else from `.collie/people.toml` (029abdf)
+
+### Fixed
+
+- The full-screen image viewer works when opened from a sheet, and closing it keeps the sheet open (f2ec42e)
+
 ## [0.401.1] - 2026-12-11
 
 ### Fixed
