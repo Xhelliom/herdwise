@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Drawer } from "vaul";
 
 import { useT } from "@/i18n";
+import { closeLightbox } from "@/lib/lightbox";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/use-media-query";
@@ -102,10 +103,17 @@ function SheetShell({
             e.preventDefault();
             (initialFocus?.current ?? (e.currentTarget as HTMLElement | null))?.focus();
           }}
-          // A press or a focus on a toast (or on the live call, which floats there too) is not "outside" in the sense that should dismiss: the
-          // toaster floats above the sheet, and its buttons belong to the toast. The overlay still is.
+          // A press or a focus on a toast (or on the live call, or the image viewer, which float there too) is not "outside" in the sense that
+          // should dismiss: they float above the sheet, and their buttons are their own. The overlay still is.
           onInteractOutside={(e) => {
-            if ((e.target as Element | null)?.closest?.("[data-sonner-toaster], [data-voice-call]")) e.preventDefault();
+            if ((e.target as Element | null)?.closest?.("[data-sonner-toaster], [data-voice-call], [data-lightbox]")) e.preventDefault();
+          }}
+          // Escape closes the image viewer over the sheet first. Radix hears the key before the <dialog>
+          // does and preventing it also cancels the native close, so the viewer is closed here.
+          onEscapeKeyDown={(e) => {
+            if (!document.querySelector("dialog[data-lightbox]")) return;
+            e.preventDefault();
+            closeLightbox();
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
