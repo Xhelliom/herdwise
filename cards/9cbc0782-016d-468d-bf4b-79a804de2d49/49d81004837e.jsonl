@@ -3,3 +3,4 @@
 {"v":1,"hlc":"1797062697530.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"0971bbc3-7bd3-4786-9c53-ba347970f9d4"}}
 {"v":1,"hlc":"1797062697531.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Discussions : gras, listes et code mis en forme","status":"backlog"},"ts":1797062697013}}
 {"v":1,"hlc":"1797062697531.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"ae94a56e-a95c-4b10-a618-7ebe47b208a8"}}
+{"v":1,"hlc":"1797068570914.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
