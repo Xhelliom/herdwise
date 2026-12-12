@@ -481,8 +481,8 @@ export const project = defineMessages({
   "project.share.fold": { en: "Sharing over git", fr: "Partage par git" },
   "project.share.on": { en: "Share this board on git", fr: "Partager ce board sur git" },
   "project.share.hint": {
-    en: "Cards, phases, lots and the roadmap go to the {remote} remote, on an orphan collie-board branch. What goes stays in its history.",
-    fr: "Cartes, phases, lots et roadmap partent sur le remote {remote}, sur une branche orpheline collie-board. Ce qui part reste dans son historique.",
+    en: "Cards, phases, lots and the roadmap go to the {remote} remote, on an orphan herdwise-board branch. What goes stays in its history.",
+    fr: "Cartes, phases, lots et roadmap partent sur le remote {remote}, sur une branche orpheline herdwise-board. Ce qui part reste dans son historique.",
   },
   "project.share.remote": { en: "Remote", fr: "Remote" },
   "project.share.noRemote": { en: "This repo has no remote: nothing to share on.", fr: "Ce dépôt n'a pas de remote : rien sur quoi partager." },
@@ -522,6 +522,14 @@ export const project = defineMessages({
   "project.share.rewritten": {
     en: "History rewritten on the remote: lines you sent may be gone, and sending waits for you to resend your journal.",
     fr: "Historique réécrit sur le remote : des lignes envoyées peuvent manquer, et l'envoi attend que tu renvoies ton journal.",
+  },
+  "project.share.foreign": {
+    en: "The remote already has a herdwise-board branch that is not a shared board: nothing is sent. Rename or delete it there.",
+    fr: "Le remote a déjà une branche herdwise-board qui n'est pas un board partagé : rien n'est envoyé. Renomme-la ou supprime-la là-bas.",
+  },
+  "project.share.outdated": {
+    en: "Another machine must be updated: it still writes to the old collie-board branch. What it writes is read here, but it does not see what is written since.",
+    fr: "Une autre machine doit être mise à jour : elle écrit encore sur l'ancienne branche collie-board. Ce qu'elle écrit est lu ici, mais elle ne voit pas les nouveautés.",
   },
   "project.share.resend": { en: "Resend my journal", fr: "Renvoyer mon journal" },
   "project.share.resendHint": {

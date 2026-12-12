@@ -74,6 +74,12 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     expect(resendJournal).toHaveBeenCalledWith("/r/app");
   });
 
+  it("says another machine must be updated, and a branch of that name that is no board (ADR 0080)", async () => {
+    await show({ ...base, share: "origin", sync: { unsent: 1, readOnly: null, offline: false, rewritten: false, foreign: true, outdated: true, error: "x" } });
+    expect(screen.getByText(/Une autre machine doit être mise à jour/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("branche herdwise-board qui n'est pas un board partagé");
+  });
+
   it("offers no resend while the board is not shared", async () => {
     await show(base);
     expect(screen.queryByRole("button", { name: "Renvoyer mon journal" })).toBeNull();

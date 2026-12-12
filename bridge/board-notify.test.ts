@@ -555,6 +555,9 @@ describe("tell: a refused auto-merge (B15)", () => {
     const e = { id: 1, cardId: "c", type: "card.automerge_refused", payload: { error: "GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)" }, ts: 1 };
     expect(tell(e)).toEqual({ status: "blocked", fact: { kind: "manualMerge", refused: false } });
     expect(tell({ ...e, payload: { error: "boom" } })!.fact).toEqual({ kind: "manualMerge", refused: true });
+    const twice = tell({ ...e, type: "card.double_launch", payload: { by: "ana@corp", claim: "x" } })!;
+    expect(twice).toEqual({ status: "blocked", fact: { kind: "doubleLaunch", who: "ana" } });
+    expect(notifyContent({ ...twice, cwd: "/src/app", cardTitle: "T" }, null, "en")).toEqual({ title: "app · card also started by ana", body: "Stop one of the two “T”" });
   });
   test("stays silent when the board merges the PR itself — nothing for the operator to do", () => {
     const e = { id: 1, cardId: "c", type: "card.automerge_refused", payload: { error: "Auto merge is not allowed for this repository", boardMerges: true }, ts: 1 };

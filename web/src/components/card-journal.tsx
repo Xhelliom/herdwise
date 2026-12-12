@@ -346,6 +346,8 @@ export function describeEvent(event: BoardEvent): string {
       return t("journal.heldReminder");
     case "card.released":
       return t(p.why === "expired" ? "journal.releasedAuto" : "journal.released");
+    case "card.double_launch":
+      return t("journal.doubleLaunch", { who: String(p.by) });
     case "card.automerge_armed":
       return t("journal.automerge.armed");
     case "card.automerge_refused":

@@ -21,6 +21,7 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "journal.and": { en: "{list} and {last}", fr: "{list} et {last}" },
   "journal.automerge.off": { en: "turn on “Allow auto-merge” for the repository (gh repo edit --enable-auto-merge), or merge the PR yourself", fr: "active « Allow auto-merge » sur le dépôt (gh repo edit --enable-auto-merge), ou fusionne la PR toi-même" },
   "journal.automerge.yourself": { en: "merge the PR yourself", fr: "fusionne la PR toi-même" },
+  "journal.doubleLaunch": { en: "Also started by {who}, on a machine that still has to be updated — stop one of the two", fr: "Lancée aussi par {who}, sur une machine qui doit être mise à jour — arrête l'une des deux" },
   "journal.automerge.armed": { en: "Auto-merge armed — GitHub merges the PR once its checks pass", fr: "Auto-merge armé — GitHub fusionne la PR dès que ses contrôles passent" },
   "journal.automerge.refused": { en: "GitHub refused auto-merge — {hint}", fr: "GitHub a refusé l'auto-merge — {hint}" },
   "journal.lead.done": { en: "Lead: done", fr: "Lead : terminé" },

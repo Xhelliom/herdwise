@@ -1158,7 +1158,17 @@ export interface RepoShare {
   wasShared: boolean;
   identity: string;
   /** `rewritten`: the remote branch was force-pushed to an older state; sends wait for {@link resendJournal}. */
-  sync: { unsent: number; readOnly: string | null; offline: boolean; rewritten: boolean; error: string | null } | null;
+  sync: {
+    unsent: number;
+    readOnly: string | null;
+    offline: boolean;
+    rewritten: boolean;
+    /** The remote's `herdwise-board` branch is not a shared board; sends wait. Optional: older bridges omit both. */
+    foreign?: boolean;
+    /** Another machine still writes to the old `collie-board` branch: it must be updated (ADR 0080). */
+    outdated?: boolean;
+    error: string | null;
+  } | null;
 }
 export const fetchRepoShare = (repo: string, remote?: string, signal?: AbortSignal): Promise<RepoShare> =>
   apiRequest(`/api/repos/share?repo=${encodeURIComponent(repo)}${remote ? `&remote=${encodeURIComponent(remote)}` : ""}`, { signal });

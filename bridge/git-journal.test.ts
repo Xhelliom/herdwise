@@ -57,9 +57,9 @@ describe("journal over git — orphan branch, send, receive, union by writer", (
     expect(await sendJournal(a, "origin", A, [e1, e2])).toEqual({ ok: true, pushed: true });
 
     // Orphan: a root commit sharing no history with main, holding only this pair's files.
-    expect(sh(bare, "rev-list", "--count", "collie-board").trim()).toBe("1");
-    expect(Bun.spawnSync(["git", "merge-base", "collie-board", "main"], { cwd: bare, env: gitFreeEnv }).exitCode).toBe(1);
-    expect(sh(bare, "ls-tree", "-r", "--name-only", "collie-board").trim().split("\n")).toEqual([
+    expect(sh(bare, "rev-list", "--count", "herdwise-board").trim()).toBe("1");
+    expect(Bun.spawnSync(["git", "merge-base", "herdwise-board", "main"], { cwd: bare, env: gitFreeEnv }).exitCode).toBe(1);
+    expect(sh(bare, "ls-tree", "-r", "--name-only", "herdwise-board").trim().split("\n")).toEqual([
       `cards/c1/${A}.jsonl`,
       `roadmap/${A}.jsonl`,
     ]);
@@ -86,7 +86,7 @@ describe("journal over git — orphan branch, send, receive, union by writer", (
     expect(await receiveJournal(b, "origin")).toEqual({ ok: true, entries: [ea] });
     expect(await sendJournal(b, "origin", B, [eb])).toEqual({ ok: true, pushed: true });
 
-    expect(sh(bare, "ls-tree", "-r", "--name-only", "collie-board").trim().split("\n")).toEqual([
+    expect(sh(bare, "ls-tree", "-r", "--name-only", "herdwise-board").trim().split("\n")).toEqual([
       `cards/c1/${A}.jsonl`,
       `cards/c1/${B}.jsonl`,
     ]);
@@ -95,7 +95,7 @@ describe("journal over git — orphan branch, send, receive, union by writer", (
     // A appends again: its file grows, B's stays, and resending a line already sent adds nothing.
     const ea2 = ev("cards/c1", hlc(3, A), { title: "again" });
     expect((await sendJournal(a, "origin", A, [ea, ea2])).ok).toBe(true);
-    expect(sh(bare, "show", `collie-board:cards/c1/${A}.jsonl`).trim().split("\n")).toHaveLength(2);
+    expect(sh(bare, "show", `herdwise-board:cards/c1/${A}.jsonl`).trim().split("\n")).toHaveLength(2);
     expect(await receiveJournal(b, "origin")).toEqual({ ok: true, entries: [ea2] });
   });
 
@@ -113,12 +113,12 @@ describe("journal over git — orphan branch, send, receive, union by writer", (
     expect([sh(a, "status", "--porcelain"), sh(a, "rev-parse", "HEAD"), sh(a, "branch", "--list"), sh(a, "diff", "--cached")]).toEqual(before);
     expect(readFileSync(join(a, "code.txt"), "utf8")).toBe("dirty, uncommitted\n");
     expect(sh(a, "rev-parse", "--verify", JOURNAL_REF).trim()).toMatch(/^[0-9a-f]{40}$/);
-    expect(sh(a, "for-each-ref", "refs/heads")).not.toContain("collie-board");
+    expect(sh(a, "for-each-ref", "refs/heads")).not.toContain("herdwise-board");
   });
 });
 
 describe("journal over git — a remote branch rewritten or deleted (ADR 0048 §3)", () => {
-  const linesOn = (bare: string) => sh(bare, "ls-tree", "-r", "--name-only", "collie-board").trim().split("\n").flatMap((f) => sh(bare, "show", `collie-board:${f}`).trim().split("\n"));
+  const linesOn = (bare: string) => sh(bare, "ls-tree", "-r", "--name-only", "herdwise-board").trim().split("\n").flatMap((f) => sh(bare, "show", `herdwise-board:${f}`).trim().split("\n"));
 
   test("force-pushed to an older state: detected, then « Renvoyer mon journal » restores every line, idempotently", async () => {
     const { bare, clones } = setup(2);
@@ -127,9 +127,9 @@ describe("journal over git — a remote branch rewritten or deleted (ADR 0048 §
     const e2 = ev("cards/c1", hlc(2, A), { status: "doing" });
     const e3 = ev("roadmap", hlc(3, A), { vision: "v" });
     await sendJournal(a, "origin", A, [e1]);
-    const old = sh(bare, "rev-parse", "collie-board").trim();
+    const old = sh(bare, "rev-parse", "herdwise-board").trim();
     await sendJournal(a, "origin", A, [e2, e3]);
-    sh(bare, "update-ref", "refs/heads/collie-board", old); // the force-push
+    sh(bare, "update-ref", "refs/heads/herdwise-board", old); // the force-push
 
     const got = await receiveJournal(a, "origin");
     expect(got).toEqual({ ok: true, entries: [], rewritten: true });
@@ -157,7 +157,7 @@ describe("journal over git — a remote branch rewritten or deleted (ADR 0048 §
     await sendJournal(b, "origin", B, [eb]);
     expect(await receiveJournal(a, "origin")).toEqual({ ok: true, entries: [eb] });
     await sendJournal(a, "origin", A, [ea]);
-    sh(bare, "update-ref", "-d", "refs/heads/collie-board");
+    sh(bare, "update-ref", "-d", "refs/heads/herdwise-board");
 
     expect(await receiveJournal(a, "origin")).toEqual({ ok: true, entries: [] });
     const ea2 = ev("cards/c1", hlc(3, A), { title: "again" });
@@ -185,8 +185,8 @@ describe("journal over git — a refusal says which one", () => {
 
   test("GitHub's own words land in the right kind", () => {
     expect(journalFailure("remote: Permission to o/r.git denied to u.\nfatal: unable to access 'https://github.com/o/r.git/': The requested URL returned error: 403").kind).toBe("denied");
-    expect(journalFailure(" ! [remote rejected] collie-board -> collie-board (protected branch hook declined)").kind).toBe("denied");
-    expect(journalFailure(" ! [rejected]        collie-board -> collie-board (fetch first)").kind).toBe("rejected");
+    expect(journalFailure(" ! [remote rejected] herdwise-board -> herdwise-board (protected branch hook declined)").kind).toBe("denied");
+    expect(journalFailure(" ! [rejected]        herdwise-board -> herdwise-board (fetch first)").kind).toBe("rejected");
     expect(journalFailure("fatal: unable to access 'https://github.com/o/r.git/': Could not resolve host: github.com").kind).toBe("unreachable");
     expect(journalFailure("fatal: bad object").kind).toBe("error");
   });

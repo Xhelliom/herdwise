@@ -59,7 +59,9 @@ export function ShareSettings({ repo }: { repo: string }) {
   const sync = info.sync;
   const state = !sync
     ? null
-    : sync.rewritten
+    : sync.foreign
+      ? t("project.share.foreign")
+      : sync.rewritten
       ? t("project.share.rewritten")
       : sync.readOnly
       ? t("project.share.readOnly", { reason: sync.readOnly })
@@ -105,6 +107,7 @@ export function ShareSettings({ repo }: { repo: string }) {
         )}
         {!shared && info.branch && <p className="text-xs">{t("project.share.branch", { remote: remote ?? "" })}</p>}
         {state && <p role="status" className="text-xs">{state}</p>}
+        {sync?.outdated && <p className="rounded-sm border border-status-blocked/40 bg-status-blocked/10 p-2 text-xs">{t("project.share.outdated")}</p>}
         {shared && (
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">{t("project.share.resendHint")}</p>

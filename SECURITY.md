@@ -58,8 +58,9 @@ More detail: [ARCHITECTURE.md §6](docs/architecture/06-security-model.md).
 Sharing a repo's board is opt-in per repo, off by default
 ([ADR 0048](.adr/0048-board-partage-par-git-pair-a-pair-multi-utilisateur.md)). Once on, the bridge
 keeps a journal in the local refs `refs/collie-board/journal` and `refs/collie-board/remote` and
-**pushes it automatically to the `collie-board` branch of the chosen remote**. If that remote is
-public, so is the journal.
+**pushes it automatically to the `herdwise-board` branch of the chosen remote** (`collie-board`
+before; that branch stays there, with its content, until you delete it). If that remote is public,
+so is the journal.
 
 It holds the board's history: card titles and specs, comments and other free text, runs, phases,
 roadmap, git e-mail addresses, profiles (name, initials, photo), and whatever paths, log excerpts
@@ -70,6 +71,6 @@ To keep it private:
 - Share only to a remote whose readers may see all of the above.
 - Never `git push --mirror` (or push `refs/*`) from a checkout that has these refs: it publishes
   them even to a remote you did not share to.
-- Check a remote with `git ls-remote <remote> refs/heads/collie-board 'refs/collie-board/*'`.
+- Check a remote with `git ls-remote <remote> refs/heads/herdwise-board refs/heads/collie-board 'refs/collie-board/*'`.
 - To withdraw it: turn sharing off in the project settings first, then
-  `git push <remote> --delete collie-board`. Treat anything already public as copied.
+  `git push <remote> --delete herdwise-board` (and `collie-board` if it is still there). Treat anything already public as copied.

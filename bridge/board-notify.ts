@@ -38,7 +38,7 @@ import type { EngineSnapshot } from "./state-engine.ts";
 import { RESUMED_EVENT } from "./resume-lost.ts";
 import { COMMENT_EVENT, lastReadOf, mentionedBy } from "./comments.ts";
 import { PROJECT_COMMENT_EVENT } from "./db.ts";
-import type { PersonName } from "./people.ts";
+import { localPart, type PersonName } from "./people.ts";
 
 /** How long an agent's note stays on the phone at most. ponytail: one fixed value — the bell keeps
  *  the note after it, so this is only how long it may occupy the herd's slot (ADR 0019). */
@@ -79,6 +79,8 @@ export function tell(e: BoardEvent): Pick<NotifyLogEntry, "status" | "fact"> | n
     const refused = !/not allowed for this repository/i.test(str(e.payload, "error") ?? "");
     return { status: "blocked", fact: { kind: "manualMerge", refused } };
   }
+  // ADR 0080 — an old machine launched a card already launched here. A story, with no readable end: the bell.
+  if (e.type === "card.double_launch") return { status: "blocked", fact: { kind: "doubleLaunch", who: localPart(str(e.payload, "by") ?? "?") } };
   // ADR 0058 — « En main » ran out by itself: the lead has the card again and nobody tapped anything.
   // A story (it happened), so the bell; an operator's own « Rendre au lead » is not told back to them.
   if (e.type === "card.released" && str(e.payload, "why") === "expired") {

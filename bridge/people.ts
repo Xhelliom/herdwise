@@ -1,10 +1,11 @@
 // Who the members of a shared repo are by name ([ADR 0064](../.adr/0064-les-membres-sont-nommes-par-un-fichier-du-depot.md)):
-// `.collie/people.toml`, versioned, read on the default branch's tree like the docs — never the
+// `.herdwise/people.toml`, versioned, read on the default branch's tree like the docs — never the
 // working copy. Absent or unreadable, every identity keeps its email's local part.
 
 import { defaultBranchOf, readDocOnRef, runGit, type GitRunner } from "./git.ts";
 
-export const PEOPLE_FILE = ".collie/people.toml";
+/** The second is the name the file had before Herdwise (ADR 0080), read when the first is absent. */
+const PEOPLE_FILES = [".herdwise/people.toml", ".collie/people.toml"];
 
 export interface Person {
   email: string;
@@ -95,6 +96,9 @@ export function resolvePeople(
 export async function peopleOnDefaultBranch(repo: string, git: GitRunner = runGit): Promise<Person[]> {
   const ref = await defaultBranchOf(repo, git).catch(() => undefined);
   if (!ref) return [];
-  const doc = await readDocOnRef(repo, ref, PEOPLE_FILE, git, /\.toml$/i).catch(() => null);
-  return doc && !doc.truncated ? parsePeople(doc.text) : [];
+  for (const file of PEOPLE_FILES) {
+    const doc = await readDocOnRef(repo, ref, file, git, /\.toml$/i).catch(() => null);
+    if (doc) return doc.truncated ? [] : parsePeople(doc.text);
+  }
+  return [];
 }

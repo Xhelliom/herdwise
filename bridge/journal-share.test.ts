@@ -52,7 +52,7 @@ function install(repo: string, pairId: string, clock: { t: number }) {
   return { db, sync, backups, activate: () => sync.activate(repo, "origin", backup), tick: () => sync.update(SNAP) };
 }
 
-const branchOf = (bare: string) => Bun.spawnSync(["git", "rev-parse", "--verify", "-q", "collie-board"], { cwd: bare, env: gitFreeEnv }).stdout.toString().trim();
+const branchOf = (bare: string) => Bun.spawnSync(["git", "rev-parse", "--verify", "-q", "herdwise-board"], { cwd: bare, env: gitFreeEnv }).stdout.toString().trim();
 
 describe("activation (§ 6)", () => {
   test("off by default: nothing is journaled before the gesture", () => {
@@ -76,9 +76,9 @@ describe("activation (§ 6)", () => {
     expect(pa.backups).toHaveLength(1);
     expect(pa.db.repoShare(a)).toBe("origin");
     expect(pa.db.journalUnsent(a)).toBe(0);
-    expect(sh(bare, "log", "-1", "--format=%s", "collie-board")).toContain("import");
-    expect(sh(bare, "rev-list", "--count", "collie-board").trim()).toBe("1");
-    expect(sh(bare, "ls-tree", "-r", "--name-only", "collie-board").split("\n").filter(Boolean)).toHaveLength(3);
+    expect(sh(bare, "log", "-1", "--format=%s", "herdwise-board")).toContain("import");
+    expect(sh(bare, "rev-list", "--count", "herdwise-board").trim()).toBe("1");
+    expect(sh(bare, "ls-tree", "-r", "--name-only", "herdwise-board").split("\n").filter(Boolean)).toHaveLength(3);
   });
 
   test("branch present: rebuilt from the journal, then the unknown local entities imported", async () => {
@@ -204,7 +204,7 @@ describe("/api/repos/share — the operator's route", () => {
     await pa.tick();
     expect(branchOf(bare)).not.toBe(old);
 
-    sh(bare, "update-ref", "refs/heads/collie-board", old); // someone force-pushes an older state
+    sh(bare, "update-ref", "refs/heads/herdwise-board", old); // someone force-pushes an older state
     clock.t += FETCH_EVERY_MS;
     await pa.tick();
     expect(journalStatus(pa.db, a)).toMatchObject({ rewritten: true });
@@ -220,11 +220,11 @@ describe("/api/repos/share — the operator's route", () => {
     const r = await route();
     expect(r).toMatchObject({ status: 200, body: { ok: true } });
     expect(journalStatus(pa.db, a)).toMatchObject({ rewritten: false, unsent: 0, error: null });
-    const lines = sh(bare, "show", `collie-board:cards/${c1.id}/${A}.jsonl`);
+    const lines = sh(bare, "show", `herdwise-board:cards/${c1.id}/${A}.jsonl`);
 
     // Idempotent: a second resend adds no line.
     expect((await route()).body).toMatchObject({ ok: true });
-    expect(sh(bare, "show", `collie-board:cards/${c1.id}/${A}.jsonl`)).toBe(lines);
+    expect(sh(bare, "show", `herdwise-board:cards/${c1.id}/${A}.jsonl`)).toBe(lines);
 
     // Another pair, sharing afterwards, gets everything.
     const pb = install(b, B, clock);

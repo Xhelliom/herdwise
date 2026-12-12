@@ -1,6 +1,6 @@
 # 0076 — Collie Board devient Herdwise ; les anciens noms restent acceptés
 
-**Status:** Accepted
+**Status:** Accepted — amended by [0080](./0080-la-branche-du-board-partage-s-appelle-herdwise-board.md) (la branche du journal et le fichier des membres changent de nom)
 **Date:** 2026-12-06
 
 ## Context

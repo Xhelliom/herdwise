@@ -11,13 +11,13 @@ export interface RepoIdentities {
   me: string | null;
   /** This installation's pair id — what a card's claim is compared with (ADR 0048 §7). Optional: older bridges omit it. */
   pair?: string | null;
-  /** One email per person — `.collie/people.toml` aliases folded in (ADR 0064). */
+  /** One email per person — `.herdwise/people.toml` aliases folded in (ADR 0064). */
   people: string[];
   /** Every email seen → its name and initials; optional: older bridges omit it. */
   names?: Record<string, { name: string; initials: string; email: string; photo?: string }>;
 }
 
-/** The person behind an email: its main email when `.collie/people.toml` lists it as an alias (ADR 0064), else itself. */
+/** The person behind an email: its main email when `.herdwise/people.toml` lists it as an alias (ADR 0064), else itself. */
 export function mainEmail(email: string, ids: Pick<RepoIdentities, "names"> | undefined): string {
   return ids?.names?.[email]?.email ?? email;
 }

@@ -61,11 +61,25 @@ describe("peopleOnDefaultBranch — from the git tree, never the working copy", 
     git(dir, "init", "-q", "-b", "main");
     git(dir, "commit", "-q", "--allow-empty", "-m", "init");
     expect(await peopleOnDefaultBranch(dir)).toEqual([]);
+    mkdirSync(join(dir, ".herdwise"));
+    writeFileSync(join(dir, ".herdwise/people.toml"), TOML);
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", "people");
+    writeFileSync(join(dir, ".herdwise/people.toml"), "");
+    expect((await peopleOnDefaultBranch(dir)).map((p) => p.email)).toEqual(["ana@corp", "bo@corp"]);
+  });
+  test("the old .collie/people.toml is read until .herdwise/people.toml exists", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "people-"));
+    git(dir, "init", "-q", "-b", "main");
     mkdirSync(join(dir, ".collie"));
     writeFileSync(join(dir, ".collie/people.toml"), TOML);
     git(dir, "add", ".");
-    git(dir, "commit", "-q", "-m", "people");
-    writeFileSync(join(dir, ".collie/people.toml"), "");
+    git(dir, "commit", "-q", "-m", "old");
     expect((await peopleOnDefaultBranch(dir)).map((p) => p.email)).toEqual(["ana@corp", "bo@corp"]);
+    mkdirSync(join(dir, ".herdwise"));
+    writeFileSync(join(dir, ".herdwise/people.toml"), '[[people]]\nemail = "new@corp"\n');
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", "new");
+    expect((await peopleOnDefaultBranch(dir)).map((p) => p.email)).toEqual(["new@corp"]);
   });
 });

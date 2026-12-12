@@ -1,6 +1,6 @@
 # 0064 — Les membres d'un dépôt partagé sont nommés par un fichier du dépôt, pas par GitHub
 
-**Status:** Accepted
+**Status:** Accepted — amended by [0080](./0080-la-branche-du-board-partage-s-appelle-herdwise-board.md) (le fichier est `.herdwise/people.toml`)
 **Date:** 2026-12-01
 
 ## Context

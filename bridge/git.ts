@@ -31,6 +31,7 @@ import { normalizePath, pathKey } from "./paths.ts";
 
 import { EVENT_WINDOW, type JournalEntry } from "./db.ts";
 import { formatEvent, parseEvent } from "./journal.ts";
+import { LEGACY_BRANCH, legacyToUnite, receiveLegacy, signMessage } from "./legacy-journal.ts";
 
 /** Wall-clock cap on any git call. A pathological repo must not wedge the request. */
 const GIT_TIMEOUT_MS = 15_000;
@@ -1641,22 +1642,23 @@ export async function failedLog(repoPath: string, detailsUrl: string, gh: GitRun
 // ── the shared board's journal (ADR 0048 §2–3) ──
 //
 // Plumbing only: no checkout, no index, no merge, no worktree — the operator's checkout is never
-// touched. The branch `collie-board` is orphan on the remote; locally it lives outside refs/heads, so
+// touched. The branch `herdwise-board` is orphan on the remote; locally it lives outside refs/heads, so
 // no branch picker, `git branch` or worktree ever sees it. Each pair only appends to its own files
-// (`<entity>/<pairId>.jsonl`), so two trees unite by path and no text conflict can exist.
+// (`<entity>/<pairId>.jsonl`), so two trees unite by path and no text conflict can exist. The local refs
+// keep their first name, which nobody sees; the move from `collie-board` is legacy-journal.ts's.
 
 /** What this pair has built and read: its last journal commit. */
 export const JOURNAL_REF = "refs/collie-board/journal";
 /** The remote branch as last fetched or pushed. */
 export const JOURNAL_REMOTE_REF = "refs/collie-board/remote";
-const JOURNAL_BRANCH = "refs/heads/collie-board";
-const JOURNAL_FILE_RE = /^((?:cards|phases|runs|profiles)\/[^/]+|roadmap|project)\/([0-9a-f]{12})\.jsonl$/;
+const JOURNAL_BRANCH = "refs/heads/herdwise-board";
+export const JOURNAL_FILE_RE = /^((?:cards|phases|runs|profiles)\/[^/]+|roadmap|project)\/([0-9a-f]{12})\.jsonl$/;
 const ENTITY_RE = /^(?:(?:cards|phases|runs|profiles)\/[A-Za-z0-9_-]+|roadmap|project)$/;
 
 export type JournalFailure = {
   ok: false;
-  /** `rejected`: another pair pushed first — fetch, then send again next tick. `denied`: no right to push (403, protected). */
-  kind: "rejected" | "denied" | "unreachable" | "error";
+  /** `rejected`: another pair pushed first — fetch, then send again next tick. `denied`: no right to push (403, protected). `foreign`: the branch there is not a shared board. */
+  kind: "rejected" | "denied" | "unreachable" | "foreign" | "error";
   error: string;
 };
 
@@ -1685,7 +1687,22 @@ async function blobOf(repoPath: string, rev: string | null, path: string, git: G
   return r.ok ? r.stdout : "";
 }
 
-const linesOf = (text: string) => text.split("\n").filter((l) => l !== "");
+export const linesOf = (text: string) => text.split("\n").filter((l) => l !== "");
+
+/** Whether `rev`'s tree is a shared board's, and not some branch that only has its name. */
+export async function isJournal(repoPath: string, rev: string, git: GitRunner = runGit): Promise<boolean> {
+  const r = await git(["ls-tree", "-r", "-z", "--name-only", rev], repoPath);
+  return r.ok && r.stdout.split("\0").some((p) => JOURNAL_FILE_RE.test(p));
+}
+
+export interface JournalRead {
+  ok: true;
+  entries: JournalEntry[];
+  /** The remote branch does not descend from the last state known: force-pushed. */
+  rewritten?: true;
+  /** The board's old branch is still on the remote, and the pairs still writing there (legacy-journal.ts). */
+  legacy?: { outdated: string[] };
+}
 
 /**
  * Fetch the remote journal and return the lines this pair has not read yet: every journal file the
@@ -1696,38 +1713,50 @@ export async function receiveJournal(
   repoPath: string,
   remote: string,
   git: GitRunner = runGit,
-): Promise<{ ok: true; entries: JournalEntry[]; rewritten?: true } | JournalFailure> {
+): Promise<JournalRead | JournalFailure> {
   if (!okRemote(remote)) return { ok: false, kind: "error", error: `not a remote name: ${remote}` };
   const before = await revOf(repoPath, JOURNAL_REMOTE_REF, git);
   const f = await git(["fetch", "--no-tags", "--no-write-fetch-head", remote, `+${JOURNAL_BRANCH}:${JOURNAL_REMOTE_REF}`], repoPath);
   if (!f.ok && !/couldn't find remote ref/i.test(f.stderr)) return journalFailure(f.stderr || f.stdout);
+  if (f.ok && !(await isJournal(repoPath, JOURNAL_REMOTE_REF, git))) {
+    // Forget it, or the next send would build on it.
+    await git(before ? ["update-ref", JOURNAL_REMOTE_REF, before] : ["update-ref", "-d", JOURNAL_REMOTE_REF], repoPath);
+    return { ok: false, kind: "foreign", error: `the herdwise-board branch on ${remote} is not a shared board — rename or delete it there` };
+  }
+  const old = await receiveLegacy(repoPath, remote, before, !f.ok, git);
+  if (!old.ok) return old;
   const theirs = await revOf(repoPath, JOURNAL_REMOTE_REF, git);
   if (!theirs) return { ok: true, entries: [] };
   // §3: the remote no longer descends from what was last known — force-pushed. Exit 1 with no stderr is
   // "not an ancestor"; any other failure is not evidence, so it says nothing.
-  let rewritten = false;
-  if (before && before !== theirs) {
+  let rewritten = old.rewritten;
+  if (before && before !== theirs && !old.covers && !rewritten) {
     const a = await git(["merge-base", "--is-ancestor", before, theirs], repoPath);
     rewritten = !a.ok && a.stderr.trim() === "";
   }
   const ours = await revOf(repoPath, JOURNAL_REF, git);
-  const changed = ours
-    ? await git(["diff-tree", "-r", "-z", "--no-renames", "--name-only", ours, theirs], repoPath)
-    : await git(["ls-tree", "-r", "-z", "--name-only", theirs], repoPath);
-  if (!changed.ok) return journalFailure(changed.stderr);
   const entries: JournalEntry[] = [];
-  for (const path of changed.stdout.split("\0")) {
-    const entity = JOURNAL_FILE_RE.exec(path)?.[1];
-    if (!entity) continue;
-    const seen = new Set(linesOf(await blobOf(repoPath, ours, path, git)));
-    for (const line of linesOf(await blobOf(repoPath, theirs, path, git))) {
-      if (seen.has(line)) continue;
-      const p = parseEvent(line);
-      // A bad line is skipped, not fatal: one broken writer must not stop everyone reading the rest.
-      if (p.ok) entries.push({ entity, event: p.event });
+  const seen = new Map<string, Set<string>>();
+  for (const tip of old.tip ? [theirs, old.tip] : [theirs]) {
+    const changed = ours
+      ? await git(["diff-tree", "-r", "-z", "--no-renames", "--name-only", ours, tip], repoPath)
+      : await git(["ls-tree", "-r", "-z", "--name-only", tip], repoPath);
+    if (!changed.ok) return journalFailure(changed.stderr);
+    for (const path of changed.stdout.split("\0")) {
+      const entity = JOURNAL_FILE_RE.exec(path)?.[1];
+      if (!entity) continue;
+      const known = seen.get(path) ?? new Set(linesOf(await blobOf(repoPath, ours, path, git)));
+      seen.set(path, known);
+      for (const line of linesOf(await blobOf(repoPath, tip, path, git))) {
+        if (known.has(line)) continue;
+        known.add(line);
+        const p = parseEvent(line);
+        // A bad line is skipped, not fatal: one broken writer must not stop everyone reading the rest.
+        if (p.ok) entries.push({ entity, event: p.event });
+      }
     }
   }
-  return rewritten ? { ok: true, entries, rewritten: true } : { ok: true, entries };
+  return { ok: true, entries, ...(rewritten ? { rewritten } : {}), ...(old.present ? { legacy: { outdated: old.outdated } } : {}) };
 }
 
 /**
@@ -1765,7 +1794,7 @@ export async function sendJournal(
   pairId: string,
   outbox: JournalEntry[],
   git: GitRunner = runGit,
-  message = `collie-board: ${outbox.length} events from ${pairId}`,
+  message = `herdwise-board: ${outbox.length} events from ${pairId}`,
 ): Promise<{ ok: true; pushed: boolean } | JournalFailure> {
   if (!okRemote(remote)) return { ok: false, kind: "error", error: `not a remote name: ${remote}` };
   if (!/^[0-9a-f]{12}$/.test(pairId)) return { ok: false, kind: "error", error: `not a pair id: ${pairId}` };
@@ -1775,6 +1804,8 @@ export async function sendJournal(
 
   const theirs = await revOf(repoPath, JOURNAL_REMOTE_REF, git);
   const ours = await revOf(repoPath, JOURNAL_REF, git);
+  const old = await legacyToUnite(repoPath, theirs, git);
+  if (!old.ok) return old;
 
   // The remote tree, as dir → name → entry; directories are rebuilt only along the changed paths.
   type Entry = { mode: string; type: string; oid: string };
@@ -1793,11 +1824,13 @@ export async function sendJournal(
     }
   }
 
-  const byEntity = new Map<string, string[]>();
-  for (const e of outbox) byEntity.set(e.entity, [...(byEntity.get(e.entity) ?? []), formatEvent(e.event)]);
+  const byPath = old.lines;
+  for (const e of outbox) {
+    const path = `${e.entity}/${pairId}.jsonl`;
+    byPath.set(path, [...(byPath.get(path) ?? []), formatEvent(e.event)]);
+  }
   const dirty = new Set<string>();
-  for (const [entity, lines] of byEntity) {
-    const path = `${entity}/${pairId}.jsonl`;
+  for (const [path, lines] of byPath) {
     const base = linesOf(await blobOf(repoPath, theirs, path, git));
     const have = new Set(base);
     const fresh = lines.filter((l) => !have.has(l) && have.add(l));
@@ -1807,7 +1840,7 @@ export async function sendJournal(
     // Register the file, and every directory above it, as changed.
     let child = posix.basename(path);
     let entry: Entry = { mode: "100644", type: "blob", oid: h.stdout.trim() };
-    for (let dir = entity; ; dir = posix.dirname(dir) === "." ? "" : posix.dirname(dir)) {
+    for (let dir = posix.dirname(path); ; dir = posix.dirname(dir) === "." ? "" : posix.dirname(dir)) {
       if (!dirs.has(dir)) dirs.set(dir, new Map());
       dirs.get(dir)!.set(child, entry);
       dirty.add(dir);
@@ -1817,8 +1850,8 @@ export async function sendJournal(
     }
   }
 
-  if (dirty.size === 0) {
-    // Nothing of ours to add: the remote, already received, is now what this pair has read.
+  if (dirty.size === 0 && !old.moving && !old.parent) {
+    // Nothing to add: the remote, already received, is now what this pair has read.
     if (theirs && theirs !== ours) {
       const u = await git(["update-ref", JOURNAL_REF, theirs], repoPath);
       if (!u.ok) return fail(u);
@@ -1827,7 +1860,7 @@ export async function sendJournal(
   }
 
   // Deepest first, so a directory's subtrees have their oids before it is written.
-  let root = "";
+  let root = `${theirs}^{tree}`; // written below unless only the history changes
   for (const dir of [...dirty].sort((a, b) => b.split("/").length - a.split("/").length || b.length - a.length)) {
     const input = [...dirs.get(dir)!].map(([name, e]) => `${e.mode} ${e.type} ${e.oid}\t${name}\0`).join("");
     const t = await git(["mktree", "-z"], repoPath, input);
@@ -1840,15 +1873,20 @@ export async function sendJournal(
     }
   }
 
-  const parents = [...new Set([ours, theirs].filter((p): p is string => !!p))].flatMap((p) => ["-p", p]);
-  const c = await git(["commit-tree", root, ...parents, "-m", message], repoPath);
+  // A commit with nothing of ours needs no link to our last one.
+  const parents = [...new Set([outbox.length > 0 ? ours : null, theirs, old.parent].filter((p): p is string => !!p))].flatMap((p) => ["-p", p]);
+  const c = await git(["commit-tree", root, ...parents, "-m", signMessage(message, pairId, old.moving ? theirs : null)], repoPath);
   if (!c.ok) return fail(c);
   const commit = c.stdout.trim();
   const u = await git(["update-ref", JOURNAL_REF, commit], repoPath);
   if (!u.ok) return fail(u);
   // --no-verify: the repo's pre-push hook judges code, and this branch carries none.
   const p = await git(["push", "--porcelain", "--no-verify", remote, `${JOURNAL_REF}:${JOURNAL_BRANCH}`], repoPath);
-  if (!p.ok) return journalFailure(`${p.stdout}\n${p.stderr}`);
+  if (!p.ok) {
+    const refused = journalFailure(`${p.stdout}\n${p.stderr}`);
+    // Only the board's move or the old branch's lines were to go: a pair that may not push goes on reading.
+    return refused.kind === "denied" && outbox.length === 0 ? { ok: true, pushed: false } : refused;
+  }
   await git(["update-ref", JOURNAL_REMOTE_REF, commit], repoPath);
   return { ok: true, pushed: true };
 }
@@ -1868,7 +1906,7 @@ export async function gitRemotes(repoPath: string, git: GitRunner = runGit): Pro
 /** Whether `remote` has a shared board branch: null when it cannot be asked. Only ever signalled, never acted on (§ 1). */
 export async function journalBranchOn(repoPath: string, remote: string, git: GitRunner = runGit): Promise<boolean | null> {
   if (!okRemote(remote)) return null;
-  const r = await git(["ls-remote", "--heads", remote, JOURNAL_BRANCH], repoPath);
+  const r = await git(["ls-remote", "--heads", remote, JOURNAL_BRANCH, LEGACY_BRANCH], repoPath);
   return r.ok ? r.stdout.trim() !== "" : null;
 }
 

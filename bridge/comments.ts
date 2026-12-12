@@ -49,7 +49,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 /**
  * `@handle` → the main email of the ONE member it names, by email, its local part, first name, whole
- * name or initials (`.collie/people.toml`, ADR 0064), accents and case aside. Ambiguous or unknown, the
+ * name or initials (`.herdwise/people.toml`, ADR 0064), accents and case aside. Ambiguous or unknown, the
  * handle stays as written — a guess would notify the wrong colleague. Pure.
  */
 export function resolveMention(handle: string, names: Record<string, PersonName>): string {

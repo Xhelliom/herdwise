@@ -6,7 +6,7 @@ import { ActorToken, type PersonToken } from "@/components/actor-token";
 
 type PeopleCard = Pick<CardView, "repoPath" | "createdBy" | "assignee" | "claim" | "status">;
 
-/** An email as a token: its person's main email (the colour), name and initials from `.collie/people.toml`. */
+/** An email as a token: its person's main email (the colour), name and initials from `.herdwise/people.toml`. */
 export function personOf(email: string, ids: RepoIdentities): PersonToken {
   const known = ids.names?.[email];
   const main = mainEmail(email, ids);

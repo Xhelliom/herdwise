@@ -2,7 +2,7 @@
 // Kept locally (table `profile`, one row per email: this machine's own and every one a journal brought),
 // and on each shared repo it is a `profile.set` line of the journal (entity `profiles/<pairId>`). A line
 // counts only for its own writer — `fields.email` must be the line's `by` — so nobody sets another's.
-// `.collie/people.toml` still wins on the name when it names the person (people.ts).
+// `.herdwise/people.toml` still wins on the name when it names the person (people.ts).
 
 import type { BoardContext } from "./board-routes.ts";
 
