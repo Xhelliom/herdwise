@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Check, Copy } from "lucide-react";
 
 import { ActionButtons, parseButtons, useButtonsPane } from "@/components/action-buttons";
@@ -9,6 +10,7 @@ import { isDocHref, parseMarkdown, type MdBlock, type MdSpan } from "@/lib/markd
 import { splitHighlight } from "@/lib/transcript-search";
 import { copyUnavailableTitle, useCopy } from "@/hooks/use-copy";
 import { useT } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 // Renders the Markdown AST as React elements. Every string from the log reaches the DOM as a TEXT
 // NODE — there is no `dangerouslySetInnerHTML` here and there must never be one. That is the repo's
@@ -27,6 +29,12 @@ export const DocLinkContext = createContext<((href: string) => void) | null>(nul
 
 /** The URL of a document's relative image, built by the app (the Documents page). Absent or null: the Markdown stays text. */
 export const DocImageContext = createContext<((src: string) => string | null) | null>(null);
+
+/**
+ * A chat message (card-comments.tsx): how its plain text runs are drawn (cited cards, mentions). Code
+ * never goes through it. Set, it also keeps single newlines and opens the board's own links in place.
+ */
+const ChatTextContext = createContext<((text: string) => ReactNode) | null>(null);
 
 /** Literal text with find hits marked. Still text nodes — `<mark>` is structure, never parsed markup. */
 function Hit({ text }: { text: string }) {
@@ -102,8 +110,13 @@ function Span({ span }: { span: MdSpan }) {
     case "image":
       return <ImageSpan span={span} />;
     default:
-      return <FileText text={span.text} />;
+      return <TextSpan text={span.text} />;
   }
+}
+
+function TextSpan({ text }: { text: string }) {
+  const chat = useContext(ChatTextContext);
+  return chat ? <>{chat(text)}</> : <FileText text={text} />;
 }
 
 function ImageSpan({ span }: { span: Extract<MdSpan, { kind: "image" }> }) {
@@ -118,8 +131,22 @@ function ImageSpan({ span }: { span: Extract<MdSpan, { kind: "image" }> }) {
 function LinkSpan({ span }: { span: Extract<MdSpan, { kind: "link" }> }) {
   const canLink = useCanLinkCards();
   const openDoc = useContext(DocLinkContext);
+  const chat = useContext(ChatTextContext);
   const board = canLink ? parseBoardLink(span.href) : null;
-  if (board) return <BoardLinkCard link={board} label={<Spans spans={span.spans} />} />;
+  // No leaf override inside a link's label: a cited title there would nest a link in a link.
+  const label = (
+    <ChatTextContext.Provider value={null}>
+      <Spans spans={span.spans} />
+    </ChatTextContext.Provider>
+  );
+  if (board && chat) {
+    return (
+      <Link to={board.path} className="font-medium text-primary underline underline-offset-2">
+        {label}
+      </Link>
+    );
+  }
+  if (board) return <BoardLinkCard link={board} label={label} />;
   if (openDoc && isDocHref(span.href)) {
     return (
       <button type="button" onClick={() => openDoc(span.href)} className="inline cursor-pointer text-left text-primary underline underline-offset-2 break-all">
@@ -136,7 +163,7 @@ function LinkSpan({ span }: { span: Extract<MdSpan, { kind: "link" }> }) {
       rel="noopener noreferrer"
       className="text-primary underline underline-offset-2 break-all"
     >
-      <Spans spans={span.spans} />
+      {label}
     </a>
   );
 }
@@ -282,7 +309,9 @@ const HEADING_CLASS: Record<number, string> = {
   3: "text-base font-semibold",
 };
 
-function Block({ block }: { block: MdBlock }) {
+function Block({ block, tail }: { block: MdBlock; tail?: ReactNode }) {
+  const chat = useContext(ChatTextContext);
+  const wrap = chat ? "whitespace-pre-wrap" : "";
   switch (block.kind) {
     case "heading": {
       // Levels 4-6 are rare in agent prose and don't earn another size step on a phone — they ride
@@ -315,7 +344,7 @@ function Block({ block }: { block: MdBlock }) {
     }
     case "quote":
       return (
-        <blockquote className="border-l-2 pl-2.5 text-muted-foreground italic">
+        <blockquote className={cn("border-l-2 pl-2.5 text-muted-foreground italic", wrap)}>
           <Spans spans={block.spans} />
         </blockquote>
       );
@@ -323,8 +352,9 @@ function Block({ block }: { block: MdBlock }) {
       return <hr className="border-border" />;
     default:
       return (
-        <p className="leading-relaxed">
+        <p className={cn("leading-relaxed", wrap)}>
           <Spans spans={block.spans} />
+          {tail}
         </p>
       );
   }
@@ -338,22 +368,31 @@ export function MarkdownText({
   text,
   className,
   query = "",
+  chat = null,
+  tail,
 }: {
   text: string;
   className?: string;
   /** Active find query — occurrences render as marks. Empty disables highlighting entirely. */
   query?: string;
+  chat?: ((text: string) => ReactNode) | null;
+  /** Ends the last line when the text ends in a paragraph, else follows the blocks (a bubble's time). */
+  tail?: ReactNode;
 }) {
-  const blocks = useMemo(() => parseMarkdown(text), [text]);
+  const blocks = useMemo(() => parseMarkdown(text, !!chat), [text, !!chat]);
+  const inline = blocks.at(-1)?.kind === "paragraph";
   return (
     <QueryContext.Provider value={query}>
       {/* text-base, not text-sm: this is the body of a message — the thing you actually read on
           this screen — not a caption around it (R2). */}
-      <div className={`space-y-2 text-base break-words ${className ?? ""}`}>
-        {blocks.map((block, i) => (
-          <Block key={i} block={block} />
-        ))}
-      </div>
+      <ChatTextContext.Provider value={chat}>
+        <div className={cn("space-y-2 text-base break-words", className)}>
+          {blocks.map((block, i) => (
+            <Block key={i} block={block} tail={inline && i === blocks.length - 1 ? tail : undefined} />
+          ))}
+          {!inline && tail}
+        </div>
+      </ChatTextContext.Provider>
     </QueryContext.Provider>
   );
 }

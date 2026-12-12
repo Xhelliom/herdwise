@@ -195,7 +195,9 @@ function isTableStart(lines: string[], i: number): boolean {
  * Parse Markdown into blocks. Pure — no React, no DOM — so the whole grammar is unit-testable and
  * the renderer stays a dumb mapping from AST to elements.
  */
-export function parseMarkdown(source: string): MdBlock[] {
+export function parseMarkdown(source: string, breaks = false): MdBlock[] {
+  // A chat message keeps its newlines: a person's line break is meant, not a hard wrap.
+  const joint = breaks ? "\n" : " ";
   const lines = source.split("\n");
   const blocks: MdBlock[] = [];
   let i = 0;
@@ -265,7 +267,7 @@ export function parseMarkdown(source: string): MdBlock[] {
         body.push(q[1] ?? "");
         i++;
       }
-      blocks.push({ kind: "quote", spans: parseInline(body.join(" ").trim()) });
+      blocks.push({ kind: "quote", spans: parseInline(body.join(joint).trim()) });
       continue;
     }
 
@@ -306,7 +308,7 @@ export function parseMarkdown(source: string): MdBlock[] {
       para.push(l.trim());
       i++;
     }
-    blocks.push({ kind: "paragraph", spans: parseInline(para.join(" ")) });
+    blocks.push({ kind: "paragraph", spans: parseInline(para.join(joint)) });
   }
 
   return blocks;
