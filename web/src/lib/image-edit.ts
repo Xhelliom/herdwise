@@ -75,6 +75,34 @@ export function drawMarks(ctx: CanvasRenderingContext2D, edits: Edit[], w: numbe
   ctx.restore();
 }
 
+const MAX_SIDE = 2000;
+
+/**
+ * The image as a discussion keeps it, in a git history: its long side at most 2000 px, in a type the
+ * bridge takes (an iPhone's HEIC becomes a JPEG). A gif keeps its frames, so it goes up whole; so does
+ * what this browser cannot decode, for the bridge to judge.
+ */
+export async function shrinkImage(file: File): Promise<File> {
+  if (file.type === "image/gif") return file;
+  const keeps = ["image/png", "image/jpeg", "image/webp"].includes(file.type);
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    return file;
+  }
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && keeps) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, keeps ? file.type : "image/jpeg", 0.88));
+  // The blob's own type: a browser that cannot write webp hands back a png.
+  return blob ? new File([blob], file.name, { type: blob.type }) : file;
+}
+
 /** The edited image as a PNG file: the crop, at full resolution (capped), with the marks burnt in. */
 export function exportEdited(img: HTMLImageElement, edits: Edit[], name: string): Promise<File | null> {
   const W = img.naturalWidth;

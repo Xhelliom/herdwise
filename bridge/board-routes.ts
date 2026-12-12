@@ -74,6 +74,7 @@ import { handleTidyRoute } from "./tidy.ts";
 import { handleFlowRoute } from "./flow-routes.ts";
 import { handleCostRoute, type CostTracker } from "./cost.ts";
 import { handleCommentRoute, unreadCounts, paneAuthor } from "./comments.ts";
+import { handleThreadImageRoute } from "./thread-images.ts";
 import { handleCostSumRoute } from "./cost-routes.ts";
 import { handleTranscribeRoute } from "./transcribe.ts";
 import { handleOpenAiRoute } from "./transcribe-openai.ts";
@@ -497,6 +498,8 @@ async function route(
   if (migrated) return migrated;
   const comments = await handleCommentRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
   if (comments) return comments;
+  const threadImages = await handleThreadImageRoute(pathname, req, ctx);
+  if (threadImages) return threadImages;
   const goals = await handleGoalRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
   if (goals) return goals;
   const templates = await handleTemplateRoute(pathname, req, ctx);

@@ -235,7 +235,7 @@ export async function handleDeliverablesRoute(
 }
 
 /** The bytes, under the headers their kind gets. `nosniff` on every one of them. */
-async function serveDeliverable(full: string, name: string, ifNoneMatch: string | null): Promise<Response> {
+export async function serveDeliverable(full: string, name: string, ifNoneMatch: string | null): Promise<Response> {
   const file = Bun.file(full);
   const etag = computeEtag(`${file.size}-${file.lastModified}`);
   const base = { "cache-control": "private, no-cache", "x-content-type-options": "nosniff", etag };

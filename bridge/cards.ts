@@ -15,6 +15,7 @@
 // status, cwd and agent all still come from the snapshot on every read.
 
 import { mentionNotice, mentionOwed, recordMentionTold, whileLaunching } from "./mention-wake.ts";
+import { threadImageFiles } from "./thread-images.ts";
 import { leanArgs } from "./lean-launch.ts";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -1061,7 +1062,7 @@ async function startCardNow(
   // An `@agent` left while no agent ran is told here, in the brief (mention-wake.ts).
   const mention = mentionOwed(db, cardId);
   const briefText = opts.promptText ?? step?.prompt ?? (resumed ? RESUME_PROMPT : null) ?? composePrompt(template?.brief ?? "", `${initialPrompt(card, after)}${hcHint}\n\n${bilanPrompt()}\n\n${manualChecksPrompt(card.id)}`);
-  const text = mention ? `${briefText}\n\n${mentionNotice(cardId, mention.from)}` : briefText;
+  const text = mention ? `${briefText}\n\n${mentionNotice(cardId, mention.from, threadImageFiles(cfg.stateDir, card.repoPath, mention.images))}` : briefText;
   try {
     // First prompt after a launch: the draft may sit unsubmitted (the trust dialog is pre-empted above).
     const landed = await promptAndConfirm(herdr, worktree.paneId, text, opts.sleep ?? sleep, { firstAfterLaunch: true });

@@ -1,16 +1,21 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { ImagePlus, Loader2 } from "lucide-react";
 import { Link } from "react-router";
 
 import { ActorToken } from "@/components/actor-token";
 import { personOf } from "@/components/card-people";
+import { AttachedImages, ImagePreviewSheet } from "@/components/image-attach";
+import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/ui/chat/chat-input";
 import { ChatMessageList } from "@/components/ui/chat/chat-message-list";
 import { SendButton } from "@/components/ui/chat/send-button";
+import { useImageUpload } from "@/hooks/use-image-upload";
 import { useT } from "@/i18n";
-import { cardPath, fetchComments, postComment, type CardComment, type ThreadSync } from "@/lib/board";
+import { cardPath, fetchComments, isThreadImage, messageImageSrc, postComment, postThreadImage, type CardComment, type ThreadSync } from "@/lib/board";
 import { useThreadOnScreen } from "@/lib/unread";
 import { addTickPull } from "@/lib/tick";
 import { openLightbox } from "@/lib/lightbox";
+import { shrinkImage } from "@/lib/image-edit";
 import { mainEmail, useIdentities, type RepoIdentities, localPart, personName } from "@/lib/identities";
 import { setStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -89,10 +94,11 @@ export function mentionedEmail(handle: string, ids: RepoIdentities | undefined):
 
 type MessagePart = string | { id: string; label: string } | { mention: string } | { image: string; alt: string };
 
-// SECURITY: the only address that ever becomes an <img> — a card's own raster deliverable. The name is
+// SECURITY: the only addresses that ever become an <img> — a card's own raster deliverable, or a thread's image
+// (bridge/thread-images.ts), named by its hash. The deliverable's name is
 // what the bridge's `sanitizeName` keeps, a space written as is or `%20`; no other `%`, no `/`, no leading dot.
 // A newline on either side goes with it: the image is already a block.
-const IMAGE = /\n?!\[([^\]\n]*)\]\((\/api\/cards\/[\w-]+\/deliverables\/[\w-](?:[\w. -]|%20)*\.(?:png|jpe?g|gif|webp))\)\n?/g;
+const IMAGE = /\n?!\[([^\]\n]*)\]\((\/api\/cards\/[\w-]+\/deliverables\/[\w-](?:[\w. -]|%20)*\.(?:png|jpe?g|gif|webp)|\/api\/project\/images\/[0-9a-f]{64}\.(?:png|jpg|gif|webp))\)\n?/g;
 
 /** A comment's text, its images, its cited cards and its `@mentions` cut out — the same grammar as the bridge's `mentionsOf`. Pure. */
 export function messageParts(
@@ -125,10 +131,15 @@ function wordParts(text: string, cards: { id: string; title: string }[]): Messag
   });
 }
 
-/** An image of a message, its caption under it; one that doesn't load leaves the caption. */
+/** A file's name as a caption: nothing that would end the Markdown it sits in, or name someone. */
+const captionOf = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[[\]@\n]/g, "").trim().slice(0, 80);
+
+/** An image of a message, its caption under it; one that doesn't load leaves the caption, and a thread's says it is not here. */
 function MessageImage({ src, alt, onOpen }: { src: string; alt: string; onOpen: () => void }) {
+  const t = useT();
   const [missing, setMissing] = useState(false);
-  const name = alt || src.split("/").pop()!;
+  const own = isThreadImage(src);
+  const name = alt || (own ? t("img.preview") : src.split("/").pop()!);
   return (
     <span className="my-1 block">
       {!missing && (
@@ -136,7 +147,7 @@ function MessageImage({ src, alt, onOpen }: { src: string; alt: string; onOpen: 
           <img src={src} alt={name} onError={() => setMissing(true)} className="max-h-64 max-w-full rounded-lg object-contain" />
         </button>
       )}
-      {(alt || missing) && <span className="block text-xs opacity-70">{name}</span>}
+      {(alt || missing) && <span className="block text-xs opacity-70">{missing && own ? `${name} — ${t("comments.imageAbsent")}` : name}</span>}
     </span>
   );
 }
@@ -170,6 +181,16 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
   const [busy, setBusy] = useState(false);
   const [caret, setCaret] = useState(0);
   useThreadOnScreen(thread);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const upload = useImageUpload({
+    paneId: `thread:${thread}`,
+    disabled: !repoPath, // the images are kept per repo
+    text: draft,
+    setText: setDraft,
+    inputRef,
+    upload: async (file) => `![${captionOf(file.name)}](${(await postThreadImage(repoPath!, await shrinkImage(file))).url})`,
+  });
   const query = typing(draft.slice(0, caret));
   const choices = query === null ? [] : mentionChoices(query, ids);
   const pick = (handle: string) => {
@@ -193,8 +214,8 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
   useEffect(() => (pull ? addTickPull(() => fetchComments(thread).then((r) => () => load(r), () => undefined)) : undefined), [thread, pull]);
 
   const send = async () => {
-    const text = draft.trim();
-    if (!text || busy) return;
+    const text = upload.expand(draft).trim();
+    if (!text || busy || upload.uploading) return;
     setBusy(true);
     try {
       const { comment, sync: after } = await postComment(thread, text);
@@ -253,7 +274,7 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
               const first = newDay || author(prev!) !== author(c) || c.ts - prev!.ts > SERIES_MS;
               const me = mine(c);
               const parts = messageParts(c.text, cards);
-              const images = parts.flatMap((p) => (typeof p !== "string" && "image" in p ? [p.image] : []));
+              const images = parts.flatMap((p) => (typeof p !== "string" && "image" in p ? [messageImageSrc(p.image, repoPath)] : []));
               let image = 0;
               return (
                 <Fragment key={c.id}>
@@ -285,7 +306,7 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
                             typeof part === "string" ? (
                               part
                             ) : "image" in part ? (
-                              <MessageImage key={j} src={part.image} alt={part.alt} onOpen={openAt(images, image++)} />
+                              <MessageImage key={j} src={messageImageSrc(part.image, repoPath)} alt={part.alt} onOpen={openAt(images, image++)} />
                             ) : "mention" in part ? (
                               <span
                                 key={j}
@@ -331,6 +352,8 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
           ))}
         </ul>
       )}
+      <ImagePreviewSheet upload={upload} />
+      <AttachedImages upload={upload} className="shrink-0 pt-2" />
       <form
         className="shrink-0 pt-2"
         onSubmit={(e) => {
@@ -339,6 +362,7 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
         }}
       >
         <ChatInput
+          ref={inputRef}
           value={draft}
           onChange={(e) => {
             setDraft(e.target.value);
@@ -352,7 +376,33 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
           aria-label={t("comments.placeholder")}
           maxLength={4000}
           rows={1}
-          send={<SendButton type="submit" label={t("comments.send")} hasContent={!!draft.trim()} busy={busy} />}
+          onPaste={upload.onPaste}
+          left={
+            repoPath && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="size-11 shrink-0 rounded-full bg-muted px-0 text-muted-foreground"
+                disabled={upload.uploading}
+                onClick={() => fileRef.current?.click()}
+                aria-label={t("pane.attach")}
+              >
+                {upload.uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+              </Button>
+            )
+          }
+          send={<SendButton type="submit" label={t("comments.send")} hasContent={!!draft.trim()} busy={busy || upload.uploading} />}
+        />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = ""; // allow re-picking the same file
+            if (file) upload.pick(file);
+          }}
         />
       </form>
     </div>

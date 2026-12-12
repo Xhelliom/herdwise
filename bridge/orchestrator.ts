@@ -13,6 +13,7 @@ import { BUILTIN_ADAPTERS, type AgentAdapter } from "./adapters.ts";
 import { agentNameFor, launchAgent, promptAndConfirm, trustFolder } from "./cards.ts";
 import { projectThreadKey, type BoardDb } from "./db.ts";
 import { projectMentionNotice, projectMentionOwed, recordProjectMentionTold, whileLaunching } from "./mention-wake.ts";
+import { threadImageFiles } from "./thread-images.ts";
 import type { Config } from "./config.ts";
 import { HC_SPACE } from "./mux/hc.ts";
 import { boardTab, type Mux } from "./mux/mux.ts";
@@ -232,7 +233,7 @@ async function doStart(deps: OrchestratorDeps, repoPath: string, ignore?: string
   // An `@orchestrateur` left while none ran rides the start prompt (mention-wake.ts); a resumed one is told by the waker.
   const mention = deps.db ? projectMentionOwed(deps.db, repoPath) : null;
   const prompt = orchestratorPrompt(repoPath, memory?.(repoPath) ?? null, cfg.allowedOrigins?.[0] ?? null);
-  const landed = await promptAndConfirm(herdr, paneId, mention ? `${prompt}\n\n${projectMentionNotice(repoPath, mention.from)}` : prompt, wait, { firstAfterLaunch: true });
+  const landed = await promptAndConfirm(herdr, paneId, mention ? `${prompt}\n\n${projectMentionNotice(repoPath, mention.from, threadImageFiles(cfg.stateDir, repoPath, mention.images))}` : prompt, wait, { firstAfterLaunch: true });
   if (mention && landed) recordProjectMentionTold(deps.db!, repoPath, mention);
   console.log(`[orchestrator] agent ready in ${paneId} (${repoPath})`);
   return { paneId, started: true };

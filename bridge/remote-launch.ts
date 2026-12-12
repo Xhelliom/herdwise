@@ -180,6 +180,7 @@ export async function startOnPeer(d: RemoteDeps, card: Card): Promise<{ ok: true
   const prior = (d.db.lastEventOf(card.id, [REMOTE_LAUNCHED])?.payload as { branch?: unknown } | null)?.branch;
   const branch = card.branch ?? (typeof prior === "string" && prior ? prior : branchFromTitle(card.title, d.branchPrefix));
   // No local pane for the waker: an `@agent` owed rides the launch prompt, and nothing after it (mention-wake.ts).
+  // No image path in its notice either: the files are on this machine, the agent is not.
   const mention = mentionOwed(d.db, card.id);
   const prompt = `${initialPrompt(card)}\n\n${DELIVER_PROMPT}${mention ? `\n\n${mentionNotice(card.id, mention.from)}` : ""}`;
   const r = await call(d, peer, "/api/node/launch", { body: { environment, prompt, branch }, timeoutMs: LAUNCH_TIMEOUT_MS });

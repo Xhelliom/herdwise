@@ -96,7 +96,7 @@ describe("MentionWaker", () => {
     db.recordEvent(card.id, COMMENT_EVENT, { by: "bob", as: "person", text: "@agent", mentions: ["agent"] });
     const sent: string[] = [];
     let now = 0;
-    const waker = new MentionWaker(db, {} as never, () => (now += 10_000), async (_h, pane, text) => (sent.push(`${pane}:${text}`), true));
+    const waker = new MentionWaker(db, {} as never, "/no-state", () => (now += 10_000), async (_h, pane, text) => (sent.push(`${pane}:${text}`), true));
     const snap = (status: string) => ({ bridge: "connected", agents: [{ paneId: "p1", status }] }) as never;
     return { db, card, sent, waker, snap };
   };
@@ -134,7 +134,7 @@ describe("@orchestrateur in the project thread", () => {
     db.recordEvent(projectThreadKey("/g/app"), PROJECT_COMMENT_EVENT, { by: "bob", as: "person", text: "@orchestrateur ?", mentions: ["orchestrateur"] });
     const sent: string[] = [];
     let now = 0;
-    const waker = new MentionWaker(db, {} as never, () => (now += 10_000), async (_h, pane, text) => (sent.push(`${pane}:${text}`), true));
+    const waker = new MentionWaker(db, {} as never, "/no-state", () => (now += 10_000), async (_h, pane, text) => (sent.push(`${pane}:${text}`), true));
     const snap = (status: string) => ({ bridge: "connected", agents: [{ paneId: "o1", status, workspaceLabel: "orchestrator-app", cwd: "/g/app" }] }) as never;
     return { db, sent, waker, snap };
   };
