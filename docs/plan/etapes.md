@@ -460,7 +460,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Discussions · afficher les images (launched)
 
-- **Discussions : afficher les images d un message** — review
+- **Discussions : afficher les images d un message** — done
 
   Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), un message qui contient ![légende](/api/cards/<id>/deliverables/<nom>.png) montre ce texte brut au lieu de l image. L orchestrateur en écrit pour montrer des livrables.
   
@@ -470,9 +470,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Étendre messageParts() (fonction pure, déjà testée) d un type « image » plutôt que d écrire un second analyseur ; les cartes citées et les @mentions du même message marchent comme avant, et un titre de carte présent dans la légende ne casse pas l image. Web seul. Tests dans web/src/components/card-comments.test.tsx. Fragment bump minor. Recette 2 étapes, capture 412 px.
 
-  - [ ] Une image publiée en livrable s affiche dans la bulle et s ouvre en plein écran
-  - [ ] Toute autre adresse reste du texte, testé
-  - [ ] Mentions et cartes citées inchangées, tests web verts
+  - [x] Une image publiée en livrable s affiche dans la bulle et s ouvre en plein écran
+  - [x] Toute autre adresse reste du texte, testé
+  - [x] Mentions et cartes citées inchangées, tests web verts
 
 ### Lot — Discussions · joindre une image (planned)
 
