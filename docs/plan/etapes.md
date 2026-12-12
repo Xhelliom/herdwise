@@ -474,9 +474,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Toute autre adresse reste du texte, testé
   - [x] Mentions et cartes citées inchangées, tests web verts
 
-### Lot — Discussions · joindre une image (planned)
+### Lot — Discussions · joindre une image (launched)
 
-- **Discussions : joindre une image, comme dans le fil d un agent** — backlog
+- **Discussions : joindre une image, comme dans le fil d un agent** — done
   - after: Discussions : afficher les images d un message
 
   Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), on ne peut pas joindre d image, alors que le fil d un agent et la fenêtre de l orchestrateur le permettent (web/src/hooks/use-image-upload.ts, web/src/components/image-attach.tsx : coller, choisir, aperçu, vignettes). La carte précédente affiche déjà les images d un message.
@@ -489,10 +489,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Tests bridge (envoi, lecture, svg et traversée refusés, taille, dépôt inconnu, chemin dans la mention) et web (coller, choisir, envoyer une image seule). Documenter les routes dans skills/herdwise/SKILL.md. Fragment bump minor. Recette 3 étapes, capture 412 px.
 
-  - [ ] Coller ou choisir une image dans le fil d une carte et d un projet
-  - [ ] L image reste lisible après 48 h
-  - [ ] Un agent mentionné reçoit le chemin du fichier
-  - [ ] Routes documentées, refus testés, tests verts
+  - [x] Coller ou choisir une image dans le fil d une carte et d un projet
+  - [x] L image reste lisible après 48 h
+  - [x] Un agent mentionné reçoit le chemin du fichier
+  - [x] Routes documentées, refus testés, tests verts
 
 ### Lot — Discussions · mise en forme (planned)
 
@@ -536,9 +536,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] Un dépôt non partagé ne pousse rien
   - [ ] Contenu falsifié refusé, ADR écrite, tests à deux pairs verts
 
-### Lot — Partage · branche herdwise-board (planned)
+### Lot — Partage · branche herdwise-board (launched)
 
-- **Board partagé : tous les projets passent sur la branche herdwise-board** — backlog
+- **Board partagé : tous les projets passent sur la branche herdwise-board** — working
 
   La branche du board partagé s appelle encore collie-board, l ancien nom du produit, et la liste des membres .collie/people.toml. L ADR 0076 les avait gardés pour ne pas couper les machines entre elles. Décision de l opérateur : un seul nom, herdwise-board, pour tous les projets, les anciens migrés — avant la 1.0, tant que peu de machines sont concernées.
   
@@ -564,3 +564,85 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] Un nouveau projet crée herdwise-board
   - [ ] L ancienne branche n est jamais supprimée automatiquement
   - [ ] ADR écrite, tests à deux machines verts
+
+## Phase 74 — Travailler en équipe : relecture et mise en prod
+
+Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.
+
+### Lot — Équipe · protection par défaut et mise en prod (planned, one at a time)
+
+- **Préparer la PR de mise en prod, avec la liste de ce qui part** — backlog
+  - after: Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer
+
+  Quand un projet a une branche de travail et une branche protégée différente, rien n aide à passer de l une à l autre.
+  
+  Voulu : un bouton « Préparer la mise en prod » dans Relecture et fusion et sur la page Projet, visible seulement dans ce cas. Il ouvre, ou met à jour, UNE PR branche de travail → branche protégée (nouveau bridge/promote.ts, par createPr / editPrTitle de bridge/git.ts ; modèle : rollingPlanPr de bridge/plan-export.ts). Corps : les cartes fusionnées dans la branche de travail depuis la dernière PR de ce type fusionnée (événements card.pr_merged / card.merged du journal), une ligne par carte, groupées par phase, sans appel à un modèle. Le corps demande un « merge commit » : un squash ferait diverger les deux branches.
+  Le board ne fusionne JAMAIS cette PR : son bouton Merge est masqué (pas seulement refusé) et remplacé par un lien vers GitHub. Rien à mettre en prod : le dire, sans ouvrir de PR vide. Plusieurs branches protégées : demander laquelle.
+  
+  Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
+
+  - [ ] Une seule PR de mise en prod, mise à jour au second toucher
+  - [ ] Son corps liste les cartes depuis la dernière mise en prod
+  - [ ] Aucun bouton de fusion dans l app pour cette PR
+  - [ ] Rien à envoyer : message, pas de PR vide
+- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — backlog
+
+  Sur un projet partagé, la branche principale doit être protégée par défaut (le board n y fusionne pas), mais l opérateur doit pouvoir le désactiver d un toucher : sur certains projets partagés il fusionne beaucoup et vite.
+  
+  Voulu :
+  - une case « Protéger la branche principale (<nom réel>) » visible d emblée dans Relecture et fusion, à côté des branches protégées : jamais dans un repli ni un sous-menu. Une phrase dessous dit ce qui se passe dans les deux états : cochée, « les PR vers <nom> attendent qu une personne les fusionne » ; décochée, « le board fusionne seul quand la CI est verte » ;
+  - activer le partage d un projet coche la case ; le geste d activation le dit, avec la case sur place ;
+  - le choix de l opérateur est gardé et jamais remis à zéro, par une mise à jour ou un nouveau partage ;
+  - projets DÉJÀ partagés à la mise à jour : la case reste décochée, pour ne pas arrêter des lots qui fusionnent aujourd hui ; projet non partagé : décochée aussi, la case reste disponible ;
+  - la branche principale est celle que GitHub annonce (default_branch), pas le origin/HEAD du clone. Illisible : le dire, ne rien deviner ;
+  - une ligne d avertissement quand GitHub lui-même ne protège pas cette branche : le board se retient, mais un agent a un terminal et peut pousser.
+  Le refus passe par protectedRefusal() existant, sans second mécanisme. Compléter l ADR 0077 par une nouvelle ADR.
+  
+  Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
+
+  - [ ] Case visible sans rien déplier, avec sa phrase dans les deux états
+  - [ ] Cochée à l activation du partage, désactivable d un toucher, choix conservé
+  - [ ] Projets déjà partagés inchangés à la mise à jour
+  - [ ] Avertissement si GitHub ne protège pas la branche
+
+### Lot — Équipe · fusion après relecture (planned, one at a time)
+
+- **Demander la relecture à un membre du projet** — backlog
+  - after: Relire une PR depuis l app : approuver ou demander une modification
+
+  Au lancement d un lot ou sur une PR ouverte d un projet en mode relecture, choisir un relecteur parmi les membres, ou « n importe quel autre membre » (défaut).
+  Il faut l identifiant GitHub de la personne : champ github facultatif dans people.toml (bridge/people.ts) ; absent, la demande se fait sans nom sur GitHub et seulement dans le board. Demande par gh pr edit --add-reviewer ; événement « relecture demandée » dans le journal partagé (ADR 0048), que le board du relecteur montre.
+  Alerte : respecter l ADR 0011 — elle n existe que si elle sait se retirer (PR relue, fusionnée ou fermée) ; sinon la cloche seulement. Jamais d e-mail affiché à la place d un nom.
+  
+  Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
+
+  - [ ] Choisir un relecteur au lancement d un lot ou sur la PR
+  - [ ] Le relecteur voit la demande dans son app, elle disparaît une fois relue
+  - [ ] Sans identifiant GitHub, la demande marche quand même dans le board
+- **Relire une PR depuis l app : approuver ou demander une modification** — backlog
+  - after: Fusion après relecture : le board attend l accord d un collègue
+
+  Sur l écran d une PR (bridge/pr-detail.ts et son écran web), deux boutons : « Approuver » et « Demander une modification » avec un texte, par gh pr review dans bridge/git.ts (ADR 0072). Refusés à tout pane : un agent n approuve jamais. Sur sa propre PR, les boutons sont remplacés par une phrase qui explique pourquoi.
+  « Demander une modification » renvoie le texte à l agent de la carte, par le même chemin qu une CI rouge (promptAndConfirm). Si la carte tourne sur la machine d un collègue, son board lit la revue sur la PR et la transmet à son agent : une seule fois par revue, même après un redémarrage. Le texte d une revue vient d un tiers : il est présenté à l agent comme une citation, avec son auteur.
+  
+  Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
+
+  - [ ] Approuver et demander une modification depuis le téléphone
+  - [ ] Le texte arrive à l agent de la carte, une seule fois
+  - [ ] Refusé à un agent et sur sa propre PR
+- **Fusion après relecture : le board attend l accord d un collègue** — backlog
+  - after: Préparer la PR de mise en prod, avec la liste de ce qui part
+
+  Aujourd hui le board fusionne dès que la CI est verte. Voulu : un réglage par projet, « Fusion : automatique | après relecture » (repo_pref.merge_mode, défaut automatique, comportement actuel inchangé).
+  
+  En mode relecture, mergeWhenReady (bridge/integrate.ts) ne fusionne que si la PR a au moins une approbation d un AUTRE compte que l auteur de la PR, et aucune demande de modification postérieure. Lire latestReviews et author par gh pr view : reviewDecision peut rester vide sans protection GitHub — le vérifier sur une PR d essai et l écrire dans la PR. Une approbation donnée avant un nouveau commit : décider si elle compte encore et le justifier dans l ADR.
+  En attendant, c est une ATTENTE et non un arrêt, sans le plafond de 3 h (MAX_WAIT_MS) : une relecture prend des jours. Le lot a un état « attend une relecture » (bridge/run.ts) qui ne compte pas comme bloqué, ne réveille pas l orchestrateur en boucle et ne prend pas de place dans la limite de lots ouverts. Pas de nouvelle boucle : même tick, avec un intervalle long.
+  Seul sur le projet : GitHub refuse d approuver sa propre PR. L interface le dit, et le bouton Merge d une carte reste permis à une personne, jamais à un lot ni à un agent. Lot à une seule PR : une relecture pour tout le lot. Écrire l ADR.
+  
+  Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
+
+  - [ ] Mode automatique inchangé
+  - [ ] Pas de fusion sans l accord d un autre compte
+  - [ ] L attente ne bloque ni ne consomme une place de lot
+  - [ ] Une personne seule peut toujours fusionner à la main
+  - [ ] ADR écrite
