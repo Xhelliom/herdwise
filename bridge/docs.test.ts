@@ -175,7 +175,7 @@ describe("docBilan: the gaps to the convention", () => {
         "docs/adr/0001-postgres.md": 2000,
         "plan/decisions.md": 37_000,
         "plan/dette-technique.md": 140_000,
-        "specs/spec-assemblage.md": 12_000,
+        "specs/spec-export.md": 12_000,
         "docs/ops/backup.md": 3000,
         "docs/ops/deploy.md": 3000,
         "docs/ARCHITECTURE.md": 8000,
