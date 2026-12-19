@@ -283,12 +283,14 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     // The agent's answers since the call began, on each poll tick.
     let cursor = (await apiRequest<{ cursor: number }>(replies())).cursor;
     stopPull = addTickPull(async () => {
-      const r = await apiRequest<{ cursor: number; replies: { say: string; thinking: string }[]; ended?: string }>(replies(cursor)).catch(() => null);
+      const r = await apiRequest<{ cursor: number; replies: { say: string; thinking: string; more?: boolean }[]; ended?: string }>(replies(cursor)).catch(() => null);
       if (!r || ended) return undefined;
       cursor = r.cursor;
       for (const reply of r.replies) {
-        if (reply.say) think((owed = false));
-        else progress = reply.thinking;
+        if (reply.say) {
+          think(false);
+          think((owed = !!reply.more)); // a first answer: the wait starts over for the second
+        } else progress = reply.thinking;
         tell(reply);
       }
       if (r.ended) hangUp(undefined, r.ended);

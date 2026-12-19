@@ -5,6 +5,7 @@
 import type { BoardDb } from "./db.ts";
 import { samePath } from "./paths.ts";
 import type { VoiceLang } from "./voice-context.ts";
+import type { EngineSnapshot } from "./state-engine.ts";
 import { journal, startJournal, type TurnKind } from "./voice-journal.ts";
 
 export const VOICE_CALL_EVENT = "voice.call";
@@ -76,6 +77,10 @@ interface Call {
   /** A delegation came since the voice's last answer ended; the bridge nudged it since the operator last spoke. */
   delegated: boolean;
   nudged: boolean;
+  /** The board's state for this call (voice-state.ts), the newest read of it, and the last one the voice was given. */
+  state?: (snap: EngineSnapshot) => string;
+  known: string;
+  told: string;
 }
 
 interface Duration {
@@ -144,7 +149,7 @@ export class VoiceCalls {
   }
 
   /** Attaches to the session; false when the sideband cannot be had — a call nothing counts is not opened. */
-  async open({ id, repo, key, db, capMin, lang = "fr", stateDir, target }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang; stateDir?: string; target?: string }): Promise<boolean> {
+  async open({ id, repo, key, db, capMin, lang = "fr", stateDir, target, state, told = "" }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang; stateDir?: string; target?: string; state?: (snap: EngineSnapshot) => string; told?: string }): Promise<boolean> {
     const sock = this.deps.connect(`wss://api.openai.com/v1/live/sessions/${encodeURIComponent(id)}/attach`, key);
     const attached = await new Promise<boolean>((resolve) => {
       const stop = this.deps.after(ATTACH_WAIT_MS, () => resolve(false));
@@ -159,7 +164,7 @@ export class VoiceCalls {
     const now = this.deps.now();
     const call: Call = {
       id, repo, db, capMin, lang, sock, stateDir, target, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false,
-      stopStandby: () => {}, stopCap: () => {}, heard: { at: now, text: "" }, spoken: { at: now, text: "" }, stopSpoken: () => {}, delegated: false, nudged: false,
+      stopStandby: () => {}, stopCap: () => {}, heard: { at: now, text: "" }, spoken: { at: now, text: "" }, stopSpoken: () => {}, delegated: false, nudged: false, state, known: told, told,
     };
     this.open_.set(id, call);
     if (stateDir && target) startJournal(stateDir, id, target, now);
@@ -169,6 +174,29 @@ export class VoiceCalls {
     this.armStandby(call);
     this.armCaps();
     return true;
+  }
+
+  live(): boolean {
+    return this.open_.size > 0;
+  }
+
+  /** Reads each open call's state again and gives it to the voice if it changed. */
+  refreshState(snap: EngineSnapshot): void {
+    for (const call of this.open_.values()) {
+      if (!call.state || call.closing) continue;
+      call.known = call.state(snap) || call.known;
+      this.tellState(call);
+    }
+  }
+
+  /**
+   * Silent context. On standby it waits for `session.resumed`: only speech is documented to wake a session, and
+   * an append to a stopped timeline stays pending — so nothing is sent, and the newest state goes at the wake.
+   */
+  private tellState(call: Call): void {
+    if (call.paused || call.closing || call.known === call.told) return;
+    call.told = call.known;
+    this.send(call, { type: "session.thinking.append", event_id: `state-${this.deps.now()}`, delegation_id: null, content: call.known });
   }
 
   /** Asks OpenAI to close; `why` is what the phone will say. */
@@ -189,12 +217,12 @@ export class VoiceCalls {
     } catch {}
   }
 
-  /** A delegation's text or an agent's answer, journaled on every open call with this target. */
-  note(target: string, who: TurnKind, text: string): void {
-    for (const c of this.open_.values()) if (c.target === target) this.journal(c, { at: this.deps.now(), who, text });
+  /** A delegation's text, an agent's answer or a step with its duration, journaled on every open call with this target. */
+  note(target: string, who: TurnKind, text: string, ms?: number): void {
+    for (const c of this.open_.values()) if (c.target === target) this.journal(c, { at: this.deps.now(), who, text, ms });
   }
 
-  private journal(call: Call, turn: { at: number; who: TurnKind; text: string }): void {
+  private journal(call: Call, turn: { at: number; who: TurnKind; text: string; ms?: number }): void {
     if (call.stateDir) journal(call.stateDir, call.id, turn);
   }
 
@@ -248,6 +276,7 @@ export class VoiceCalls {
     this.stretch(call);
     call.paused = paused;
     if (!call.closing) this.armStandby(call);
+    this.tellState(call);
   }
 
   private stretch(call: Call): void {

@@ -187,6 +187,12 @@ export const settings = defineMessages({
   "settings.callJournal.delegation": { en: "Sent to the agent", fr: "Transmis à l'agent" },
   "settings.callJournal.reply": { en: "Agent's answer", fr: "Réponse de l'agent" },
   "settings.callJournal.nudge": { en: "Voice reminded to pass it on", fr: "Voix relancée pour transmettre" },
+  "settings.callJournal.step": { en: "Time", fr: "Temps" },
+  "settings.callJournal.step.received": { en: "request received", fr: "demande reçue" },
+  "settings.callJournal.step.model": { en: "small model", fr: "petit modèle" },
+  "settings.callJournal.step.typed": { en: "typed to the agent", fr: "tapée à l'agent" },
+  "settings.callJournal.step.reply": { en: "agent", fr: "agent" },
+  "settings.callJournal.step.handed": { en: "handed to the phone", fr: "remise au téléphone" },
   "settings.speech.title": { en: "Reading aloud", fr: "Lecture à voix haute" },
   "settings.speech.openaiVoice": { en: "OpenAI voice (paid)", fr: "Voix OpenAI (payant)" },
   "settings.speech.openaiVoiceHint": {

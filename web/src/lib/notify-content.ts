@@ -90,7 +90,7 @@ const HALT: Record<HaltCause, Record<NotifyLang, string>> = {
 };
 
 /** Why a finished lot left a card blocked: no gesture here, the lot is over. */
-const CAUSE: Record<HaltCause, Record<NotifyLang, string>> = {
+export const CAUSE: Record<HaltCause, Record<NotifyLang, string>> = {
   blocked: { en: "blocked outside the code", fr: "bloqué hors du code" },
   dirty: { en: "uncommitted changes", fr: "modifications non commitées" },
   conflict: { en: "merge conflict", fr: "conflit de merge" },

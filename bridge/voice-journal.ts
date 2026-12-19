@@ -9,12 +9,18 @@ export const JOURNAL_DIR = "voice-journal";
 export const JOURNAL_MS = 7 * 86_400_000;
 const LISTED = 20;
 
-/** `nudge`: the bridge pushed the voice to delegate what it had just announced. */
-export type TurnKind = "operator" | "voice" | "delegation" | "reply" | "nudge";
+/**
+ * `nudge`: the bridge pushed the voice to delegate what it had just announced.
+ * `step`: where a delegation got to ({@link Step} as its text), `ms` after the step before it.
+ */
+export type TurnKind = "operator" | "voice" | "delegation" | "reply" | "nudge" | "step";
+/** Received by the bridge, small model done, typed to the agent, answer received, answer handed to the phone. */
+export type Step = "received" | "model" | "typed" | "reply" | "handed";
 export interface Turn {
   at: number;
   who: TurnKind;
   text: string;
+  ms?: number;
 }
 export interface CallJournal {
   call: string;
