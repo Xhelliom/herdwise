@@ -11,3 +11,4 @@
 {"v":1,"hlc":"1797692445168.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
 {"v":1,"hlc":"1797692445168.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1797692443741}}
 {"v":1,"hlc":"1797692445169.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":3816},"ts":1797692444198}}
+{"v":1,"hlc":"1797692506901.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"manual_checks":[{"id":"1hast9jhwvbxx","text":"Ouvrir le guide, page équipe, et la suivre dans les réglages d’un projet","expected":"Mêmes noms de boutons qu’à l’écran en anglais"}],"capability":"Lire dans le guide comment relire, protéger une branche et mettre en prod à plusieurs","usage_group":"Travailler à plusieurs"}}
