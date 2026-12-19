@@ -1,6 +1,6 @@
 # 0048 — Board partagé par git, de pair à pair, multi-utilisateur
 
-**Status:** Accepted — amended by [0051](./0051-le-droit-launch-par-pair-suffit-l-autonomie-reste-a-l-orchestrateur-local.md) (§ 4 : l'autonomie ne s'applique plus à un lancement de pair) ; and by [0080](./0080-la-branche-du-board-partage-s-appelle-herdwise-board.md) (la branche s'appelle `herdwise-board`)
+**Status:** Accepted — amended by [0051](./0051-le-droit-launch-par-pair-suffit-l-autonomie-reste-a-l-orchestrateur-local.md) (§ 4 : l'autonomie ne s'applique plus à un lancement de pair) ; and by [0080](./0080-la-branche-du-board-partage-s-appelle-herdwise-board.md) (la branche s'appelle `herdwise-board`) ; and by [0081](./0081-les-images-d-une-discussion-voyagent-sur-la-branche-du-board.md) (§ 2 : les images d'une discussion y vont aussi)
 **Date:** 2026-10-23
 **Supersedes (partiellement):** [0046](./0046-multi-machine-un-collie-central-et-des-noeuds.md) — § 1 côté
 central, § 3, les points de § 8 qui supposent un central unique, l'effacement côté nœud de § 6, et

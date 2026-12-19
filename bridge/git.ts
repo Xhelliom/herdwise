@@ -42,6 +42,9 @@ const GIT_TIMEOUT_MS = 15_000;
  */
 const NETWORK_TIMEOUT_MS = 60_000;
 
+/** The shared board's fetch brings its discussions' images (ADR 0081): killed at 60 s on a slow link, it would start over for ever. */
+const BOARD_FETCH_TIMEOUT_MS = 5 * 60_000;
+
 /**
  * A push runs the repo's `pre-push` hook, which may typecheck and run a whole test suite — this
  * repo's takes about a minute. Under the 15 s cap the bridge killed every push mid-hook.
@@ -91,7 +94,7 @@ function gitEnv(): Record<string, string | undefined> {
 
 /** The real runner. Injectable so every parser below is testable without a repo on disk. */
 export const runGit: GitRunner = async (args, cwd, stdin) => {
-  const cap = args[0] === "push" ? PUSH_TIMEOUT_MS : args[0] === "fetch" ? NETWORK_TIMEOUT_MS : GIT_TIMEOUT_MS;
+  const cap = args[0] === "push" ? PUSH_TIMEOUT_MS : args[0] === "fetch" ? (args.at(-1)!.endsWith(`:${JOURNAL_REMOTE_REF}`) ? BOARD_FETCH_TIMEOUT_MS : NETWORK_TIMEOUT_MS) : GIT_TIMEOUT_MS;
   return spawnCapped(["git", ...args], cap, args[0] === "push" || args[0] === "fetch", {
     cwd,
     stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
@@ -1787,6 +1790,7 @@ export async function ownJournal(repoPath: string, pairId: string, git: GitRunne
  * forced: a pair that pushed in between makes it `rejected`, and the next tick receives then sends
  * again. A line already on the remote is not appended twice, so resending an outbox is harmless.
  * With nothing to append, it only records the remote as read. Clear the outbox on `ok` only.
+ * `images`: path on the branch → local file, put in the same commit as the lines that cite them (ADR 0081).
  */
 export async function sendJournal(
   repoPath: string,
@@ -1795,6 +1799,7 @@ export async function sendJournal(
   outbox: JournalEntry[],
   git: GitRunner = runGit,
   message = `herdwise-board: ${outbox.length} events from ${pairId}`,
+  images: Map<string, string> = new Map(),
 ): Promise<{ ok: true; pushed: boolean } | JournalFailure> {
   if (!okRemote(remote)) return { ok: false, kind: "error", error: `not a remote name: ${remote}` };
   if (!/^[0-9a-f]{12}$/.test(pairId)) return { ok: false, kind: "error", error: `not a pair id: ${pairId}` };
@@ -1830,16 +1835,10 @@ export async function sendJournal(
     byPath.set(path, [...(byPath.get(path) ?? []), formatEvent(e.event)]);
   }
   const dirty = new Set<string>();
-  for (const [path, lines] of byPath) {
-    const base = linesOf(await blobOf(repoPath, theirs, path, git));
-    const have = new Set(base);
-    const fresh = lines.filter((l) => !have.has(l) && have.add(l));
-    if (fresh.length === 0) continue;
-    const h = await git(["hash-object", "-w", "--stdin"], repoPath, [...base, ...fresh].join("\n") + "\n");
-    if (!h.ok) return fail(h);
-    // Register the file, and every directory above it, as changed.
+  /** Register the file, and every directory above it, as changed. */
+  const put = (path: string, oid: string) => {
     let child = posix.basename(path);
-    let entry: Entry = { mode: "100644", type: "blob", oid: h.stdout.trim() };
+    let entry: Entry = { mode: "100644", type: "blob", oid };
     for (let dir = posix.dirname(path); ; dir = posix.dirname(dir) === "." ? "" : posix.dirname(dir)) {
       if (!dirs.has(dir)) dirs.set(dir, new Map());
       dirs.get(dir)!.set(child, entry);
@@ -1848,6 +1847,22 @@ export async function sendJournal(
       child = posix.basename(dir);
       entry = { mode: "040000", type: "tree", oid: "" }; // filled when `dir` is written below
     }
+  };
+  for (const [path, file] of images) {
+    // --no-filters: the repo's autocrlf or .gitattributes would change the bytes the name vouches for.
+    const h = await git(["hash-object", "-w", "--no-filters", "--", file], repoPath);
+    if (!h.ok) return fail(h);
+    const oid = h.stdout.trim();
+    if (dirs.get(posix.dirname(path))?.get(posix.basename(path))?.oid !== oid) put(path, oid);
+  }
+  for (const [path, lines] of byPath) {
+    const base = linesOf(await blobOf(repoPath, theirs, path, git));
+    const have = new Set(base);
+    const fresh = lines.filter((l) => !have.has(l) && have.add(l));
+    if (fresh.length === 0) continue;
+    const h = await git(["hash-object", "-w", "--stdin"], repoPath, [...base, ...fresh].join("\n") + "\n");
+    if (!h.ok) return fail(h);
+    put(path, h.stdout.trim());
   }
 
   if (dirty.size === 0 && !old.moving && !old.parent) {
