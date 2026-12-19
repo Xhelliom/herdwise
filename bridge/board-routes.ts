@@ -117,7 +117,9 @@ import {
 } from "./integrate.ts";
 import { memoOn } from "./http-cache.ts";
 import { exclusive, integrating } from "./integration-lock.ts";
-import { protectedRefusal } from "./merge-policy.ts";
+import { guardedBranches, handleMainBranchRoute } from "./main-branch.ts";
+import { handlePromoteRoute } from "./promote.ts";
+import { protectedRefusal, UNKNOWN_MAIN } from "./merge-policy.ts";
 import { prResolvePorts, resolvePrConflict } from "./pr-resolve.ts";
 import { providersUsage, usageTracker } from "./usage.ts";
 import { fileAsDone } from "./wrapup.ts";
@@ -143,6 +145,9 @@ const REPOS_GATE_ROUTE = "/api/repos/gate";
 /** `/api/repos/integration` — how a run lands a repo's cards: a PR, or a merge direct (ADR 0043). */
 const REPOS_INTEGRATION_ROUTE = "/api/repos/integration";
 const REPOS_PLAN_EXPORT_ROUTE = "/api/repos/plan-export";
+/** For where an agent may AIM a card: an unreadable main branch blocks merges, not every base. */
+const knownProtected = async (db: BoardDb, repo: string | null) => (await guardedBranches(db, repo)).filter((b) => b !== UNKNOWN_MAIN);
+
 /** `/api/repos/merge-policy` — the work branch, and the branches the board never merges into (merge-policy.ts). */
 const REPOS_MERGE_POLICY_ROUTE = "/api/repos/merge-policy";
 const REPOS_KEPT_MCP_ROUTE = "/api/repos/kept-mcp";
@@ -532,6 +537,10 @@ async function route(
   if (deliverables) return deliverables;
   const share = await handleShareRoute(pathname, req, ctx);
   if (share) return share;
+  const mainBranch = await handleMainBranchRoute(pathname, req, ctx);
+  if (mainBranch) return mainBranch;
+  const promotion = await handlePromoteRoute(pathname, req, ctx);
+  if (promotion) return promotion;
   const recette = await handleRecetteRoute(pathname, req, ctx);
   if (recette) return recette;
   const pageTabs = await handlePageTabsRoute(pathname, req, ctx);
@@ -1360,7 +1369,7 @@ async function route(
       if (repo && db.repoShare(repo) && !db.peerIdentity(repo)) db.setPeerIdentity(repo, await gitUserEmail(repo));
       // An agent's card does not aim at a protected branch: the work or default base instead, written on the card.
       const asked = parsed.value.baseRef;
-      const shielded = pane && repo && asked && protectedRefusal(db.repoProtectedBranches(repo), asked) ? asked : null;
+      const shielded = pane && repo && asked && protectedRefusal(await knownProtected(db, repo), asked) ? asked : null;
       const card = db.createCard({
         ...(await withDefaultBaseRef(shielded ? { ...parsed.value, baseRef: null } : parsed.value, undefined, db.repoWorkBranch(repo))),
         title: parsed.value.title!,
@@ -1452,7 +1461,7 @@ async function route(
       }
       const parsed = parseCardBody(body, { requireTitle: false });
       if (!parsed.ok) return text(parsed.error, 400);
-      if (req.headers.get(PANE_HEADER)?.trim() && parsed.value.baseRef && protectedRefusal(db.repoProtectedBranches(parsed.value.repoPath ?? current.repoPath), parsed.value.baseRef))
+      if (req.headers.get(PANE_HEADER)?.trim() && parsed.value.baseRef && protectedRefusal(await knownProtected(db, parsed.value.repoPath ?? current.repoPath), parsed.value.baseRef))
         return text(`${parsed.value.baseRef} is a protected branch — an agent pane may not aim a card at it`, 403);
       const envRefusal = parsed.value.environment !== undefined ? environmentChangeRefusal(db, current, parsed.value.environment) : null;
       if (envRefusal) return text(envRefusal, 409);

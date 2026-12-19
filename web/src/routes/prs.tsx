@@ -55,7 +55,7 @@ export interface PrRow {
   url: string | null;
   repoPath: string | null;
   card: OpenPr["card"] | null;
-  origin: "card" | "plan" | "other";
+  origin: "card" | "plan" | "other" | "promotion";
   /** A superseded `docs(plan)` PR: the rolling one's number. */
   replacedBy?: number;
   openedAt: number;
@@ -117,7 +117,7 @@ export function rowsOf(reading: PrsReading): PrRow[] {
   return [...cards, ...others].sort((a, b) => b.openedAt - a.openedAt);
 }
 
-const ORIGIN: Record<PrRow["origin"], MessageKey> = { card: "prs.origin.card", plan: "prs.origin.plan", other: "prs.origin.other" };
+const ORIGIN: Record<PrRow["origin"], MessageKey> = { card: "prs.origin.card", plan: "prs.origin.plan", promotion: "prs.origin.promotion", other: "prs.origin.other" };
 
 const LANE_TONE: Partial<Record<Lane, string>> = {
   ready: "text-status-done",
@@ -217,6 +217,8 @@ export function PrsRoute() {
 
   const lane = (l: Lane) => rows.filter((r) => r.lane === l);
   const ready = lane("ready").filter((r) => r.card || (r.repoPath && r.number));
+  // The release PR is merged on GitHub, never here: no button, and not in « Merge all ».
+  const mergeable = ready.filter((r) => r.origin !== "promotion");
   const waiting = lane("waiting");
   const blocked = lane("blocked");
   const unread = lane("unread");
@@ -309,10 +311,10 @@ export function PrsRoute() {
                 count={ready.length}
                 tone="good"
                 actions={
-                  ready.length > 1 && (
-                    <PanelLink success disabled={busy !== null} onClick={() => confirm.confirm("merge-all") && void merge(ready)}>
+                  mergeable.length > 1 && (
+                    <PanelLink success disabled={busy !== null} onClick={() => confirm.confirm("merge-all") && void merge(mergeable)}>
                       <GitMerge className="size-3.5" />
-                      {confirm.pending === "merge-all" ? t("prs.mergeAllConfirm", { count: ready.length }) : t("prs.mergeAll", { count: ready.length })}
+                      {confirm.pending === "merge-all" ? t("prs.mergeAllConfirm", { count: mergeable.length }) : t("prs.mergeAll", { count: mergeable.length })}
                     </PanelLink>
                   )
                 }
@@ -321,12 +323,17 @@ export function PrsRoute() {
                   {ready.map((r) => (
                     row(
                       r,
-                      <>
-                      <RowAction success disabled={busy !== null} onClick={() => void merge([r])}>
-                        <GitMerge className="size-3.5" />
-                        {busy === r.key ? t("prs.merging") : t("prs.merge")}
-                      </RowAction>
-                      </>,
+                      r.origin === "promotion" ? (
+                        <a href={r.url ?? undefined} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "text-[13px]")}>
+                          <ExternalLink className="size-3.5" />
+                          {t("prs.mergeOnGithub")}
+                        </a>
+                      ) : (
+                        <RowAction success disabled={busy !== null} onClick={() => void merge([r])}>
+                          <GitMerge className="size-3.5" />
+                          {busy === r.key ? t("prs.merging") : t("prs.merge")}
+                        </RowAction>
+                      ),
                     )
                   ))}
                 </ul>

@@ -219,7 +219,7 @@ export class JournalSync {
    * the projection is rebuilt from it — the journal wins on what it knows, edits made here while
    * unshared are lost (the backup keeps them) — then the entities it does not know are imported.
    */
-  async activate(repo: string, remote: string, backup: () => Promise<string>): Promise<Activation> {
+  async activate(repo: string, remote: string, backup: () => Promise<string>, protectMain?: boolean): Promise<Activation> {
     const s = states.get(repo) ?? fresh();
     if (s.busy) return { ok: false, error: IN_FLIGHT };
     if (!(await this.git.remotes(repo)).includes(remote)) return { ok: false, error: `no remote named ${remote} in this repo` };
@@ -233,7 +233,11 @@ export class JournalSync {
       if (!r.ok) return { ok: false, error: r.error };
       Object.assign(s, fresh(), { busy: true, lastFetch: this.now() });
       await this.identity(repo);
+      const already = !!this.db.repoShare(repo);
       this.db.setRepoShare(repo, remote);
+      // ADR 0083: a new share ticks the box unless the operator said otherwise, here or before.
+      if (protectMain !== undefined) this.db.setRepoProtectMain(repo, protectMain);
+      else if (!already && this.db.repoProtectMain(repo) === null) this.db.setRepoProtectMain(repo, true);
       await this.loadPeople(repo);
       this.db.rebuildJournal(repo, r.entries, this.clock);
       const imported = this.db.importJournal(repo);
@@ -447,7 +451,7 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
   const denied = ctx.guard("write");
   if (denied) return denied;
   const body: unknown = await req.json().catch(() => null);
-  const { path, remote } = (body ?? {}) as { path?: unknown; remote?: unknown };
+  const { path, remote, protectMain } = (body ?? {}) as { path?: unknown; remote?: unknown; protectMain?: unknown };
   if (typeof path !== "string" || !isAbsolute(path) || !existsSync(join(path, ".git"))) return ctx.text("path must be the root of a repository", 400);
   if (remote !== null && typeof remote !== "string") return ctx.text("remote must be a remote name or null", 400);
   if (!live) return ctx.json({ ok: false, error: "the journal sync is not running", kind: "disabled" }, 503);
@@ -456,7 +460,7 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
     ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote: null, dropped } });
     return ctx.json({ ok: true, dropped });
   }
-  const r = await live.activate(path, remote, () => writeSafetyBackup(ctx.db, ctx.cfg.stateDir));
+  const r = await live.activate(path, remote, () => writeSafetyBackup(ctx.db, ctx.cfg.stateDir), typeof protectMain === "boolean" ? protectMain : undefined);
   ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote, ok: r.ok } });
   return ctx.json(r, r.ok ? 200 : 409);
 }

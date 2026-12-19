@@ -7,11 +7,13 @@
 // longer lists open is asked about by itself and what it became is written back, which is how a row
 // leaves. Two reads closer than MIN_READ_MS share the first: tapping twice does not ask twice.
 
+import { guardedBranches } from "./main-branch.ts";
 import { protectedRefusal } from "./merge-policy.ts";
 import type { BoardDb, BoardEvent, Card } from "./db.ts";
 import { boardBranchPrefix } from "./config.ts";
 import { closePr, enableAutoMerge, listPrs, MERGE_MODES, prStatusOf, type GhPr, type GitRunner, type MergeMode, type PrStatus } from "./git.ts";
 import { rollingPlanPr } from "./plan-export.ts";
+import { isPromotionPr } from "./promote.ts";
 import { notePrOutcome, prStatusFor } from "./integrate.ts";
 
 export { notePrOutcome };
@@ -53,7 +55,7 @@ export interface OpenPr {
 }
 
 /** A PR GitHub lists that is on no card. `plan`: the board's own lot-end export. */
-export type LoosePr = GhPr & { repoPath: string; origin: "plan" | "other"; /** Plan PR superseded by the rolling one (#N): the operator closes it, never the board. */ replacedBy?: number };
+export type LoosePr = GhPr & { repoPath: string; origin: "plan" | "other" | "promotion"; /** Plan PR superseded by the rolling one (#N): the operator closes it, never the board. */ replacedBy?: number };
 
 export interface PrsReading {
   prs: OpenPr[];
@@ -133,6 +135,10 @@ export async function openPrs(db: BoardDb, check = false, gh?: GitRunner, now: (
     const roll = o.origin === "plan" ? rollingPlanPr(others.filter((x) => x.repoPath === o.repoPath && x.origin === "plan")) : null;
     if (roll && roll.number !== o.number) o.replacedBy = roll.number;
   }
+  for (const o of others) {
+    const work = db.repoWorkBranch(o.repoPath);
+    if (work && o.branch === work && o.base && isPromotionPr(o.branch, o.base, work, await guardedBranches(db, o.repoPath, gh))) o.origin = "promotion";
+  }
   merged.sort((a, b) => (b.mergedAt ?? 0) - (a.mergedAt ?? 0));
   const value: PrsReading = {
     prs: sortRows(rows),
@@ -170,7 +176,7 @@ export async function prGesture(
   if (!reposOf(db).has(repoPath)) return { ok: false, status: 404, error: "unknown repo" };
   if (!MERGE_MODES.includes(mode)) return { ok: false, status: 400, error: "bad merge mode" };
   if (!Number.isSafeInteger(number) || number <= 0) return { ok: false, status: 400, error: "bad PR number" };
-  const guarded = what === "merge" ? db.repoProtectedBranches(repoPath) : [];
+  const guarded = what === "merge" ? await guardedBranches(db, repoPath, gh) : [];
   const shielded = guarded.length ? protectedRefusal(guarded, (await prStatusOf(repoPath, String(number), gh))?.base) : null;
   if (shielded) return { ok: false, status: 409, error: shielded };
   const r = what === "merge" ? await enableAutoMerge(repoPath, String(number), gh, [], mode) : await closePr(repoPath, String(number), gh);

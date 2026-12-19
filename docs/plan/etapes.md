@@ -629,13 +629,34 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] connexion du bridge perdue : le téléphone prend le relais
   - [x] le journal montre la durée de remise
 
+### Lot — Partage · avertir sur un dépôt public (planned, one at a time)
+
+- **Partage du board : prévenir avant de publier sur un dépôt public** — backlog
+  - after: Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer
+
+  Partager le board pousse tout son journal sur une branche du remote : specs, rapports d agents, commentaires, adresse e-mail des participants, chemins locaux. Si le dépôt est public, tout cela devient public, et l app ne le dit que pour les images d une discussion.
+  
+  Voulu :
+  - avant d activer le partage, la confirmation dit ce qui part (cartes, rapports, commentaires, e-mail). Si le remote est public, un avertissement net demande un second accord explicite et propose l autre voie : choisir un remote privé ;
+  - un projet DÉJÀ partagé sur un dépôt public montre le même avertissement dans ses réglages, sans rien couper ;
+  - la visibilité vient de gh repo view sur le remote choisi, à l ouverture du réglage, jamais au tick ; remote qui n est pas GitHub ou réponse illisible : dire que la visibilité est inconnue, ne pas deviner ;
+  - le refus est aussi côté bridge : activer sur un dépôt public sans l accord explicite est refusé avec la raison ;
+  - vérifier que le choix du remote est visible quand il y en a plusieurs.
+  
+  Contexte : ADR 0048, handleShareRoute de bridge/journal-sync.ts, bridge/git.ts, réglages du projet côté web/src. Code neuf dans un nouveau fichier avec un branchement. i18n en/fr, SECURITY.md, guide d usage, skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 étapes, capture 412 px.
+
+  - [ ] activer le partage vers un dépôt public demande un accord explicite qui dit ce qui part
+  - [ ] le bridge refuse cette activation sans l accord
+  - [ ] un projet déjà partagé sur un dépôt public affiche l avertissement
+  - [ ] visibilité inconnue dite telle quelle
+
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
 Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.
 
 ### Lot — Équipe · protection par défaut et mise en prod (launched, one at a time)
 
-- **Préparer la PR de mise en prod, avec la liste de ce qui part** — backlog
+- **Préparer la PR de mise en prod, avec la liste de ce qui part** — done
   - after: Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer
 
   Quand un projet a une branche de travail et une branche protégée différente, rien n aide à passer de l une à l autre.
@@ -645,11 +666,11 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Une seule PR de mise en prod, mise à jour au second toucher
-  - [ ] Son corps liste les cartes depuis la dernière mise en prod
-  - [ ] Aucun bouton de fusion dans l app pour cette PR
-  - [ ] Rien à envoyer : message, pas de PR vide
-- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — review
+  - [x] Une seule PR de mise en prod, mise à jour au second toucher
+  - [x] Son corps liste les cartes depuis la dernière mise en prod
+  - [x] Aucun bouton de fusion dans l app pour cette PR
+  - [x] Rien à envoyer : message, pas de PR vide
+- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — done
 
   Sur un projet partagé, la branche principale doit être protégée par défaut (le board n y fusionne pas), mais l opérateur doit pouvoir le désactiver d un toucher : sur certains projets partagés il fusionne beaucoup et vite.
   
@@ -664,10 +685,10 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Case visible sans rien déplier, avec sa phrase dans les deux états
-  - [ ] Cochée à l activation du partage, désactivable d un toucher, choix conservé
-  - [ ] Projets déjà partagés inchangés à la mise à jour
-  - [ ] Avertissement si GitHub ne protège pas la branche
+  - [x] Case visible sans rien déplier, avec sa phrase dans les deux états
+  - [x] Cochée à l activation du partage, désactivable d un toucher, choix conservé
+  - [x] Projets déjà partagés inchangés à la mise à jour
+  - [x] Avertissement si GitHub ne protège pas la branche
 
 ### Lot — Équipe · fusion après relecture (planned, one at a time)
 

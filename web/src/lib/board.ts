@@ -1108,6 +1108,18 @@ export interface MergePolicy {
   protectedBranches: string[];
   workBranch: string | null;
 }
+/** « Protect the main branch » (ADR 0083). `main` null: GitHub did not say; `choice` null: never chosen. */
+export interface MainBranch {
+  main: string | null;
+  protect: boolean;
+  choice: boolean | null;
+  githubProtected: boolean | null;
+  protectedBranches: string[];
+}
+export const fetchMainBranch = (repo: string, signal?: AbortSignal): Promise<MainBranch> =>
+  apiRequest(`/api/repos/main-branch?repo=${encodeURIComponent(repo)}`, { signal });
+export const setMainBranch = (path: string, protect: boolean): Promise<MainBranch> =>
+  apiRequest("/api/repos/main-branch", { method: "POST", body: JSON.stringify({ path, protect }) });
 export const fetchMergePolicy = (repo: string, signal?: AbortSignal): Promise<MergePolicy> =>
   apiRequest(`/api/repos/merge-policy?repo=${encodeURIComponent(repo)}`, { signal });
 export const setMergePolicy = (path: string, change: Partial<MergePolicy>): Promise<MergePolicy> =>
@@ -1173,8 +1185,8 @@ export interface RepoShare {
 export const fetchRepoShare = (repo: string, remote?: string, signal?: AbortSignal): Promise<RepoShare> =>
   apiRequest(`/api/repos/share?repo=${encodeURIComponent(repo)}${remote ? `&remote=${encodeURIComponent(remote)}` : ""}`, { signal });
 /** Share on `remote`, or stop with null. The bridge refuses it to an agent pane. */
-export const setRepoShare = (path: string, remote: string | null): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
-  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote }) });
+export const setRepoShare = (path: string, remote: string | null, protectMain?: boolean): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
+  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote, protectMain }) });
 /** « Renvoyer mon journal »: every line this pair wrote, pushed again — idempotent. Refused to an agent pane. */
 export const resendJournal = (path: string): Promise<{ ok: true; lines: number }> =>
   apiRequest("/api/repos/share/resend", { method: "POST", body: JSON.stringify({ path }) });
@@ -1383,7 +1395,7 @@ export interface GhPr {
 export interface PrsReading {
   prs: OpenPr[];
   /** Open on GitHub, on no card. `plan`: the board's own lot-end export. */
-  others?: (GhPr & { repoPath: string; origin: "plan" | "other"; replacedBy?: number })[];
+  others?: (GhPr & { repoPath: string; origin: "plan" | "other" | "promotion"; replacedBy?: number })[];
   merged?: (GhPr & { repoPath: string; cardId: string | null })[];
   checkedAt?: number;
 }
@@ -1406,6 +1418,8 @@ export interface PrCheck {
 export type MergeMode = "squash" | "merge" | "rebase";
 
 export interface PrDetail {
+  /** The release PR (work → protected branch): merged on GitHub only. */
+  promotion?: boolean;
   number: number;
   title: string;
   body: string;
@@ -1453,6 +1467,18 @@ export function updatePrBranch(repo: string, number: number, mode?: "rebase"): P
 /** Hand a conflicted PR to an agent: its card's own, or a card filed on the PR's branch — the operator's tap. */
 export function resolvePrConflict(repo: string, number: number): Promise<{ ok: true; card: { id: string; title: string } }> {
   return apiRequest(`/api/board/prs/${number}/resolve`, { method: "POST", body: JSON.stringify({ repo }) }, INTEGRATION_TIMEOUT_MS);
+}
+
+export type Promotion = { state: "opened" | "updated" | "nothing"; url?: string | null; number?: number | null };
+
+/** Where « Préparer la mise en prod » can send; empty: no button. */
+export function fetchPromotionTargets(repo: string, signal?: AbortSignal): Promise<{ targets: string[] }> {
+  return apiRequest(`/api/repos/promote?repo=${encodeURIComponent(repo)}`, { signal });
+}
+
+/** Open, or update, the work branch → `target` PR — the operator's tap. */
+export function preparePromotion(repo: string, target: string): Promise<Promotion> {
+  return apiRequest("/api/repos/promote", { method: "POST", body: JSON.stringify({ path: repo, target }) }, INTEGRATION_TIMEOUT_MS);
 }
 
 /** Merge or close a PR by number — the operator's tap; a card's PR merges through `integrateCard`. */

@@ -55,6 +55,6 @@ describe("MergePolicySettings", () => {
     setPreference("fr");
     server.use(http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [], workBranch: null })));
     render(<MergePolicySettings repo="/repo" />);
-    expect(await screen.findByText(/Aucune branche protégée/)).toBeTruthy();
+    expect(await screen.findByText(/Aucune autre branche protégée/)).toBeTruthy();
   });
 });
