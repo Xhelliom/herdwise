@@ -40,3 +40,4 @@
 {"v":1,"hlc":"1796723837950.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"done"}}
 {"v":1,"hlc":"1796723837950.0005.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"review","to":"done","reason":"manual"},"ts":1796723624691}}
 {"v":1,"hlc":"1796723837950.0007.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.cleaned_up","payload":{"branch":"board/revue-ux-des-reglages-organisation-niveaux-d-aut","stat":"docs/revues/reglages-revue-ux.md | +356 -0\n1 files changed, 356 insertions(+), 0 deletions(-)"},"ts":1796723650030}}
+{"v":1,"hlc":"1797675474423.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.pr_merged","payload":{"url":"https://github.com/Xhelliom/herdwise/pull/727","mergedAt":1796723623000},"ts":1797675465486}}
