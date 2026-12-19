@@ -496,7 +496,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Discussions · mise en forme (launched)
 
-- **Discussions : gras, listes et code mis en forme** — review
+- **Discussions : gras, listes et code mis en forme** — done
   - after: Discussions : joindre une image, comme dans le fil d un agent
 
   Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), la mise en forme Markdown s affiche en texte brut : **gras**, listes à tirets, `code`. Les agents et l orchestrateur en écrivent souvent.
@@ -505,9 +505,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Web seul. Tests dans web/src/components/card-comments.test.tsx : gras, liste, mention dans une puce, carte citée dans du gras, HTML laissé en texte, retour à la ligne simple conservé. Fragment bump minor. Recette 2 étapes, capture 412 px.
 
-  - [ ] Gras, listes et code rendus dans la bulle
-  - [ ] Mentions, cartes citées, images et retours à la ligne inchangés
-  - [ ] HTML laissé en texte, tests web verts
+  - [x] Gras, listes et code rendus dans la bulle
+  - [x] Mentions, cartes citées, images et retours à la ligne inchangés
+  - [x] HTML laissé en texte, tests web verts
 
 ### Lot — Discussions · images partagées par GitHub (launched)
 
