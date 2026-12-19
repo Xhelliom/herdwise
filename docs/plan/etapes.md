@@ -509,9 +509,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [ ] Mentions, cartes citées, images et retours à la ligne inchangés
   - [ ] HTML laissé en texte, tests web verts
 
-### Lot — Discussions · images partagées par GitHub (planned)
+### Lot — Discussions · images partagées par GitHub (launched)
 
-- **Discussions partagées : les images voyagent par GitHub avec les messages** — backlog
+- **Discussions partagées : les images voyagent par GitHub avec les messages** — done
   - after: Discussions : joindre une image, comme dans le fil d un agent
 
   Sur un dépôt au board partagé, les messages d une discussion voyagent par la branche orpheline collie-board du remote (ADR 0048, bridge/journal-sync.ts, bridge/git.ts), mais pas leurs images : un collègue ou une autre machine ne voit que la légende.
@@ -531,10 +531,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Nom de la branche : la carte « Board partagé : tous les projets passent sur la branche herdwise-board » est à fusionner AVANT celle-ci. Partout où cette spec dit collie-board, lire herdwise-board.
 
-  - [ ] Une image envoyée sur une machine s affiche sur l autre
-  - [ ] Elle va sur la branche collie-board, jamais sur la branche principale
-  - [ ] Un dépôt non partagé ne pousse rien
-  - [ ] Contenu falsifié refusé, ADR écrite, tests à deux pairs verts
+  - [x] Une image envoyée sur une machine s affiche sur l autre
+  - [x] Elle va sur la branche collie-board, jamais sur la branche principale
+  - [x] Un dépôt non partagé ne pousse rien
+  - [x] Contenu falsifié refusé, ADR écrite, tests à deux pairs verts
 
 ### Lot — Partage · branche herdwise-board (launched)
 
@@ -564,6 +564,70 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Un nouveau projet crée herdwise-board
   - [x] L ancienne branche n est jamais supprimée automatiquement
   - [x] ADR écrite, tests à deux machines verts
+
+### Lot — GPT Live · moins d attente (launched, one at a time)
+
+- **GPT Live : répondre tout de suite sur l état du projet, et en deux temps pour le reste** — done
+
+  En appel GPT Live, chaque question sur le projet passe par l orchestrateur : 6, 18, 35 et 70 s d attente mesurées sur un appel réel. Les consignes disent à la voix qu elle ne sait rien du projet, même pour « qu est-ce qui tourne ? », que le board sait déjà.
+  
+  Voulu, trois points :
+  
+  1. Donner l état du board à la voix. Un résumé court, en phrases pour l oreille, dérivé de ce que le bridge a déjà : lots en cours, agents au travail, cartes bloquées ou arrêtées et pourquoi, livraisons récentes, ce qui attend l opérateur. Titres et nombres, jamais un id, un chemin ni du code (cleanForSpeech de bridge/voice-context.ts). Donné à l ouverture de l appel puis à chaque changement réel, en contexte silencieux (session.thinking.append) : la voix ne l annonce pas d elle-même. Aucune nouvelle boucle : accrocher à engine.onUpdate, limiter la fréquence dans le consommateur, ne rien envoyer si le texte n a pas changé ou si aucun appel n est ouvert ; ignorer un snapshot disconnected. Un envoi ne doit ni réveiller une session en veille ni retarder le raccrochage : le vérifier dans la doc OpenAI. Budget borné, compté avec celui de l historique à l ouverture (8 192 tokens en tout). Appel vers l agent d une carte : l état de sa carte et de son lot, pas tout le projet.
+  Consignes fr et en : la voix répond seule UNIQUEMENT à une question dont la réponse est écrite dans le dernier état reçu ; sinon, et pour toute action, elle délègue comme aujourd hui. Elle ne devine ni ne complète.
+  
+  2. Répondre en deux temps. La ligne [vocal] tapée à l agent demande : si la réponse exige une recherche, envoyer d abord un say d une phrase avec ce qu il sait déjà, puis un second say avec le résultat. La seconde réponse doit être dite aussi : vérifier ce que devient waiting après le premier say (raccrochage, relance, repli en fin de tour).
+  
+  3. Mesurer. Dans le journal d appel, horodater chaque étape d une délégation : reçue par le bridge, petit modèle terminé, tapée à l agent, réponse reçue, réponse remise au téléphone (le tick du navigateur peut ajouter des secondes). Le journal reste local et effacé après 7 jours. Publier sur la carte un court relevé : où va le temps, et un avis argumenté sur le petit modèle et sur le tick. Ne changer ni l un ni l autre ici.
+  
+  Contexte : ADR 0067, bridge/voice-live.ts (consignes, ask, replies), bridge/voice-calls.ts (session attachée), bridge/voice-journal.ts, bridge/voice-persona.ts, web/src/lib/voice-live.ts. Code neuf dans un nouveau fichier avec un branchement. Ce qui part chez OpenAI s élargit (titres de cartes et de lots) : nouvelle ADR qui amende la 0067 et le dit, et le guide d usage. Mettre à jour skills/herdwise/SKILL.md. Tests bridge. Fragment bump minor. Recette 2 étapes.
+
+  - [x] une question sur les lots en cours, les blocages ou les dernières livraisons reçoit sa réponse sans délégation à l agent
+  - [x] une question hors de l état fourni et toute action sont toujours déléguées
+  - [x] l état est renvoyé quand il change, sans nouvelle boucle, et jamais sans appel ouvert
+  - [x] une réponse longue arrive en deux temps et les deux sont dites
+  - [x] le journal donne la durée de chaque étape et un relevé est publié sur la carte
+  - [x] l ADR dit ce qui part en plus chez OpenAI
+
+### Lot — Connaître · dépôt public anonymisé (launched, one at a time)
+
+- **Dépôt public : retirer les mentions des projets privés avant l annonce** — review
+
+  Le dépôt est public et cite des projets privés de l opérateur : leurs noms, des chiffres d utilisation, une façon de fusionner, des chemins de sessions. Tout retirer avant l annonce, sans exception.
+  
+  Lesquels : chaque dépôt de GET /api/repos que gh repo view annonce PRIVATE. Un dépôt sans réponse de gh est traité comme privé. Chercher le nom du dossier, celui du dépôt GitHub s il diffère, celui de l organisation, et les noms de worktrees ou préfixes d outils propres à ces projets. Les dépôts PUBLIC restent cités. Garder la liste hors du dépôt : ne jamais écrire un de ces noms dans un commit, la PR, un rapport, un livrable ou un test.
+  
+  Voulu :
+  - git grep -i de chaque nom sur l arbre, et remplacer dans les fichiers actuels : ADR, docs/ (dev, conventions, explorations, notify-audit, revues, plan, archive), commentaires et tests de bridge/ et web/, fixtures ;
+  - dans les docs, des noms neutres et stables (« projet A », « projet B »…), le même projet gardant la même lettre partout pour que les comparaisons et les tableaux restent lisibles ; dans les tests et fixtures, un nom inventé ;
+  - retirer aussi ce qui identifie un projet sans le nommer : branche de production, offre GitHub, chemin ou id de session, numéros de PR de ces dépôts ;
+  - garder les chiffres et le raisonnement : seule l identité part ;
+  - un mot courant qui est aussi un nom de dépôt n est remplacé que s il désigne ce dépôt ;
+  - docs/plan est régénéré à chaque fin de lot depuis le board : lister dans le rapport, sans les noms, les cartes, lots, phases et décisions dont le texte les remettrait, pour que l orchestrateur corrige la source ;
+  - ne pas toucher à l historique git.
+  
+  Aucun changement de comportement. Fragment bump patch si bridge/ ou web/src/ est touché. Pas de recette.
+
+  - [ ] git grep -i de chaque nom de dépôt privé ne renvoie plus aucune mention de ce dépôt
+  - [ ] aucun détail restant ne permet d identifier un de ces projets
+  - [ ] les documents et tableaux restent lisibles, les tests passent
+  - [ ] le rapport liste les textes du board à corriger à la source, sans citer de nom
+
+### Lot — GPT Live · réponse remise par le bridge (planned, one at a time)
+
+- **GPT Live : la réponse arrive à la voix sans attendre le téléphone** — backlog
+  - after: GPT Live : répondre tout de suite sur l état du projet, et en deux temps pour le reste
+
+  Aujourd hui le téléphone va chercher la réponse de l agent à chaque tick : 0 à 4 s de plus, et plus rien si la page est cachée (écran éteint, autre app). Sur un appel réel, une réponse a été dite environ 63 s après son arrivée sur le bridge ; l ancien journal ne prouve pas que ce soit la cause (relevé publié sur la carte dont celle-ci dépend).
+  
+  Voulu : le bridge remet lui-même la réponse à la session OpenAI, par la connexion qu il garde déjà ouverte (bridge/voice-calls.ts), dès que l agent répond : say en session.commentary.append, thinking en session.thinking.append, comme le fait web/src/lib/voice-live.ts. Une réponse est dite une seule fois : le téléphone ne la redonne pas, y compris une app en cache d une version précédente. Si la connexion du bridge est perdue, le chemin du téléphone reste le repli. La raison de fin d appel et la question de raccrochage marchent comme avant. Vérifier dans la doc OpenAI que l envoi depuis cette connexion est permis et ce qu il fait en veille.
+  
+  Le journal d appel garde la durée de la remise, pour comparer avant et après. ADR courte qui amende la 0067, skills/herdwise/SKILL.md à jour, tests bridge et web, fragment bump patch, recette 1 à 2 étapes dont une page cachée.
+
+  - [ ] une réponse est dite sans attendre le tick du téléphone, page visible ou cachée
+  - [ ] chaque réponse est dite une seule fois, même avec une app en cache
+  - [ ] connexion du bridge perdue : le téléphone prend le relais
+  - [ ] le journal montre la durée de remise
 
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
