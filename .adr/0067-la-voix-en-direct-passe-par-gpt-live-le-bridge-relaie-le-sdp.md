@@ -1,6 +1,6 @@
 # 0067 — La voix en direct passe par GPT-Live ; le bridge relaie le SDP et garde la clé
 
-**Status:** Accepted
+**Status:** Accepted — amended by [0083](./0083-le-bridge-remet-la-reponse-a-la-voix-le-telephone-est-le-repli.md)
 **Date:** 2026-12-02
 
 ## Context

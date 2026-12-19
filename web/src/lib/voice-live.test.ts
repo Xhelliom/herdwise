@@ -443,3 +443,54 @@ describe("un au revoir anglais que la voix ne délègue pas", () => {
     call.hangUp();
   });
 });
+
+describe("la réponse remise à la voix par le bridge (ADR 0083)", () => {
+  it("n'est pas redite par le téléphone, qui cesse d'attendre même sans tick ; sans le bridge, il la dit", async () => {
+    const sent: { type: string; content: string }[] = [];
+    const thought: boolean[] = [];
+    let session: unknown;
+    let dc: { onmessage?: (e: { data: string }) => void } = {};
+    let tick = async () => {};
+    vi.mocked(addTickPull).mockImplementation((fn) => ((tick = async () => void (await fn())), () => {}));
+    vi.stubGlobal("Audio", class {});
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ enabled: true, stop: () => {} }] }) } });
+    vi.stubGlobal(
+      "RTCPeerConnection",
+      class {
+        addTrack() {}
+        createDataChannel = () => (dc = { readyState: "open", send: (s: string) => void sent.push(JSON.parse(s)) } as typeof dc);
+        createOffer = async () => ({ sdp: "o" });
+        setLocalDescription = async () => {};
+        setRemoteDescription = async () => {};
+        close() {}
+      },
+    );
+    const replies: { seq: number; say: string; thinking: string; said?: boolean }[] = [];
+    server.use(
+      http.post("*/api/voice/session", async ({ request }) => ((session = await request.json()), HttpResponse.json({ sdp: "a", call: "c" }))),
+      http.get("*/api/voice/replies", ({ request }) => {
+        const after = Number(new URL(request.url).searchParams.get("after") ?? 0);
+        return HttpResponse.json({ cursor: replies.at(-1)?.seq ?? 0, replies: replies.filter((r) => r.seq > after) });
+      }),
+      http.post("*/api/voice/ask", () => HttpResponse.json({ ok: true, waiting: true })),
+      http.post("*/api/voice/hangup", () => HttpResponse.json({})),
+    );
+    const call = await startLiveCall({ repo: "/g/app" }, { onLine: () => {}, onLive: () => {}, onStandby: () => {}, onThinking: (t) => void thought.push(t), onEnd: () => {} });
+    expect(session).toMatchObject({ bridgeSays: true });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    dc.onmessage!({ data: JSON.stringify({ type: "session.input_transcript.delta", delta: "où en est le lot ?" }) });
+    dc.onmessage!({ data: JSON.stringify({ type: "session.delegation.created", delegation: { id: "d" } }) });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(thought).toEqual([true]);
+    replies.push({ seq: 1, say: "C'est fini.", thinking: "lot 3", said: true });
+    await vi.advanceTimersByTimeAsync(8_000); // no tick: the page is hidden, only the reminder looks
+    await vi.waitFor(() => expect(thought).toEqual([true, false]));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sent).toEqual([]);
+    replies.push({ seq: 2, say: "Autre chose.", thinking: "" });
+    await Promise.all([tick(), tick()]); // two looks at once: said once
+    expect(sent.map((e) => e.content)).toEqual(["Autre chose."]);
+    call.hangUp();
+    vi.useRealTimers();
+  });
+});

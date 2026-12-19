@@ -14,8 +14,8 @@ const LISTED = 20;
  * `step`: where a delegation got to ({@link Step} as its text), `ms` after the step before it.
  */
 export type TurnKind = "operator" | "voice" | "delegation" | "reply" | "nudge" | "step";
-/** Received by the bridge, small model done, typed to the agent, answer received, answer handed to the phone. */
-export type Step = "received" | "model" | "typed" | "reply" | "handed";
+/** Received by the bridge, small model done, typed to the agent, answer received, then answer taken by the voice from the bridge (`voiced`) or fetched by the phone (`handed`). */
+export type Step = "received" | "model" | "typed" | "reply" | "voiced" | "handed";
 export interface Turn {
   at: number;
   who: TurnKind;

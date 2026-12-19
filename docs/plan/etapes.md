@@ -294,7 +294,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 - **GPT Live : journal de l appel, relance quand la voix annonce sans déléguer, plus de « Rien, je gère »** — done
 
-  Constat sur l appel GPT Live du projet elber le 07/12 (~11:02-11:10 UTC ; session orchestrateur ~/.claude/projects/-home-swetterwald-git-perso-elber/7e3fbfb4-….jsonl) : les 9 messages [vocal] délégués ont tous reçu une réponse say de l orchestrateur. Mais l opérateur entend parfois la voix annoncer « je vais chercher / je regarde » SANS déléguer (rien n arrive à l orchestrateur), et la voix dit parfois « Rien, je gère » — la formule de clôture ÉCRITE de l orchestrateur, jamais présente dans ses say : la voix la reprend de ce qu elle lit (repli « fallback » qui résume la vue de l agent, et/ou l historique fourni). Le bridge ne garde rien de ce que dit la voix (seul journal : « [voice] raccrocher … »), donc le premier cas est invérifiable aujourd hui.
+  Constat sur l appel GPT Live d un projet privé le 07/12 (~11:02-11:10 UTC) : les 9 messages [vocal] délégués ont tous reçu une réponse say de l orchestrateur. Mais l opérateur entend parfois la voix annoncer « je vais chercher / je regarde » SANS déléguer (rien n arrive à l orchestrateur), et la voix dit parfois « Rien, je gère » — la formule de clôture ÉCRITE de l orchestrateur, jamais présente dans ses say : la voix la reprend de ce qu elle lit (repli « fallback » qui résume la vue de l agent, et/ou l historique fourni). Le bridge ne garde rien de ce que dit la voix (seul journal : « [voice] raccrocher … »), donc le premier cas est invérifiable aujourd hui.
   
   Fichiers : bridge/voice-live.ts (consignes TEXT fr/en, /api/voice/ask, replies, fallback), bridge/voice-calls.ts (canal latéral WebSocket vers l appel : event(call, raw) voit déjà les événements de la session), bridge/voice-persona.ts, bridge/voice-context.ts ; côté app web/src/lib/voice-live.ts, web/src/components/voice-call.tsx.
   
@@ -615,7 +615,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — GPT Live · réponse remise par le bridge (launched, one at a time)
 
-- **GPT Live : la réponse arrive à la voix sans attendre le téléphone** — working
+- **GPT Live : la réponse arrive à la voix sans attendre le téléphone** — done
   - after: GPT Live : répondre tout de suite sur l état du projet, et en deux temps pour le reste
 
   Aujourd hui le téléphone va chercher la réponse de l agent à chaque tick : 0 à 4 s de plus, et plus rien si la page est cachée (écran éteint, autre app). Sur un appel réel, une réponse a été dite environ 63 s après son arrivée sur le bridge ; l ancien journal ne prouve pas que ce soit la cause (relevé publié sur la carte dont celle-ci dépend).
@@ -624,10 +624,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Le journal d appel garde la durée de la remise, pour comparer avant et après. ADR courte qui amende la 0067, skills/herdwise/SKILL.md à jour, tests bridge et web, fragment bump patch, recette 1 à 2 étapes dont une page cachée.
 
-  - [ ] une réponse est dite sans attendre le tick du téléphone, page visible ou cachée
-  - [ ] chaque réponse est dite une seule fois, même avec une app en cache
-  - [ ] connexion du bridge perdue : le téléphone prend le relais
-  - [ ] le journal montre la durée de remise
+  - [x] une réponse est dite sans attendre le tick du téléphone, page visible ou cachée
+  - [x] chaque réponse est dite une seule fois, même avec une app en cache
+  - [x] connexion du bridge perdue : le téléphone prend le relais
+  - [x] le journal montre la durée de remise
 
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
@@ -649,7 +649,7 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   - [ ] Son corps liste les cartes depuis la dernière mise en prod
   - [ ] Aucun bouton de fusion dans l app pour cette PR
   - [ ] Rien à envoyer : message, pas de PR vide
-- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — working
+- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — review
 
   Sur un projet partagé, la branche principale doit être protégée par défaut (le board n y fusionne pas), mais l opérateur doit pouvoir le désactiver d un toucher : sur certains projets partagés il fusionne beaucoup et vite.
   

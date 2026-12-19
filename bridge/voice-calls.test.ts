@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BoardDb } from "./db.ts";
-import { announcesAction, remainingSeconds, SPOKEN_MS, STANDBY_HANGUP_MS, VoiceCalls, voiceCost, WARN_MS, type Sock } from "./voice-calls.ts";
+import { announcesAction, REATTACH_MS, REATTACH_TRIES, remainingSeconds, SPOKEN_MS, STANDBY_HANGUP_MS, VoiceCalls, voiceCost, WARN_MS, type Sock } from "./voice-calls.ts";
 import { JOURNAL_DIR, JOURNAL_MS, readJournals } from "./voice-journal.ts";
 
 function rig() {
@@ -11,6 +11,7 @@ function rig() {
   const timers: { at: number; fn: () => void; off: boolean }[] = [];
   const sent: { type: string; content?: string; delegation_id?: string | null }[] = [];
   let sock!: Sock;
+  let refuse = false;
   const db = new BoardDb(":memory:", () => now);
   const calls = new VoiceCalls({
     now: () => now,
@@ -21,7 +22,7 @@ function rig() {
     },
     connect: () => {
       sock = { send: (s: string) => void sent.push(JSON.parse(s)), close: () => {}, onopen: null, onmessage: null, onerror: null, onclose: null };
-      queueMicrotask(() => sock.onopen?.());
+      queueMicrotask(() => (refuse ? sock.onclose?.() : sock.onopen?.()));
       return sock;
     },
   });
@@ -38,7 +39,29 @@ function rig() {
   };
   const emit = (ev: object) => sock.onmessage?.({ data: JSON.stringify(ev) });
   const open = (capMin = 30, id = "live_1") => calls.open({ id, repo: "/r", key: "k", db, capMin });
-  return { calls, db, advance, emit, open, sent, now: () => now, types: () => sent.map((s) => s.type), drop: () => sock.onclose?.() };
+  return { calls, db, advance, emit, open, sent, now: () => now, types: () => sent.map((s) => s.type), 
+    /** The sideband dies; `taken`: OpenAI takes the bridge again at once, else not before {@link accept}. */
+    drop: async (taken = false) => {
+      refuse = !taken;
+      sock.onclose?.();
+      await Bun.sleep(0);
+    },
+    accept: async () => {
+      refuse = false;
+      advance(REATTACH_MS);
+      await Bun.sleep(0);
+    },
+    /** The session itself is over: every new attach is refused too. */
+    gone: async () => {
+      refuse = true;
+      sock.onclose?.();
+      for (let i = 0; i < REATTACH_TRIES; i++) {
+        await Bun.sleep(0);
+        advance(REATTACH_MS);
+      }
+      await Bun.sleep(0);
+    },
+  };
 }
 
 describe("comptage des appels", () => {
@@ -58,8 +81,9 @@ describe("comptage des appels", () => {
     r.advance(30_000);
     r.emit({ type: "session.paused" });
     r.advance(20_000);
-    r.drop();
-    expect(voiceCost(r.db, "/r", 0)).toMatchObject({ activeSeconds: 30, pausedSeconds: 30 });
+    await r.gone();
+    const lost = ((REATTACH_TRIES - 1) * REATTACH_MS) / 1000;
+    expect(voiceCost(r.db, "/r", 0)).toMatchObject({ activeSeconds: 30, pausedSeconds: 30 + lost });
     expect(r.calls.ended("live_1")).toBeDefined(); // the phone is told: nothing holds the cap any more
   });
 });
@@ -91,8 +115,8 @@ describe("conversation sans session.resumed", () => {
         r.emit({ type, delta: "oui" });
       }
       expect(r.types()).toEqual([]);
-      r.drop();
-      expect(voiceCost(r.db, "/r", 0)).toMatchObject({ activeSeconds: 390, pausedSeconds: 10 });
+      await r.gone();
+      expect(voiceCost(r.db, "/r", 0)).toMatchObject({ activeSeconds: 390 + ((REATTACH_TRIES - 1) * REATTACH_MS) / 1000, pausedSeconds: 10 });
     }
   });
 
@@ -219,5 +243,94 @@ describe("journal de l'appel et relance", () => {
       expect([s, announcesAction(s)]).toEqual([s, true]);
     for (const s of ["Le build est vert.", "Il cherche encore.", "J'ai regardé, c'est bon.", "Salut", "Il dit qu'il va vérifier.", "It looked fine.", "Should I hang up?", "See you!"])
       expect([s, announcesAction(s)]).toEqual([s, false]);
+  });
+});
+
+describe("la réponse remise par le bridge (ADR 0083)", () => {
+  async function live(bridgeSays = true) {
+    const r = rig();
+    const dir = mkdtempSync(join(tmpdir(), "voice-say-"));
+    await r.calls.open({ id: "live_s", repo: "/r", key: "k", db: r.db, capMin: 30, stateDir: dir, target: "/r", bridgeSays });
+    r.emit({ type: "session.resumed" });
+    const back: [string, object][] = [];
+    const say = (text: string, thinking = "") => r.calls.deliver("/r", { say: text, thinking }, (call, part) => void back.push([call, part]));
+    const ids = () => r.sent.map((s) => (s as { event_id?: string }).event_id);
+    const steps = () => readJournals(dir, r.now(), "/r")[0]!.turns.filter((t) => t.who === "step").map((t) => [t.text, t.ms]);
+    const heard = () => readJournals(dir, r.now(), "/r")[0]!.turns.filter((t) => t.who === "operator").map((t) => t.text);
+    return { ...r, say, back, ids, steps, heard, done: () => rmSync(dir, { recursive: true, force: true }) };
+  }
+
+  it("part aussitôt sur la connexion du bridge, rattachée à la délégation, et la durée est journalisée à l'accusé", async () => {
+    const r = await live();
+    r.emit({ type: "session.delegation.created", delegation: { id: "d1" } });
+    expect(r.say("Le build est vert.", "a".repeat(2000))).toEqual(["live_s"]);
+    expect(r.sent.map((s) => [s.type, s.delegation_id, s.content!.length])).toEqual([
+      ["session.thinking.append", "d1", 1500],
+      ["session.thinking.append", "d1", 500],
+      ["session.commentary.append", "d1", 18],
+    ]);
+    expect(new Set(r.ids()).size).toBe(3);
+    expect(r.steps()).toEqual([]);
+    r.advance(300);
+    for (const id of r.ids()) r.emit({ type: "session.commentary.appended", client_event_id: id });
+    expect(r.steps()).toEqual([["voiced", 300]]);
+    await r.drop(); // acknowledged: nothing to say again
+    expect(r.back).toEqual([]);
+    r.done();
+  });
+
+  it("ne dit rien sur l'appel d'une app qui ne sait pas que le bridge parle, ni d'une autre cible", async () => {
+    const old = await live(false);
+    expect(old.say("Vert.")).toEqual([]);
+    expect(old.sent).toEqual([]);
+    old.done();
+    const r = await live();
+    expect(r.calls.deliver("/other", { say: "x", thinking: "" }, () => {})).toEqual([]);
+    r.done();
+  });
+
+  it("refusée par OpenAI, elle revient au téléphone, une fois", async () => {
+    const r = await live();
+    r.say("Vert.");
+    const error = { type: "error", error: { message: "no", client_event_id: r.ids()[0] } };
+    r.emit(error);
+    r.emit(error);
+    expect(r.back).toEqual([["live_s", { say: "Vert.", thinking: "" }]]);
+    r.done();
+  });
+
+  it("connexion perdue : ce qui n'est pas accusé et la suite reviennent au téléphone, l'appel continue, puis le bridge reprend", async () => {
+    const r = await live();
+    r.say("Première.");
+    await r.drop();
+    expect(r.back).toEqual([["live_s", { say: "Première.", thinking: "" }]]);
+    expect(r.calls.ended("live_s")).toBeUndefined();
+    expect(r.say("Deuxième.")).toEqual([]);
+    await r.accept();
+    expect(r.say("Troisième.")).toEqual(["live_s"]);
+    expect(r.calls.ended("live_s")).toBeUndefined();
+    r.done();
+  });
+
+  it("raccroché pendant la coupure : la fermeture part dès que la connexion revient", async () => {
+    const r = await live();
+    await r.drop();
+    r.calls.hangUp("live_s", "fini");
+    const before = r.types().length;
+    await r.accept();
+    expect(r.types().slice(before)).toEqual(["session.close"]);
+    expect(r.calls.ended("live_s")).toBe("fini");
+    r.done();
+  });
+
+  it("une reprise rejoue les dernières secondes : rien n'est compté deux fois", async () => {
+    const r = await live();
+    const ev = { type: "session.input_transcript.delta", event_id: "e1", delta: "Oui." };
+    r.emit(ev);
+    await r.drop(true);
+    r.emit(ev);
+    r.emit({ type: "session.output_transcript.delta", delta: "Bien." });
+    expect(r.heard()).toEqual(["Oui."]);
+    r.done();
   });
 });
