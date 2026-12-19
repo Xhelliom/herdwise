@@ -1053,6 +1053,14 @@ base GitHub announces for the PR. The refusal is one sentence, the PR stays open
 the PR stays allowed. A card you file with a protected `baseRef` gets the work branch (else the default base) instead (journaled
 `card.base_replaced`), and a PATCH aiming a card at one is refused. Do not try `gh pr merge` yourself on such a PR.
 
+A repo may be set to **merge after review** (ADR 0084) — the user's setting, never yours (`POST
+/api/repos/merge-policy` with `{path, mergeMode: "auto"|"review"}` is refused from a pane). Then the board merges a PR
+only once another GitHub account than its author (owner, member or collaborator) approved its last commit, with no
+later change request; a commit pushed after the approval needs a new one. Meanwhile the lot **awaits a review**:
+`awaitingReview: true` on the lot (`/api/health`, card detail) — it is not halted nor blocked, takes no place among the
+parallel lots, and there is nothing to resume or fix. Do not merge (an agent's `merge` on a card is refused there), nor
+approve with `gh pr review`. Such a repo always goes through PRs, even set to merge direct.
+
 « Préparer la mise en prod » is the operator's gesture too: `POST /api/repos/promote` with `{path, target?}` (refused from a pane) opens,
 or updates, the one work branch → protected branch PR, listing the cards merged since the last one. The board never merges it.
 
@@ -1086,7 +1094,7 @@ curl -s "$B/api/repos/kept-mcp?repo=/abs/repo"             # {"kept":[…], "ava
 curl -s "$B/api/repos" | jq '.repos[] | {path, gate}'        # gate = the command, or absent
 curl -s "$B/api/repos/integration?repo=/abs/repo"           # {"integration":"pr"|"direct"}
 curl -s "$B/api/repos/plan-export?repo=/abs/repo"           # {"enabled":true|false} — the end-of-lot plan PR
-curl -s "$B/api/repos/merge-policy?repo=/abs/repo"          # {"protectedBranches":[…], "workBranch":name|null} — protected: never merged into by the board
+curl -s "$B/api/repos/merge-policy?repo=/abs/repo"          # {"protectedBranches":[…], "workBranch":name|null, "mergeMode":"auto"|"review"} — protected: never merged into by the board
 curl -s "$B/api/repos/promote?repo=/abs/repo"               # {"workBranch":name|null, "targets":[…]} — targets empty: no promotion PR here
 curl -s "$B/api/repos/main-branch?repo=/abs/repo"           # {"main":name|null,"protect":bool,"githubProtected":bool|null,…}
 curl -s "$B/api/repos/model?repo=/abs/repo" | jq '.harnesses[] | {kind, value}'  # value: {provider, model, effort} | null

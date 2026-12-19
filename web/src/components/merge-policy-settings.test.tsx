@@ -51,6 +51,25 @@ describe("MergePolicySettings", () => {
     await waitFor(() => expect(saved).toEqual({ path: "/repo", workBranch: null }));
   });
 
+  it("switches to « after review », and says what it means for someone alone", async () => {
+    setPreference("fr");
+    let saved: unknown = null;
+    server.use(
+      http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [], workBranch: null, mergeMode: "auto" })),
+      http.post("/api/repos/merge-policy", async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json({ protectedBranches: [], workBranch: null, ...(saved as object) });
+      }),
+    );
+    render(<MergePolicySettings repo="/repo" />);
+    expect(await screen.findByRole("radio", { name: "Automatique" })).toBeChecked();
+    expect(screen.queryByText(/Seul sur ce projet/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Après relecture" }));
+    await waitFor(() => expect(saved).toEqual({ path: "/repo", mergeMode: "review" }));
+    expect(await screen.findByText(/Seul sur ce projet/)).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Après relecture" })).toBeChecked();
+  });
+
   it("says when nothing is protected", async () => {
     setPreference("fr");
     server.use(http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [], workBranch: null })));

@@ -45,6 +45,7 @@ describe("lotHold", () => {
 
   it("names the lot's step: an agent on it, the lead reading it, its PR going in", () => {
     expect(lotHold(card({ status: "working" }), [lot()])?.step).toBe("running");
+    expect(lotHold(card(), [lot({ awaitingReview: true })], true)?.step).toBe("awaiting");
     expect(lotHold(card(), [lot()])?.step).toBe("review");
     expect(lotHold(card(), [lot()], true)?.step).toBe("merge");
     // blocked is the operator's, a planned lot drives nothing

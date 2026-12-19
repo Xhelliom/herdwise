@@ -715,7 +715,7 @@ async function route(
       if (denied) return denied;
       const repo = new URL(req.url).searchParams.get("repo");
       if (!repo) return ctx.text("repo required", 400);
-      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo) });
+      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo), mergeMode: ctx.db.repoMergeMode(repo) });
     }
     if (req.method !== "POST") return ctx.text("method not allowed", 405);
     if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the merge policy is the operator's setting — an agent pane may not change them", 403);
@@ -727,16 +727,18 @@ async function route(
     } catch {
       return ctx.text("bad body", 400);
     }
-    const { path, protectedBranches, workBranch } = (body ?? {}) as { path?: unknown; protectedBranches?: unknown; workBranch?: unknown };
+    const { path, protectedBranches, workBranch, mergeMode } = (body ?? {}) as { path?: unknown; protectedBranches?: unknown; workBranch?: unknown; mergeMode?: unknown };
     if (typeof path !== "string" || path.trim() === "") return ctx.text("path required", 400);
     // Either field alone: one left out is left as it was.
-    if (protectedBranches === undefined && workBranch === undefined) return ctx.text("protectedBranches or workBranch required", 400);
+    if (protectedBranches === undefined && workBranch === undefined && mergeMode === undefined) return ctx.text("protectedBranches, workBranch or mergeMode required", 400);
+    if (mergeMode !== undefined && mergeMode !== "auto" && mergeMode !== "review") return ctx.text('mergeMode must be "auto" or "review"', 400);
     if (protectedBranches !== undefined && !(Array.isArray(protectedBranches) && protectedBranches.every((b) => typeof b === "string"))) return ctx.text("protectedBranches must be a list of branch names", 400);
     if (workBranch !== undefined && workBranch !== null && (typeof workBranch !== "string" || workBranch.trim().startsWith("-"))) return ctx.text("workBranch must be a branch name, or null", 400);
     const repo = path.trim();
     if (protectedBranches !== undefined) ctx.db.setRepoProtectedBranches(repo, protectedBranches as string[]);
     if (workBranch !== undefined) ctx.db.setRepoWorkBranch(repo, workBranch as string | null);
-    const saved = { protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo) };
+    if (mergeMode !== undefined) ctx.db.setRepoMergeMode(repo, mergeMode);
+    const saved = { protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo), mergeMode: ctx.db.repoMergeMode(repo) };
     ctx.audit.record({ action: "repo.merge_policy", session: ctx.session, device: ctx.device, detail: { path: repo, ...saved } });
     return ctx.json({ ok: true, ...saved });
   }
@@ -1997,6 +1999,10 @@ async function route(
     const rawMode = (body as { mode?: unknown }).mode;
     if (rawMode !== undefined && !(MERGE_MODES as readonly unknown[]).includes(rawMode)) return text("bad merge mode", 400);
     const mode = rawMode as MergeMode | undefined;
+
+    // ADR 0084: after review, only a person merges without another account's approval — by hand, their own reading.
+    if (what === "merge" && req.headers.get(PANE_HEADER)?.trim() && db.repoMergeMode(card.repoPath) === "review")
+      return text("this project merges after review — an agent pane may not merge a card; open its PR, the board merges it once another account approved it", 403);
 
     // A worker mid-turn (incident cimaise 08/11): merged now, what it commits next reaches nothing.
     if (what === "merge" || (what === "pr" && andDone)) {

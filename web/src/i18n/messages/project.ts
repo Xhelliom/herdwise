@@ -13,6 +13,17 @@ export const project = defineMessages({
   "project.keptShort": { en: "Kept tools", fr: "Outils gardés" },
   "project.keptCount": { en: "{count} of {total}", fr: "{count} sur {total}" },
   "project.merge": { en: "Merge", fr: "Fusion" },
+  "project.mergeMode.auto": { en: "Automatic", fr: "Automatique" },
+  "project.mergeMode.review": { en: "After review", fr: "Après relecture" },
+  "project.mergeMode.autoHint": { en: "The board merges a PR as soon as its CI is green.", fr: "Le board fusionne une PR dès que sa CI est verte." },
+  "project.mergeMode.reviewHint": {
+    en: "The board waits until another GitHub account (owner, member or collaborator) has approved the PR's last commit. A lot with one PR needs one review for the whole lot. Cards always go through a PR, even with “Merge without a PR” on.",
+    fr: "Le board attend qu'un autre compte GitHub (propriétaire, membre ou collaborateur) ait approuvé le dernier commit de la PR. Un lot à une seule PR demande une relecture pour tout le lot. Les cartes passent toujours par une PR, même avec « Fusionner sans PR » activé.",
+  },
+  "project.mergeMode.alone": {
+    en: "Alone on this project? GitHub won't let you approve your own PR, and your agents push with your account: merge by hand, with the Merge button of the card or of its PR.",
+    fr: "Seul sur ce projet ? GitHub refuse que tu approuves ta propre PR, et tes agents poussent avec ton compte : fusionne à la main, avec le bouton Merge de la carte ou de sa PR.",
+  },
   "project.mergeWork": { en: "Work branch", fr: "Branche de travail" },
   "project.mergeWorkSave": { en: "Save", fr: "Enregistrer" },
   "project.mergeWorkHint": {
@@ -23,6 +34,7 @@ export const project = defineMessages({
   "project.mainUnknownName": { en: "name unreadable", fr: "nom illisible" },
   "project.mainOn": { en: "PRs into {branch} wait for a person to merge them.", fr: "Les PR vers {branch} attendent qu'une personne les fusionne." },
   "project.mainOff": { en: "The board merges on its own once CI is green.", fr: "Le board fusionne seul quand la CI est verte." },
+  "project.mainOffReview": { en: "The board merges on its own once the PR is approved and CI is green.", fr: "Le board fusionne seul une fois la PR approuvée et la CI verte." },
   "project.mainUnreadOn": {
     en: "GitHub did not give the main branch's name: as long as this is ticked, the board merges nothing here.",
     fr: "GitHub n'a pas donné le nom de la branche principale : tant que la case est cochée, le board ne fusionne rien ici.",
@@ -242,6 +254,7 @@ export const project = defineMessages({
   "lot.doneOutside": { en: "done outside the lot", fr: "terminé hors lot" },
   "lot.running": { en: "running", fr: "en cours" },
   "lot.halted": { en: "halted", fr: "arrêté" },
+  "lot.awaitingReview": { en: "awaiting a review", fr: "attend une relecture" },
   "lot.resume": { en: "Resume", fr: "Reprendre" },
   "lot.resuming": { en: "Resuming…", fr: "Reprise…" },
   "lot.resumed": { en: "Lot “{name}” resumed.", fr: "Lot « {name} » repris." },
@@ -261,6 +274,7 @@ export const project = defineMessages({
   "lot.chip": { en: "Lot · {name}", fr: "Lot · {name}" },
   "lot.step.running": { en: "in progress", fr: "en cours" },
   "lot.step.review": { en: "review", fr: "relecture" },
+  "lot.step.awaiting": { en: "awaiting a review", fr: "attend une relecture" },
   "lot.step.merge": { en: "merge", fr: "merge" },
   "lot.held": {
     en: "In the lot {name}: the lead has it (review, PR, merge).",

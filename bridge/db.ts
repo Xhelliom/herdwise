@@ -501,6 +501,8 @@ export const doneOutsideLot = (run: Pick<Run, "launchedAt">, members: readonly P
   run.launchedAt === null && members.length > 0 && members.every((c) => c.status === "done");
 /** How a run lands a card of a repo (ADR 0043). The operator's setting; "pr" when unset. */
 export type RepoIntegration = "pr" | "direct";
+/** When the board merges a PR by itself (ADR 0084): on green, or once another account has approved it too. */
+export type RepoMergeMode = "auto" | "review";
 export const isIntegration = (v: unknown): v is Integration => v === "card" || v === "lot";
 
 /** A phase — ADR 0021. Not a container: it groups cards, it doesn't split one. Progress is derived. */
@@ -718,7 +720,7 @@ export interface RunEventPayloads {
   /** The repo's gate ran on a landing (ADR 0020). Its absence after a landing is what makes the gate the next step. */
   "run.gate": { runId: string; command: string; ok: boolean; summary?: string; note?: string };
   /** The board's own merge, when GitHub's auto-merge was not there (ADR 0027): done or not, and why. */
-  "run.merge": { runId: string; merged: boolean; reason: string; wait?: boolean; conflict?: boolean; ci?: { name: string; log: string } };
+  "run.merge": { runId: string; merged: boolean; reason: string; wait?: boolean; /** The wait is for a person's review (review-gate.ts). */ review?: boolean; conflict?: boolean; ci?: { name: string; log: string } };
   /** The worker's bilan as the lead read it at a check — kept here because the worktree is not. Once per new text. */
   "run.report": { runId: string; round: number; text: string; issue: "coded" | "present" | "partial" | "none" | null };
   /** The lot's end-of-lot « docs(plan) » export, journaled with a null card. `ok: false` is the failure to read; only `ok: true` retires the lot from the startup retry. */
@@ -1399,6 +1401,8 @@ CREATE TABLE IF NOT EXISTS repo_pref (
   protect_main INTEGER,
   -- The base of a card filed without one. NULL: the repo's declared default branch.
   work_branch TEXT,
+  -- 'review': the board merges only a PR another account approved (review-gate.ts). NULL: on green (the default).
+  merge_mode TEXT,
   updated_at INTEGER NOT NULL
 );
 
@@ -1983,6 +1987,7 @@ export class BoardDb {
       // Branches protégées (merge-policy.ts) : aucune ne l'était avant.
       { table: "repo_pref", column: "protected_branches", ddl: "TEXT" },
       { table: "repo_pref", column: "work_branch", ddl: "TEXT" },
+      { table: "repo_pref", column: "merge_mode", ddl: "TEXT" },
       // ADR 0083: NULL on every repo already there, so an upgrade stops no run.
       { table: "repo_pref", column: "protect_main", ddl: "INTEGER" },
       // ADR 0058: « En main » — JSON {by, at, lastTouch}, or NULL.
@@ -3621,6 +3626,22 @@ export class BoardDb {
     this.pruneRepoPref(path);
   }
 
+  /** « Merge: automatic | after review » (ADR 0084). */
+  repoMergeMode(path: string | null | undefined): RepoMergeMode {
+    const v = path ? this.db.query<{ merge_mode: string | null }, [string]>("SELECT merge_mode FROM repo_pref WHERE path = ?").get(path)?.merge_mode : null;
+    return v === "review" ? "review" : "auto";
+  }
+
+  setRepoMergeMode(path: string, mode: RepoMergeMode): void {
+    this.db
+      .query(
+        `INSERT INTO repo_pref (path, merge_mode, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(path) DO UPDATE SET merge_mode = excluded.merge_mode, updated_at = excluded.updated_at`,
+      )
+      .run(path, mode === "review" ? "review" : null, this.now());
+    this.pruneRepoPref(path);
+  }
+
   /** The pages the operator shows as tabs on this repo, in the order they were ticked. */
   repoPageTabs(path: string): string[] {
     const raw = this.db.query<{ page_tabs: string | null }, [string]>("SELECT page_tabs FROM repo_pref WHERE path = ?").get(path)?.page_tabs;
@@ -3658,7 +3679,7 @@ export class BoardDb {
   }
 
   private pruneRepoPref(path: string): void {
-    this.db.query("DELETE FROM repo_pref WHERE path = ? AND hidden = 0 AND gate IS NULL AND flow_id IS NULL AND integration IS NULL AND listed = 0 AND share IS NULL AND plan_export IS NULL AND recette_aside_days IS NULL AND model IS NULL AND effort IS NULL AND models IS NULL AND page_tabs IS NULL AND showcase IS NULL AND kept_mcp IS NULL AND protected_branches IS NULL AND work_branch IS NULL AND protect_main IS NULL").run(path);
+    this.db.query("DELETE FROM repo_pref WHERE path = ? AND hidden = 0 AND gate IS NULL AND flow_id IS NULL AND integration IS NULL AND listed = 0 AND share IS NULL AND plan_export IS NULL AND recette_aside_days IS NULL AND model IS NULL AND effort IS NULL AND models IS NULL AND page_tabs IS NULL AND showcase IS NULL AND kept_mcp IS NULL AND protected_branches IS NULL AND work_branch IS NULL AND protect_main IS NULL AND merge_mode IS NULL").run(path);
   }
 
   // ── shared journal (ADR 0048 §2) ────────────────────────────────────────────

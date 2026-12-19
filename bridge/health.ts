@@ -6,6 +6,7 @@
 
 import type { BoardDb, BoardEvent, Card, Run } from "./db.ts";
 import { findOrchestrator } from "./orchestrator.ts";
+import { awaitsReview, lotAwaitsReview } from "./review-gate.ts";
 import { haltReason } from "./run.ts";
 import { routeCostSnapshot } from "./route-cost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
@@ -45,7 +46,7 @@ export function deriveHealth(h: HealthInput) {
         .map((m) => {
           const holding = haltReason(run, [m]);
           const halt = m.events.find((e) => e.type === "run.halted" && runOf(e) === run.id);
-          const state = holding !== null ? "halted" : m.card.status === "orphaned" || m.card.status === "blocked" ? m.card.status : null;
+          const state = holding !== null ? "halted" : awaitsReview(m.events) ? null : m.card.status === "orphaned" || m.card.status === "blocked" ? m.card.status : null;
           return state && { id: m.card.id, title: m.card.title, state, reason: holding ?? ((halt?.payload as { reason?: string } | undefined)?.reason ?? null) };
         })
         .filter((c) => c !== null);
@@ -58,6 +59,8 @@ export function deriveHealth(h: HealthInput) {
         lastEvent: last && { type: last.type, ageMs: h.now - last.ts },
         lastHalt: lastHalt && { reason: String((lastHalt.payload as { reason?: unknown }).reason ?? ""), ageMs: h.now - lastHalt.ts },
         cards,
+        /** Nothing is stuck: its PR waits for another account's approval (ADR 0084). */
+        awaitingReview: lotAwaitsReview(run, members),
         orchestrator,
       };
     })
@@ -65,7 +68,7 @@ export function deriveHealth(h: HealthInput) {
     .sort((a, b) => score(b) - score(a) || quiet(b) - quiet(a));
 
   const stalls = h.cards
-    .filter((j) => (j.card.status === "review" || j.card.status === "working") && h.now - lastTs(j) > STALL_MS)
+    .filter((j) => (j.card.status === "review" || j.card.status === "working") && h.now - lastTs(j) > STALL_MS && !awaitsReview(j.events))
     .map((j) => ({ id: j.card.id, title: j.card.title, status: j.card.status, repo: j.card.repoPath, quietMs: h.now - lastTs(j) }))
     .sort((a, b) => b.quietMs - a.quietMs);
 
@@ -114,7 +117,7 @@ export function collectHealth(
       members: db.runMembers(run.id).map(journal),
       orchestrator: up ? findOrchestrator(snap, run.repoPath) !== null : null,
     })),
-    cards: db.listLiveCards().map((card) => ({ card, events: db.listEvents(card.id, 1) })),
+    cards: db.listLiveCards().map((card) => ({ card, events: db.listEvents(card.id, card.status === "review" ? 200 : 1) })),
     gateEvents: db.eventsSince(now - GATE_WINDOW_MS, ["run.gate", "run.halted"]),
     routes: rc.routes,
     bridge: { uptimeMs: rc.uptimeMs, lastDisconnectAt },
