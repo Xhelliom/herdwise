@@ -23,6 +23,7 @@ button names are those of the app in English. Installing and running it are cove
 | Dictate, have a reply read aloud | [10-dictation-read-aloud.md](./10-dictation-read-aloud.md) |
 | Know what each Settings tab holds | [11-settings.md](./11-settings.md) |
 | Drive several machines, work with others | [12-machines-and-people.md](./12-machines-and-people.md) |
+| Talk live with the orchestrator or an agent | [13-live-call.md](./13-live-call.md) |
 
 **Finding your way.** Navigation bar: **Home** · **Projects** · **Agents** (+ **Settings**).
 Inside a project, tabs: **Cards** · **Project** · **Discussion** · **Open PRs** · **Roadmap** ·

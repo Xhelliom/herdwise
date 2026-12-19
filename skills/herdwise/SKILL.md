@@ -776,8 +776,9 @@ curl -s "$B/api/orchestrator/since?since=<cursor>" "${H[@]}"   # {cursor, count,
 ### A message that starts with `[vocal]` — answer by voice (ADR 0067)
 
 Whether you are an orchestrator or a card's agent (or any other): the user is on a live call from their
-phone, from your view. A voice (OpenAI GPT-Live) talks with them and hands you every question about
-the project, your work, or action to take. The bridge types it into your pane as
+phone, from your view. A voice (OpenAI GPT-Live) talks with them. It is given the board's state (lots in
+progress, agents at work, blocked cards and why, latest deliveries, what waits on the operator — for a card's agent,
+its card and lot only) and answers by itself what is written there (ADR 0081). Every other question, and every action, comes to you. The bridge types it into your pane as
 `[vocal] <what they said> — Réponds aussi à voix haute … curl …` (`— Also answer out loud …` when the app is in English: answer in the language the line asks for) (a speech transcript: expect missing
 punctuation and misheard words). The line carries its own reply command.
 Do the work as usual, then answer **through the route, not only in your pane** — the voice reads it out:
@@ -793,7 +794,10 @@ curl -s -X POST "$B/api/voice/reply" "${H[@]}" -H 'content-type: application/jso
   (no `say`) it is progress: the answer stays owed and the voice may mention it while waiting.
 - A turn that ends (idle or done) with no `say` is not silence: the bridge takes your last message from the
   pane, cleans it and has the voice sum it up. A fallback — answer through the route.
-- A long job: send a first `say` at once (“I'm launching the lot, I'll tell you when it's done”), then another
+- **The answer takes research**: send a first one-sentence `say` with what you already know, with `"more": true`, then a
+  second `say` with the result, without `more`. Both are spoken. With `more` the answer stays owed: the phone keeps
+  waiting, and a turn that ends without the second is spoken from your pane.
+- A long job: send a `say` at once (“I'm launching the lot, I'll tell you when it's done”), then another
   when it ends — the call may be over by then; that is fine.
 - Any live agent pane answers for itself — a card's agent the same way as an orchestrator: short spoken
   answer, no id, no code. Your `x-herdwise-pane` says whose call it is (403 without a live agent pane). The user's
@@ -814,9 +818,10 @@ remembers, for the whole install; `POST` takes `{persona? | null, memory?, drawe
 memory 1000 characters, drawer 2000) — the operator's, **403 to any pane**. It keeps how to talk with them, not the project's memory: that is yours;
 `GET /api/voice/replies?repo=<repo>|pane=<pane>&after=<seq>[&call=<id>]` hands your answers to the phone, from memory
 only (`ended`: why the bridge hung that call up);
-`GET /api/voice/journal[?repo=<repo>|pane=<pane>]` → `{calls: [{call, target, at, turns: [{at, who, text}]}]}` — the last 20 calls, newest
-first, each in order: `who` is `operator`, `voice`, `delegation` (the text typed to the agent), `reply` (a `say` it got) or `nudge` (the
-bridge pushed the voice to delegate an action it had only announced). Kept on this machine, out of the backup, deleted after 7 days.
+`GET /api/voice/journal[?repo=<repo>|pane=<pane>]` → `{calls: [{call, target, at, turns: [{at, who, text, ms?}]}]}` — the last 20 calls, newest
+first, each in order: `who` is `operator`, `voice`, `delegation` (the text typed to the agent), `reply` (a `say` it got), `nudge` (the
+bridge pushed the voice to delegate an action it had only announced) or `step` (where a delegation got to: `text` is `received`, `model`, `typed`,
+`reply` or `handed` — to the phone — and `ms` the time since the step before). Kept on this machine, out of the backup, deleted after 7 days.
 
 ### Buttons in your messages — orchestrator only (ADR 0042)
 

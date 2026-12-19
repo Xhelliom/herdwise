@@ -72,11 +72,12 @@ export function cleanForSpeech(text: string): string {
     .trim();
 }
 
-/** The newest exchanges that fit, oldest first. Tools, thinking, notes and compaction summaries never go. */
-export function voiceContext(entries: TranscriptEntry[]): VoiceMessage[] {
+/** The newest exchanges that fit, oldest first. `reserved`: characters another startup message (the board's state) already takes. Tools, thinking, notes and compaction summaries never go. */
+export function voiceContext(entries: TranscriptEntry[], reserved = 0): VoiceMessage[] {
   const out: VoiceMessage[] = [];
-  let left = MAX_CHARS;
-  for (let i = entries.length - 1; i >= 0 && out.length < MAX_MESSAGES; i--) {
+  let left = MAX_CHARS - reserved;
+  const most = MAX_MESSAGES - (reserved ? 1 : 0);
+  for (let i = entries.length - 1; i >= 0 && out.length < most; i--) {
     const e = entries[i]!;
     if (e.role !== "user" && e.role !== "assistant") continue;
     const clean = cleanForSpeech(e.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("\n"));

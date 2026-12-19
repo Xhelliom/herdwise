@@ -73,6 +73,7 @@ import { retireHook } from "./retire-terminals.ts";
 import { Hlc, loadPairId } from "./journal.ts";
 import { JournalSync } from "./journal-sync.ts";
 import { voiceFollow } from "./voice-live.ts";
+import { feedVoiceState } from "./voice-state.ts";
 import { readTailnetHosts } from "./tailnet.ts";
 
 // How often the registry rescans the filesystem for sessions that appeared/disappeared after boot.
@@ -329,6 +330,8 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     engine.onUpdate((snap) => reconcile(board, snap), "reconcile");
     // A [vocal] turn that ended without answering the voice is spoken from the pane (voice-live.ts).
     engine.onUpdate((snap) => void voiceFollow(snap).catch(() => {}), "voiceFollow");
+    // An open live call is told the board's state when it changes (voice-state.ts).
+    engine.onUpdate((snap) => feedVoiceState(snap), "voiceState");
     // A turn that ended without the pane ever showing `done` (ADR 0037) — after reconcile, same tick.
     const idleLanding = new IdleLanding(board);
     engine.onUpdate((snap) => idleLanding.update(snap), "idleLanding");

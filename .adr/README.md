@@ -100,3 +100,4 @@ A superseded ADR is never deleted or edited into agreement with the present. Mar
 | [0078](./0078-une-pause-pour-budget-retient-aussi-l-autonomie.md) | Une pause d'objectif due au budget retient aussi l'autonomie | Accepted — amends 0056 |
 | [0079](./0079-les-images-d-un-document-sont-lues-dans-l-arbre-git.md) | Les images d'un document sont lues dans l'arbre git, par chemin relatif, jamais d'URL externe ni de SVG | Accepted |
 | [0080](./0080-la-branche-du-board-partage-s-appelle-herdwise-board.md) | La branche du board partagé s'appelle `herdwise-board` ; l'ancienne est lue et unie tant qu'elle existe, jamais supprimée par le board | Accepted — amends 0048, 0064, 0076 |
+| [0081](./0081-la-voix-recoit-l-etat-du-board-et-repond-seule-a-ce-qui-y-est-ecrit.md) | La voix en direct reçoit l'état du board (titres de cartes et de lots compris) et répond seule à ce qui y est écrit ; tout le reste est délégué | Accepted — amends 0067 |

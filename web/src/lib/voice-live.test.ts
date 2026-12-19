@@ -146,7 +146,7 @@ describe("pendant que l'agent cherche", () => {
         close() {}
       },
     );
-    let replies: { say: string; thinking: string }[] = [];
+    let replies: { say: string; thinking: string; more?: boolean }[] = [];
     server.use(
       http.post("*/api/voice/session", () => HttpResponse.json({ sdp: "a", call: "c" })),
       http.get("*/api/voice/replies", () => HttpResponse.json({ cursor: 0, replies })),
@@ -168,11 +168,19 @@ describe("pendant que l'agent cherche", () => {
     expect(spoken()).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(spoken()[1]).toContain("2 cartes sur 3");
+    // A first answer with more to come is said, and the wait goes on: the session must stay awake for the second.
+    replies = [{ say: "Il en reste une.", thinking: "", more: true }];
+    await pull();
+    replies = [];
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(spoken().slice(2)).toEqual(["Il en reste une.", "Attends, il cherche."]);
+    expect(thought.at(-1)).toBe(true);
     replies = [{ say: "C'est fini.", thinking: "" }];
     await pull();
+    replies = [];
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(spoken().slice(2)).toEqual(["C'est fini."]);
-    expect(thought).toEqual([true, false]);
+    expect(spoken().slice(4)).toEqual(["C'est fini."]);
+    expect(thought.at(-1)).toBe(false);
     call.hangUp();
     vi.useRealTimers();
   });

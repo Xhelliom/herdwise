@@ -81,8 +81,9 @@ describe("GPT-Live session", () => {
     let sent: any;
     globalThis.fetch = (async (_: unknown, init: RequestInit) => ((sent = JSON.parse(String(init.body))), new Response("{}", { status: 500 }))) as never;
     await call("/api/voice/session", { repo, sdp: "v=0" });
-    expect(sent.session.input).toHaveLength(1);
-    expect(sent.session.input[0].content[0].text).toContain("« Salut »");
+    expect(sent.session.input).toHaveLength(2); // the board's state, then the opening
+    expect(sent.session.input[0].content[0].text).toStartWith("État du board");
+    expect(sent.session.input[1].content[0].text).toContain("« Salut »");
     expect(sent.session.instructions).not.toContain("derniers échanges");
   });
   it("builds a French, client-delegated gpt-live-1.1 session around the browser's offer", () => {
@@ -202,7 +203,7 @@ describe("any agent's view", () => {
 describe("an answer is owed", () => {
   const worker = (status: string) => ({ paneId: "p-w", cwd: join(state, "w2"), workspaceId: "w3", agent: "claude", status });
   const snap = () => ({ bridge: "connected", agents }) as never;
-  const heard = async () => ((await (await call("/api/voice/replies?pane=p-w&after=0", null))!.json()) as { replies: { say: string; thinking: string }[] }).replies;
+  const heard = async () => ((await (await call("/api/voice/replies?pane=p-w&after=0", null))!.json()) as { replies: { say: string; thinking: string; more?: boolean }[] }).replies;
   const ask = async (text: string) => (await (await call("/api/voice/ask", { pane: "p-w", text }))!.json()) as { waiting?: boolean; say?: string };
   const answer = (body: object) => call("/api/voice/reply", body, { "x-herdwise-pane": "p-w" });
   const wrote = (text: string, at = Date.now() + 1000) => ({ uuid: "u", ts: new Date(at).toISOString(), role: "assistant", parts: [{ kind: "text", text }] });
@@ -258,6 +259,44 @@ describe("an answer is owed", () => {
     expect(await heard()).toHaveLength(before);
     await voiceFollow(snap(), now + 30_000);
     expect((await heard()).at(-1)!.say).toContain("sans répondre à la voix");
+  });
+
+  it("a first answer marked `more` is said and the second is still owed, then said too", async () => {
+    expect(vocalLine("x", 1)).toContain('"more":true');
+    expect(vocalLine("x", 1, "en")).toContain('"more":true');
+    await ask("pourquoi le build est rouge ?");
+    const before = (await heard()).length;
+    await answer({ say: "Il est rouge, je cherche pourquoi.", more: true });
+    expect((await heard()).slice(before)).toEqual([expect.objectContaining({ say: "Il est rouge, je cherche pourquoi.", more: true })]);
+    expect(await ask("et alors ?")).toMatchObject({ waiting: true, say: expect.stringContaining("J'attends") });
+    await answer({ say: "Un test a changé." });
+    const second = (await heard()).slice(before);
+    expect(second.map((r) => r.say)).toEqual(["Il est rouge, je cherche pourquoi.", "Un test a changé."]);
+    expect(second[1]).not.toHaveProperty("more");
+    agents = [worker("done")];
+    history = [wrote("Texte du pane.")];
+    await voiceFollow(snap(), Date.now() + 60_000);
+    expect(await heard()).toHaveLength(before + 2);
+  });
+
+  it("speaks the pane when the promised second answer never comes, without the words before the first", async () => {
+    await ask("pourquoi le build est rouge ?");
+    history = [wrote("Je regarde le journal.", Date.now())];
+    await Bun.sleep(5);
+    await answer({ say: "Il est rouge, je cherche.", more: true });
+    const before = (await heard()).length;
+    await voiceFollow(snap());
+    agents = [worker("idle")];
+    await voiceFollow(snap());
+    expect(await heard()).toHaveLength(before);
+    history = [...history, wrote("Un test a changé.")];
+    await voiceFollow(snap());
+    expect((await heard()).slice(before).map((r) => r.say)).toEqual([expect.stringContaining("Un test a changé.")]);
+  });
+
+  it("`more` with nothing owed promises nothing to the phone", async () => {
+    await answer({ say: "Au fait.", more: true });
+    expect((await heard()).at(-1)).not.toHaveProperty("more");
   });
 
   for (const said of ["Et alors", "Toujours pas", "Ah t'as planté", "allô ? tu es là ?"])
@@ -333,15 +372,41 @@ describe("call journal and closing lines", () => {
     await call("/api/voice/ask", { repo, text: "et la PR ?" });
     if (prev) process.env.OPENAI_API_KEY = prev;
     await call("/api/voice/reply", { say: "La PR est verte.\n\nCe qui t'attend : la fusionner." }, { "x-herdwise-pane": "p-orch" });
-    const get = async (q: string) => (await (await call(`/api/voice/journal${q}`, null))!.json()) as { calls: { call: string; turns: { who: string; text: string }[] }[] };
+    const get = async (q: string) => (await (await call(`/api/voice/journal${q}`, null))!.json()) as { calls: { call: string; turns: { who: string; text: string; ms?: number }[] }[] };
     const mine = (await get(`?repo=${encodeURIComponent(repo)}`)).calls.find((c) => c.call === "live_journal");
     expect(mine?.turns.map((t) => [t.who, t.text])).toEqual([
+      ["step", "received"],
       ["delegation", "et la PR ?"],
+      ["step", "typed"],
       ["reply", "La PR est verte."],
+      ["step", "reply"],
     ]);
+    // Handed to the phone once, whatever it polls again.
+    const poll = () => call(`/api/voice/replies?repo=${encodeURIComponent(repo)}&after=0&call=live_journal`, null);
+    await poll();
+    await poll();
+    const steps = (await get("")).calls.find((c) => c.call === "live_journal")!.turns.filter((t) => t.who === "step");
+    expect(steps.map((t) => t.text).slice(0, 3)).toEqual(["received", "typed", "reply"]);
+    expect(steps.filter((t) => t.text === "handed").length).toBeGreaterThan(0);
+    const handed = steps.length;
+    await poll();
+    expect((await get("")).calls.find((c) => c.call === "live_journal")!.turns.filter((t) => t.who === "step")).toHaveLength(handed);
+    expect(steps.slice(1).every((t) => typeof t.ms === "number" && t.ms >= 0)).toBe(true);
     expect((await get("")).calls.some((c) => c.call === "live_journal")).toBe(true);
     expect((await get("?pane=p-nobody")).calls).toEqual([]);
     calls.hangUp("live_journal");
+  });
+
+  it("times the small model when it ran", async () => {
+    globalThis.fetch = (async (u: string) =>
+      u.includes("chat/completions")
+        ? Response.json({ choices: [{ message: { tool_calls: [{ id: "1", function: { name: "ask_agent", arguments: "{}" } }] } }] })
+        : Response.json({ session: { id: "live_model" }, transport: { sdp: "v=0 answer" } }, { status: 201 })) as never;
+    await call("/api/voice/session", { repo, sdp: "v=0" });
+    await call("/api/voice/ask", { repo, text: "pourquoi ?" });
+    const { calls: all } = (await (await call("/api/voice/journal", null))!.json()) as { calls: { call: string; turns: { who: string; text: string }[] }[] };
+    expect(all.find((c) => c.call === "live_model")!.turns.filter((t) => t.who === "step").map((t) => t.text)).toEqual(["received", "model", "typed"]);
+    calls.hangUp("live_model");
   });
 
   it("a reply that is only a closing line closes the wait and says nothing", async () => {

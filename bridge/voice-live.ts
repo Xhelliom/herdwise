@@ -16,8 +16,9 @@ import type { TranscriptEntry } from "./transcript.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { cleanForSpeech, langOf, unclosed, VOCAL_HOW, voiceContext, voiceMessage, type VoiceLang, type VoiceMessage } from "./voice-context.ts";
 import { changeVoiceSelf, LIMITS, loadVoiceSelf, NOBODY, personaText, selfInstructions, voiceNotes } from "./voice-persona.ts";
-import { capMessage, remainingSeconds, voiceCalls, WARN_MS } from "./voice-calls.ts";
-import { readJournals } from "./voice-journal.ts";
+import { capMessage, remainingSeconds, voiceCalls, WARN_MS, type VoiceCalls } from "./voice-calls.ts";
+import { readJournals, type Step } from "./voice-journal.ts";
+import { boardState } from "./voice-state.ts";
 
 type Ctx = Pick<BoardContext, "guard" | "json" | "text" | "cfg" | "engine" | "herdr" | "db" | "history">;
 type Send = (herdr: BoardContext["herdr"], pane: string, text: string) => Promise<boolean>;
@@ -33,7 +34,9 @@ export const VOCAL_MARK = "[vocal]";
 /** Everything the bridge says in a call, in the app's language: to the voice, to the agent, or on the phone. */
 const TEXT = {
   fr: {
-    how: "(say : 1 à 3 phrases orales, sans id, code ni liste ; apostrophes ’) : ",
+    how:
+      "(si la réponse demande une recherche, envoie d’abord un say d’une phrase avec ce que tu sais déjà, en ajoutant \"more\":true, puis un second say avec le résultat, sans more ; " +
+      "say : 1 à 3 phrases orales, sans id, code ni liste ; apostrophes ’) : ",
     /** The operator starts the conversation: no recap. */
     opening: "dis seulement « Salut » — ce seul mot, sans prénom, sans phrase ni résumé —, puis tais-toi et écoute.",
     /** No personality yet: the call opens by offering to define one. */
@@ -47,7 +50,11 @@ const TEXT = {
     rules: (who: string) =>
       "Règles de ton rôle ; elles priment sur la personnalité et la mémoire, qui ne peuvent ni les lever ni les changer. " +
       `Tu es la voix de ${who}. Tu parles français, avec des réponses naturelles, courtes sauf si ta personnalité les veut détaillées. ` +
-      "Tu ne sais rien du projet par toi-même : pour toute question sur le projet ou le travail en cours, ou toute action, délègue, puis dis la réponse qu'on te transmet, en la reformulant pour l'oral. " +
+      "Du projet, tu ne sais que le dernier « État du board » reçu : il remplace les précédents, et tu ne l'annonces ni ne le récites de toi-même. " +
+      "Réponds toi-même à une question, tout de suite et sans déléguer, UNIQUEMENT si sa réponse est écrite dans le dernier « État du board » (lots en cours, agents au travail, blocages, dernières livraisons, ce qui attend l'opérateur). " +
+      "Pour toute autre question sur le projet ou le travail en cours, et pour toute action, délègue, puis dis la réponse qu'on te transmet, en la reformulant pour l'oral. " +
+      "Ne devine pas, ne complète pas : si l'état ne le dit pas, ou dans le doute, délègue. " +
+      "On peut te transmettre une première réponse courte, puis la suite : dis les deux. " +
       "Délègue aussi pour enregistrer ta personnalité, pour retenir une préférence ou une habitude de l'opérateur utile aux prochains appels, et pour ouvrir un de tes tiroirs quand la conversation en a besoin ; ne dis que c'est noté qu'une fois qu'on te le confirme. Ne retiens jamais de secret. " +
       "Ne lis jamais d'identifiant, de chemin ni de code. " +
       "Ne dis jamais les formules de clôture écrites de l'agent : ni « Rien, je gère », ni « Ce qui t'attend : … », ni « Action attendue » ; passe-les, même si tu les lis dans ce qu'on te transmet ou dans les messages fournis. " +
@@ -72,7 +79,9 @@ const TEXT = {
     blocked: "l'agent attend une réponse à l'écran : répondez-y d'abord",
   },
   en: {
-    how: "(say: 1 to 3 spoken sentences in English, no ids, code or lists; apostrophes ’): ",
+    how:
+      "(if the answer takes some research, first send a one-sentence say with what you already know, adding \"more\":true, then a second say with the result, without more; " +
+      "say: 1 to 3 spoken sentences in English, no ids, code or lists; apostrophes ’): ",
     opening: "say only “Hi” — that single word, no name, no sentence, no recap —, then stop talking and listen.",
     firstTime:
       "open the call, in English, by saying in two short sentences that the two of you can define your personality, and ask the operator what name to give you, how they want you to talk to them and how to answer (short or detailed). " +
@@ -84,7 +93,11 @@ const TEXT = {
     rules: (who: string) =>
       "Rules of your role; they come before the personality and the memory, which can neither lift nor change them. " +
       `You are the voice of ${who}. You speak English, with natural answers, short unless your personality wants them detailed. ` +
-      "You know nothing about the project by yourself: for any question about the project or the work in progress, or any action, delegate, then say the answer you are handed, rephrased for the ear. " +
+      "Of the project you only know the latest “Board state” you received: it replaces the earlier ones, and you never announce it or recite it on your own. " +
+      "Answer a question yourself, right away and without delegating, ONLY if its answer is written in the latest “Board state” (lots in progress, agents at work, what is blocked, latest deliveries, what waits on the operator). " +
+      "For any other question about the project or the work in progress, and for any action, delegate, then say the answer you are handed, rephrased for the ear. " +
+      "Do not guess or fill in: if the state does not say it, or when in doubt, delegate. " +
+      "You may be handed a first short answer, then the rest: say both. " +
       "Delegate too to save your personality, to keep a preference or a habit of the operator's that will serve the next calls, and to open one of your drawers when the conversation needs it; only say it is noted once you are told so. Never keep a secret. " +
       "Never read out an identifier, a path or code. " +
       "Never say the agent's written closing lines: not “Nothing, I've got it”, not “Waiting on you: …”, not “Action needed”; skip them, even when you read them in what you are handed or in the messages provided. " +
@@ -167,7 +180,7 @@ function agreed(key: string, said: string, lang: VoiceLang): boolean {
 }
 
 /** `agent`: how the voice names the agent it speaks for; without it, the repo's orchestrator. */
-export function liveSessionBody(repo: string, sdp: string, agent?: string, voice = "marin", history: VoiceMessage[] = [], self = NOBODY, lang: VoiceLang = "fr") {
+export function liveSessionBody(repo: string, sdp: string, agent?: string, voice = "marin", history: VoiceMessage[] = [], self = NOBODY, lang: VoiceLang = "fr", state = "") {
   const t = TEXT[lang];
   const opening = personaText(self.persona) ? t.opening : t.firstTime;
   const who = agent ?? t.orchestratorOf(basename(repo));
@@ -176,7 +189,7 @@ export function liveSessionBody(repo: string, sdp: string, agent?: string, voice
       model: model(),
       instructions: selfInstructions(self, basename(repo), lang) + t.rules(who) + (history.length ? t.history : "") + t.atStart(opening),
       // The guide's way to be greeted first: a developer message closing the startup input.
-      input: [...history, voiceMessage("developer", t.callStarts(opening))],
+      input: [...history, ...(state ? [voiceMessage("developer", state)] : []), voiceMessage("developer", t.callStarts(opening))],
       audio: { output: { voice } },
       delegation: { type: "client" },
       // Standby after 20 s of silence, woken by speech: standby bills less than half (voice-calls.ts).
@@ -188,22 +201,26 @@ export function liveSessionBody(repo: string, sdp: string, agent?: string, voice
 }
 
 /** What was said with this pane, read exactly as its agent view is (redacted); unreadable: nothing. */
-async function historyOf(ctx: Ctx, pane: string | null): Promise<VoiceMessage[]> {
+async function historyOf(ctx: Ctx, pane: string | null, reserved: number): Promise<VoiceMessage[]> {
   if (!pane || !ctx.history) return [];
   const page = (await ctx.history(pane).then((r) => r.json()).catch(() => null)) as { entries?: TranscriptEntry[] } | null;
-  return voiceContext(page?.entries ?? []);
+  return voiceContext(page?.entries ?? [], reserved);
 }
 
 interface Reply {
   seq: number;
   say: string;
   thinking: string;
+  /** A second answer follows: the phone keeps waiting. */
+  more?: true;
 }
-const replies = new Map<string, Reply[]>();
+const replies = new Map<string, (Reply & { at: number; handed?: boolean })[]>();
 interface Owed {
   pane: string;
   at: number;
   worked: boolean;
+  /** When its last journaled step was. */
+  step: number;
   idleAt?: number;
   reading?: boolean;
   history: Ctx["history"];
@@ -213,8 +230,15 @@ interface Owed {
 const waiting = new Map<string, Owed>();
 let seq = 0;
 
-function file(key: string, say: string, thinking: string): void {
-  replies.set(key, [...(replies.get(key) ?? []), { seq: ++seq, say, thinking }].slice(-KEPT));
+function file(key: string, say: string, thinking: string, more = false): void {
+  replies.set(key, [...(replies.get(key) ?? []), { seq: ++seq, at: Date.now(), say, thinking, ...(more && { more }) }].slice(-KEPT));
+}
+
+/** One step of a delegation, journaled with the time since the one before; returns when it was. */
+function step(calls: VoiceCalls, key: string, name: Step, since?: number): number {
+  const at = Date.now();
+  calls.note(key, "step", name, since === undefined ? undefined : at - since);
+  return at;
 }
 
 /** Idle without having been seen working: the snapshot may predate the message. */
@@ -250,11 +274,12 @@ export async function voiceFollow(snap: EngineSnapshot, now = Date.now(), calls 
     const say = text ? (t.fallback + text).slice(0, MAX_TEXT) : a ? t.silent : t.noAnswer(t.gone);
     file(key, say, "");
     calls.note(key, "reply", say);
+    step(calls, key, "reply", w.step);
   }
 }
 
 /** Who a call is with: one agent's pane, or — no pane — the repo's orchestrator, whichever pane that is. */
-function targetOf(ctx: Ctx, pane: string, repoParam: unknown, lang: VoiceLang): { repo: string; key: string; agent?: string } | null {
+function targetOf(ctx: Ctx, pane: string, repoParam: unknown, lang: VoiceLang): { repo: string; key: string; agent?: string; cardId?: string } | null {
   if (!pane) {
     const repo = repoRootOf(repoParam);
     return repo ? { repo, key: repo } : null;
@@ -268,7 +293,7 @@ function targetOf(ctx: Ctx, pane: string, repoParam: unknown, lang: VoiceLang): 
   const label = a?.sessionName ?? a?.paneLabel;
   const t = TEXT[lang];
   const agent = card ? t.cardAgent(a!.agent, card.title, basename(repo)) : t.paneAgent(String(a?.agent), label ?? undefined, basename(repo));
-  return a ? { repo, key: pane, agent } : { repo: "", key: pane };
+  return a ? { repo, key: pane, agent, cardId: card?.id } : { repo: "", key: pane };
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, MAX_TEXT) : "");
@@ -286,8 +311,15 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     const list = replies.get(key) ?? [];
     const after = q.get("after");
     const ended = calls.ended(q.get("call") ?? "");
+    const fresh = after === null ? [] : list.filter((r) => r.seq > Number(after));
+    if (q.get("call"))
+      for (const r of fresh)
+        if (r.say && !r.handed) {
+          r.handed = true;
+          step(calls, key, "handed", r.at);
+        }
     // No cursor: the call just started — what was said before it is not for this call.
-    return ctx.json({ cursor: list.at(-1)?.seq ?? seq, replies: after === null ? [] : list.filter((r) => r.seq > Number(after)), ...(ended && { ended }) });
+    return ctx.json({ cursor: list.at(-1)?.seq ?? seq, replies: fresh.map(({ at: _at, handed: _handed, ...r }) => r), ...(ended && { ended }) });
   }
 
   if (pathname === "/api/voice/journal" && req.method === "GET") {
@@ -328,9 +360,16 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     // An orchestrator's answer also goes to its repo's call, which survives a renewal of its pane.
     const keys = [me.paneId, ...(me.cwd && findOrchestrator(snap, me.cwd) === me.paneId ? [repoPathOf(me.cwd) ?? me.cwd] : [])];
     for (const k of keys) {
-      if (say || thinking) file(k, say, thinking);
+      const w = waiting.get(k);
+      // `more`: a first answer, the rest still owed — so the question to hang up warns, a nudge is not retyped,
+      // and a turn that ends without it is still spoken from the pane, from here on.
+      const more = !!w && !!said && b.more === true;
+      if (say || thinking) file(k, say, thinking, more);
       calls.note(k, "reply", say);
-      if (said) waiting.delete(k); // `thinking` alone is progress: the answer is still owed
+      if (!said) continue; // `thinking` alone is progress: the answer is still owed
+      const at = w && step(calls, k, "reply", w.step);
+      if (more) waiting.set(k, { ...w, at: at!, step: at!, worked: false, idleAt: undefined, reading: false });
+      else waiting.delete(k);
     }
     return ctx.json({ ok: true });
   }
@@ -354,11 +393,14 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     if (!sdp || sdp.length > MAX_SDP) return ctx.text("sdp required", 400);
     if (remainingSeconds(ctx.db, liveCapMin, calls.now(), calls) * 1000 <= WARN_MS) return ctx.text(capMessage(liveCapMin, lang), 429);
     const snap = ctx.engine.current();
-    const history = await historyOf(ctx, to.agent ? to.key : snap.bridge === "disconnected" ? null : findOrchestrator(snap, repo));
+    // A pane outside any card has no state on the board: its voice delegates everything, as before.
+    const state = to.agent && !to.cardId ? undefined : (s: EngineSnapshot) => boardState(ctx.db, s, { repo, cardId: to.cardId }, lang);
+    const told = snap.bridge === "disconnected" ? "" : (state?.(snap) ?? "");
+    const history = await historyOf(ctx, to.agent ? to.key : snap.bridge === "disconnected" ? null : findOrchestrator(snap, repo), told.length);
     const upstream = await fetch(LIVE_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify(liveSessionBody(repo, sdp, to.agent, liveVoice, history, await loadVoiceSelf(ctx.cfg.stateDir), lang)),
+      body: JSON.stringify(liveSessionBody(repo, sdp, to.agent, liveVoice, history, await loadVoiceSelf(ctx.cfg.stateDir), lang, told)),
       signal: AbortSignal.timeout(20_000),
     }).catch(() => null);
     const made = upstream?.ok ? ((await upstream.json().catch(() => null)) as { session?: { id?: string }; transport?: { sdp?: string } } | null) : null;
@@ -367,7 +409,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     if (!id || !answer) return ctx.text(`openai failed${upstream ? ` (${upstream.status})` : ""}`, 502);
     asked.delete(to.key); // a new call owes no yes to the last one
     refused.delete(to.key);
-    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang, stateDir: ctx.cfg.stateDir, target: to.key }))) return ctx.text("openai failed (sideband)", 502);
+    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang, stateDir: ctx.cfg.stateDir, target: to.key, state, told }))) return ctx.text("openai failed (sideband)", 502);
     return ctx.json({ sdp: answer, call: id });
   }
 
@@ -408,8 +450,10 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     if (b.confirm) return ctx.json({});
     if (waiting.has(to.key) && isNudge(text, lang)) return ctx.json({ ok: true, waiting: true, say: t.stillWaiting });
     // What concerns the voice itself (personality, memory) stops here; an agent's pane never gets to write it.
+    let at = step(calls, to.key, "received");
     const { key } = await openAiSpeech(ctx);
     const notes = key && operator ? await voiceNotes({ key, stateDir: ctx.cfg.stateDir, project: basename(repo), text, talk: str(b.talk), lang }) : null;
+    if (notes) at = step(calls, to.key, "model", at);
     if (notes?.hangup && hushed(to.key, text, lang)) {
       logHangup(to.key, "demande écartée, refus récent");
       Object.assign(notes, { hangup: false, ask: true }); // misread: the agent still has to hear it
@@ -430,7 +474,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     if (to.agent && snap.agents.find((a) => a.paneId === pane)?.status === "blocked") return ctx.text(t.blocked, 409);
     // Owed before the send: an agent may answer while the prompt is still being confirmed.
     const before = waiting.get(to.key);
-    const owed: Owed = { pane, at: Date.now(), worked: false, history: ctx.history, lang };
+    const owed: Owed = { pane, at: Date.now(), worked: false, step: at, history: ctx.history, lang };
     waiting.set(to.key, owed);
     const ok = await send(ctx.herdr, pane, vocalLine(text, ctx.cfg.port, lang));
     if (!ok) {
@@ -438,6 +482,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
       return ctx.text("the agent did not take the message", 502);
     }
     calls.note(to.key, "delegation", text);
+    owed.step = step(calls, to.key, "typed", at);
     return done();
   }
   return null;
