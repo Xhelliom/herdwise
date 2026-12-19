@@ -92,7 +92,8 @@ export function lotState(pl: ProjectLot) {
   // The bridge's word when it has one: a one-PR lot files its cards before its PR lands.
   const finished = pl.lot.finished ?? (pl.cards.length > 0 && pl.done === pl.cards.length);
   const halted = !planned && !finished && pl.lot.halted != null;
-  return { planned, finished, halted };
+  const awaitingReview = !planned && !finished && !halted && !!pl.lot.awaitingReview;
+  return { planned, finished, halted, awaitingReview };
 }
 
 /**
@@ -227,7 +228,7 @@ export function PhaseLots({
   );
 
   const block = ({ pl, own }: (typeof groups)[number], tag: Tag) => {
-    const { planned, finished, halted } = lotState(pl);
+    const { planned, finished, halted, awaitingReview } = lotState(pl);
     const owner = lotOwner(pl.lot, ids);
     const ownerName = owner ? personName(owner, ids[pl.lot.repoPath]) : null;
     return (
@@ -236,7 +237,7 @@ export function PhaseLots({
           {tag ? (
             <span className={cn("rounded-sm px-2 py-0.5 text-xs font-semibold", TAG_CLS[tag])}>{t(tag === "ready" ? "lot.tag.ready" : "lot.tag.next")}</span>
           ) : (
-            <StatusSignal status={finished ? "done" : halted ? "stuck" : "working"} decorative />
+            <StatusSignal status={finished ? "done" : halted ? "stuck" : awaitingReview ? "idle" : "working"} decorative />
           )}
           <span className="min-w-0 flex-1 basis-48 text-sm leading-snug">
             <LotWord label={t("run.lot")} /> <b className="text-[15px] font-semibold">{nameOf(pl)}</b>{" "}
@@ -250,10 +251,10 @@ export function PhaseLots({
             <span
               className={cn(
                 "rounded-sm px-2 py-0.5 text-xs font-semibold",
-                finished ? "bg-status-done/15 text-status-done" : halted ? "bg-destructive/15 text-destructive" : "bg-status-working/15 text-status-working",
+                finished ? "bg-status-done/15 text-status-done" : halted ? "bg-destructive/15 text-destructive" : awaitingReview ? "bg-muted text-muted-foreground" : "bg-status-working/15 text-status-working",
               )}
             >
-              {pl.lot.doneOutside ? t("lot.doneOutside") : finished ? t("lot.finished") : halted ? t("lot.halted") : ownerName ? t("people.runningAt", { name: ownerName }) : t("lot.running")}
+              {pl.lot.doneOutside ? t("lot.doneOutside") : finished ? t("lot.finished") : halted ? t("lot.halted") : awaitingReview ? t("lot.awaitingReview") : ownerName ? t("people.runningAt", { name: ownerName }) : t("lot.running")}
             </span>
           )}
           {!finished && !!pl.lot.overlaps?.length && (

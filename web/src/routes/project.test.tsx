@@ -334,6 +334,17 @@ describe("ProjectRoute", () => {
     expect(screen.queryByRole("button", { name: /launch this lot/i })).toBeNull();
   });
 
+  it("a lot awaiting a review says so: not halted, not running, nothing to resume", async () => {
+    mount([card({ id: "one", phaseId: "P1", runId: "L1", status: "review" })], {
+      phases: [phase("P1")],
+      lots: [lot({ id: "L1", phaseId: "P1", name: "Lot A", cardIds: ["one"], launchedAt: 1, halted: null, awaitingReview: true })],
+    });
+    const region = await screen.findByRole("region", { name: "Lot Lot A" });
+    expect(within(region).getByText("awaiting a review")).toBeInTheDocument();
+    expect(within(region).queryByText("running")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Resume/ })).toBeNull();
+  });
+
   it("a halted lot waits for you in one plain sentence — never the raw error — and Resume posts the operator's gesture", async () => {
     let resumed = "";
     server.use(

@@ -11,6 +11,7 @@ import { isOrchestratorAgent } from "./orchestrator.ts";
 import { samePath } from "./paths.ts";
 import { redactText } from "./redact.ts";
 import { awaitingOn } from "./roadmap.ts";
+import { awaitsReview } from "./review-gate.ts";
 import { heldHalts } from "./run.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { voiceCalls, type VoiceCalls } from "./voice-calls.ts";
@@ -135,7 +136,7 @@ export function boardState(db: BoardDb, snap: EngineSnapshot, { repo, cardId }: 
 
   const parents = db.childStatusesByParent();
   for (const c of [...cardsIn("blocked"), ...cardsIn("orphaned")]) {
-    if (why.has(c.id) || parents.has(c.id)) continue;
+    if (why.has(c.id) || parents.has(c.id) || awaitsReview(db.listEvents(c.id, 200))) continue;
     const pane = db.openSessionFor(c.id)?.paneId;
     const asks = !!pane && snap.agents.some((a) => a.paneId === pane && a.status === "blocked");
     why.set(c.id, { card: c, why: c.status === "orphaned" ? t.gone : asks ? t.screen : t.blocked });

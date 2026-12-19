@@ -511,13 +511,13 @@ export class BoardNotifier {
     }
   }
 
-  /** Whether a lot of this pair still works on the repo. A halted one does not: it waits on the operator. */
+  /** Whether a lot of this pair still works on the repo. One halted, or awaiting a review, does not: it waits on a person. */
   private running(repo: string): boolean {
     return this.db.listOpenRuns().some(
       (r) =>
         r.repoPath === repo &&
         this.db.ownsRun(r) &&
-        runState(r, this.db.runMembers(r.id).map((card) => ({ card, events: this.db.listEvents(card.id, 200) }))) !== "halted",
+        !["halted", "review"].includes(runState(r, this.db.runMembers(r.id).map((card) => ({ card, events: this.db.listEvents(card.id, 200) })))),
     );
   }
 

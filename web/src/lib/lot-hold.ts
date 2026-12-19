@@ -6,8 +6,8 @@ import type { CardView, Lot } from "@/lib/board";
 // lot and its step instead, and fold the manual gestures. The lot over (`run.finished`), or the card
 // out of any lot: null, and the card shows as it always did.
 
-/** Where the lot has the card: an agent on it, the lead reading it, or its PR on the way in. */
-export type LotStep = "running" | "review" | "merge";
+/** Where the lot has the card: an agent on it, the lead reading it, its PR on the way in, or that PR awaiting another account's review (ADR 0084). */
+export type LotStep = "running" | "review" | "merge" | "awaiting";
 
 export interface LotHold {
   lot: Lot;
@@ -34,5 +34,6 @@ export function holdOf(card: Pick<CardView, "status">, lot: Lot | null | undefin
   if (card.status === "done") step = single ? "merge" : null; // folded, waiting for the lot's PR
   else if (card.status === "review") step = prOpen || prUrl ? "merge" : "review";
   else if (card.status === "blocked" || card.status === "orphaned") step = null; // that one IS the operator's
+  if (step === "merge" && lot.awaitingReview) step = "awaiting";
   return { lot, label: t("lot.chip", { name: lot.name ?? t("lot.fallbackName") }), step, prUrl };
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 import { MainBranchProtection } from "@/components/main-branch-protection";
+import { MergeModeChoice } from "@/components/merge-mode-choice";
 import { PromoteButton } from "@/components/promote-button";
 import { useT } from "@/i18n";
 import { boardErrorMessage, fetchMergePolicy, setMergePolicy, type MergePolicy } from "@/lib/board";
@@ -13,6 +14,7 @@ import { setStatus } from "@/lib/status";
 export function MergePolicySettings({ repo }: { repo: string }) {
   const t = useT();
   const [list, setList] = useState<string[] | null>(null);
+  const [mode, setMode] = useState<MergePolicy["mergeMode"]>();
   const [draft, setDraft] = useState("");
   const [work, setWork] = useState("");
   const [savedWork, setSavedWork] = useState("");
@@ -23,6 +25,7 @@ export function MergePolicySettings({ repo }: { repo: string }) {
     fetchMergePolicy(repo, ac.signal)
       .then((r) => {
         setList(r.protectedBranches);
+        setMode(r.mergeMode);
         setWork(r.workBranch ?? "");
         setSavedWork(r.workBranch ?? "");
       })
@@ -36,6 +39,7 @@ export function MergePolicySettings({ repo }: { repo: string }) {
     try {
       const r = await setMergePolicy(repo, change);
       setList(r.protectedBranches);
+      setMode(r.mergeMode);
       if (change.workBranch !== undefined) {
         setWork(r.workBranch ?? "");
         setSavedWork(r.workBranch ?? "");
@@ -50,6 +54,7 @@ export function MergePolicySettings({ repo }: { repo: string }) {
   return (
     <div className="flex flex-col gap-1.5" role="group" aria-label={t("project.merge")}>
       <span className="font-medium">{t("project.merge")}</span>
+      {mode && <MergeModeChoice mode={mode} onChange={(mergeMode) => void save({ mergeMode })} />}
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {
@@ -73,7 +78,7 @@ export function MergePolicySettings({ repo }: { repo: string }) {
         </button>
       </form>
       <p className="text-xs text-muted-foreground">{t("project.mergeWorkHint")}</p>
-      <MainBranchProtection repo={repo} onSaved={setList} />
+      <MainBranchProtection repo={repo} review={mode === "review"} onSaved={setList} />
       {list.length ? (
         <div className="flex flex-wrap gap-1.5">
           {list.map((b) => (

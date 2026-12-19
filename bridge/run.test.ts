@@ -890,6 +890,26 @@ describe("the PR's checks (ADR 0029)", () => {
       expect(w.calls).toEqual(["pr a", "land a"]);
     });
 
+    it("awaiting a review (ADR 0084): no halt after days, asked less and less often, filed once merged", async () => {
+      const { db, a, w } = setup({ wait: true, review: true }, (db, c) => {
+        if (w.clock.now < Date.now() + 3 * 86_400_000) return;
+        db.recordRunEvent(c.id, "run.merge", { runId: c.runId!, merged: true, reason: "approved" });
+        db.recordEvent(c.id, "card.pr_merged", {});
+      });
+      w.clock.now = Date.now();
+      await tick(w);
+      await tick(w);
+      w.clock.now += 86_400_000;
+      await tick(w);
+      w.clock.now += 20 * 60_000; // past LAND_EVERY_MS, short of the 30 min ceiling
+      await tick(w);
+      expect(w.calls).toEqual(["pr a", "land a"]);
+      expect(events(db, a, "run.halted")).toHaveLength(0);
+      w.clock.now += 3 * 86_400_000;
+      await tick(w);
+      expect(w.calls).toEqual(["pr a", "land a", "land a", "done a"]);
+    });
+
     it("a red check goes back to the worker with its name and log, as a round", async () => {
       const { db, a, w } = setup({ ci: { name: "typecheck", log: "TS2554 boom" } });
       await tick(w);

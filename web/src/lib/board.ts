@@ -1107,6 +1107,8 @@ export interface KeptMcp {
 export interface MergePolicy {
   protectedBranches: string[];
   workBranch: string | null;
+  /** `review`: the board merges only once another account approved the PR (ADR 0084). Absent on an older bridge. */
+  mergeMode?: "auto" | "review";
 }
 /** « Protect the main branch » (ADR 0083). `main` null: GitHub did not say; `choice` null: never chosen. */
 export interface MainBranch {
@@ -1650,6 +1652,8 @@ export interface Lot {
   prUrl?: string | null;
   /** Launched and halted: why (the newest halt still holding). Null while it runs. Absent on an older bridge. */
   halted?: string | null;
+  /** Only a review is left to wait for (ADR 0084): neither running nor blocked. Absent on an older bridge. */
+  awaitingReview?: boolean;
   /** Card pairs that may run together and cite the same file in their spec — a warning, never a block. Absent on an older bridge. */
   overlaps?: { cardIds: [string, string]; files: string[] }[];
   /** Shared board only (ADR 0048 §7): who created it and on which pair — only that pair launches and resumes it. */

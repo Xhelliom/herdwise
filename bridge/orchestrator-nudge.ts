@@ -17,6 +17,7 @@ import { consumedLine } from "./cost.ts";
 import { weekPercent } from "./goal-routes.ts";
 import { usageTracker } from "./usage.ts";
 import { LATE_COMMITS } from "./late-commits.ts";
+import { busyLots } from "./review-gate.ts";
 import type { AuditEntry } from "./audit.ts";
 
 const FILED = new Set<string>(["done", "archived"]);
@@ -147,7 +148,7 @@ export function gestureLine(db: BoardDb, e: AuditEntry): { repoPath: string; tex
   if (verb && repoPath) {
     const g = db.getGoal(str("goalId") ?? "");
     // An objective started with no lot running already wakes it (messageFor, goal.created/goal.resumed): said once.
-    const woken = (e.action === "goal.create" || e.action === "goal.activate" || e.action === "goal.resume") && g?.status === "active" && !db.listOpenRuns().some((r) => r.repoPath === repoPath);
+    const woken = (e.action === "goal.create" || e.action === "goal.activate" || e.action === "goal.resume") && g?.status === "active" && busyLots(db, repoPath).length === 0;
     if (woken) return null;
     const which = g ? `l'objectif${g.status === "queued" ? " suivant" : ""} « ${g.text} »` : "l'objectif suivant";
     const comment = str("comment");
@@ -274,7 +275,7 @@ export class OrchestratorNudger {
       // The operator set the objective, or took it back (a refused claim, after a pause): with no lot of
       // the repo running, no end of lot would wake the orchestrator. One running: its end will.
       const g = (p as { goalId?: string }).goalId ? this.db.getGoal((p as { goalId: string }).goalId) : null;
-      if (!g || g.status !== "active" || this.db.listOpenRuns().some((r) => r.repoPath === g.repoPath)) return null;
+      if (!g || g.status !== "active" || busyLots(this.db, g.repoPath).length) return null;
       const c = (p as { comment?: string | null }).comment;
       const head =
         e.type === "goal.created"

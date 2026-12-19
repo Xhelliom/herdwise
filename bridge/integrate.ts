@@ -66,6 +66,7 @@ import {
 } from "./git.ts";
 import type { Mux } from "./mux/mux.ts";
 import type { MergePlan } from "./merge-plan.ts";
+import { reviewOf } from "./review-gate.ts";
 
 export type IntegrateError =
   | { kind: "refused"; message: string }
@@ -445,7 +446,8 @@ export async function landPr(
   gate: MergeGate | undefined,
   gh: GitRunner = runGh,
 ): Promise<void> {
-  if (await armAutoMerge(db, cardId, repoPath, branch, gh, gate?.ok === true, gate?.merge)) return;
+  // After review (ADR 0084): GitHub would merge on green with nobody having approved — never armed.
+  if (db.repoMergeMode(repoPath) !== "review" && (await armAutoMerge(db, cardId, repoPath, branch, gh, gate?.ok === true, gate?.merge))) return;
   await mergeWhenReady(db, cardId, repoPath, branch, gate, gh);
 }
 
@@ -456,7 +458,8 @@ export async function landPr(
  *   - `{ wait: true }`, ONCE — GitHub has not answered yet: mergeability `UNKNOWN`, checks running,
  *     no check registered within {@link CHECKS_GRACE_MS} of the last push, or GitHub unreadable fewer
  *     than {@link MAX_UNREADABLE} times in a row (ADR 0036). No timer, no loop here: the caller's next
- *     tick asks again;
+ *     tick asks again. On a repo set to merge after review, `{ wait, review }` until another account has
+ *     approved the last commit (ADR 0084): no ceiling, and journaled again only when what it waits on changes;
  *   - a skip with its reason: red gate, red check (`ci`, for the worker), conflict (`conflict`), a PR
  *     closed, GitHub unreadable {@link MAX_UNREADABLE} times in a row, the merge refused. The caller
  *     decides; nothing here files a card.
@@ -475,9 +478,13 @@ export async function mergeWhenReady(
 ): Promise<void> {
   const runId = gate?.runId ?? "";
   const skip = (reason: string, extra: object = {}) => db.recordRunEvent(cardId, "run.merge", { runId, merged: false, reason, ...extra });
+  const last = db.listEvents(cardId, 50).find((e) => e.type === "run.merge" && (e.payload as { runId?: string }).runId === runId);
+  const said = last?.payload as { wait?: boolean; review?: boolean; reason?: string } | undefined;
+  const waitReview = (reason: string) => {
+    if (!said?.review || said.reason !== reason) skip(reason, { wait: true, review: true });
+  };
   const wait = (reason: string) => {
-    const last = db.listEvents(cardId, 50).find((e) => e.type === "run.merge" && (e.payload as { runId?: string }).runId === runId);
-    if (!(last?.payload as { wait?: boolean } | undefined)?.wait) return skip(reason, { wait: true });
+    if (!said?.wait || said.review) return skip(reason, { wait: true });
     if (now() - last!.ts > MAX_WAIT_MS) skip(`${reason.replace(/ — (waiting|asking again)$/, "")} for ${Math.round((now() - last!.ts) / 3_600_000)} h — not merging`);
   };
   // Consecutive: any ask that does not end unreadable clears the count.
@@ -485,6 +492,8 @@ export async function mergeWhenReady(
   const failures = unreadable.get(key) ?? 0;
   unreadable.delete(key);
   const unread = (what: string) => {
+    // A review takes days: the network going away meanwhile changes nothing to it.
+    if (said?.review) return;
     if (failures + 1 >= MAX_UNREADABLE) return skip(`could not read ${what} from GitHub ${failures + 1} times in a row — not merging`);
     unreadable.set(key, failures + 1);
     wait(`could not read ${what} from GitHub — asking again`);
@@ -498,8 +507,10 @@ export async function mergeWhenReady(
   const shielded = protectedRefusal(await guardedBranches(db, repoPath, gh), pr.base);
   if (shielded) return skip(shielded);
   if (pr.conflicting) return skip("the PR has a conflict — not merging", { conflict: true });
+  const review = db.repoMergeMode(repoPath) === "review" ? await reviewOf(repoPath, branch, gh) : undefined;
+  if (review === null) return unread("the PR's reviews");
   // GitHub computes mergeability lazily — `UNKNOWN` for a while after `pr create` or a push.
-  if (!pr.mergeable) return wait("GitHub has not worked out mergeability yet — waiting");
+  if (!pr.mergeable && review?.approved !== false) return wait("GitHub has not worked out mergeability yet — waiting");
   // A `business` card's deliverable is a document: no CI is required of it, so the board does not wait on one.
   const noCi = db.getCard(cardId)?.category === "business";
   const checks: Checks | null = noCi ? { state: "none" } : await checksOf(repoPath, branch, gh);
@@ -508,6 +519,8 @@ export async function mergeWhenReady(
     const log = await failedLog(repoPath, checks.detailsUrl, gh);
     return skip(`the check ${checks.name} failed — not merging`, { ci: { name: checks.name, log } });
   }
+  // After the red check, which is the worker's to fix while the reviewer reads.
+  if (review?.approved === false) return waitReview(review.why);
   if (checks.state === "pending") return wait("the PR's checks are still running — waiting");
   // Right after `pr create` — or a push to it — the rollup is empty before GitHub registers the checks
   // of the new head. Read against the last push, not the repo's workflow files (ADR 0036): a
@@ -515,11 +528,14 @@ export async function mergeWhenReady(
   if (!noCi && checks.state === "none" && now() - lastPushOf(db, cardId, pr) < CHECKS_GRACE_MS) {
     return wait("GitHub has registered no check on this PR yet — waiting");
   }
-  let r = await enableAutoMerge(repoPath, branch, gh, [], gate.merge?.mode, gate.merge);
+  // What was approved, and nothing pushed since it was read.
+  const flags = review ? ["--match-head-commit", review.head] : [];
+  let r = await enableAutoMerge(repoPath, branch, gh, flags, gate.merge?.mode, gate.merge);
   if (!r.ok && classifyMergeRefusal(r.error) === "race") {
     await new Promise((done) => setTimeout(done, RACE_RETRY_MS));
-    r = await enableAutoMerge(repoPath, branch, gh, [], gate.merge?.mode, gate.merge);
+    r = await enableAutoMerge(repoPath, branch, gh, flags, gate.merge?.mode, gate.merge);
   }
+  if (!r.ok && review && /head branch was modified/i.test(r.error)) return waitReview(`commits were pushed after ${review.by} approved — waiting for a review`);
   const refusal = r.ok ? null : classifyMergeRefusal(r.error);
   if (refusal === "conflict") return skip(`merge refused: ${(r as { error: string }).error}`, { conflict: true });
   if (refusal === "behind") {
@@ -533,7 +549,7 @@ export async function mergeWhenReady(
   db.recordRunEvent(cardId, "run.merge", {
     runId,
     merged: r.ok,
-    reason: r.ok ? `lead validated, ${gate.why}, no conflict, ${noCi ? "no CI required (business card)" : checks.state === "green" ? "checks green" : "no checks"}; auto-merge unavailable, the board merged it` : `merge refused: ${r.error}`,
+    reason: r.ok ? `lead validated, ${gate.why}, ${review ? `approved by ${review.by}, ` : ""}no conflict, ${noCi ? "no CI required (business card)" : checks.state === "green" ? "checks green" : "no checks"}; ${review ? "the board merged it" : "auto-merge unavailable, the board merged it"}` : `merge refused: ${r.error}`,
   });
   // The board knows it merged: take the PR off Open PRs now, instead of waiting for a Check tap.
   if (r.ok) notePrMerged(db, cardId, { url: pr.url });

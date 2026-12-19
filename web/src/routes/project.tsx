@@ -259,8 +259,8 @@ export function ProjectRoute() {
   const haltedIds = new Set(halted.map((pl) => pl.lot.id));
   const awaiting = v.awaiting.filter((c) => !c.runId || !haltedIds.has(c.runId));
   const ripe = sections.filter(toValidate);
-  // Nothing runs and nothing is halted: the phase's next lot is what waits for the operator's go.
-  const ready = running.length === 0 && halted.length === 0 ? nextLot(sections, live, loose) : null;
+  // Nothing runs (a lot awaiting a review does not) and nothing is halted: the phase's next lot is what waits for the operator's go.
+  const ready = running.every((l) => l.lot.awaitingReview) && halted.length === 0 ? nextLot(sections, live, loose) : null;
   const waits = halted.length + awaiting.length + ripe.length + (ready ? 1 : 0);
   const sentence = (reason: string) => {
     const s = haltSentence(reason);

@@ -56,6 +56,27 @@ const runIdOf = (db: BoardDb, cardId: string) => followRunId(db.listEvents(cardI
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("PR & done follows the PR to its merge (ADR 0035)", () => {
+  it("awaiting a review, asks slower and slower but keeps asking — it is not a stop", async () => {
+    const { w, make } = world((db, c, gate) => {
+      if (w.lands === 1) db.recordRunEvent(c.id, "run.merge", { runId: gate.runId, merged: false, reason: "review", wait: true, review: true });
+    });
+    const f = make();
+    f.update(snap);
+    await settle();
+    w.clock = 86_400_000;
+    f.update(snap);
+    await settle();
+    expect(w.lands).toBe(2);
+    w.clock += 29 * 60_000;
+    f.update(snap);
+    await settle();
+    expect(w.lands).toBe(2);
+    w.clock += 60_000;
+    f.update(snap);
+    await settle();
+    expect(w.lands).toBe(3);
+  });
+
   it("waits while checks run, merges on green, then files the card", async () => {
     let green = false;
     const { w, make } = world((db, c, gate) => {
