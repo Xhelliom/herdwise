@@ -67,7 +67,7 @@ export function CardJournal({
             <EditEntry key={r.id} event={r} ids={ids} onRestore={() => onRestore(r.id)} />
           ) : (
             <JournalRow key={r.id} ts={r.ts} icon={<EventIcon type={r.type} />}>
-              {describeEvent(r)}
+              {describeEvent(r, ids)}
               <LeadPaneLink event={r} />
             </JournalRow>
           ),
@@ -323,7 +323,7 @@ function leadDecision(p: Record<string, unknown>): string {
  * rather than hiding an event nobody has written a sentence for yet — a journal with holes in it is
  * worse than one with a bit of jargon.
  */
-export function describeEvent(event: BoardEvent): string {
+export function describeEvent(event: BoardEvent, ids?: RepoIdentities): string {
   const p = (event.payload ?? {}) as Record<string, unknown>;
   const reason = () => String(p.reason ?? t("journal.noReason"));
   switch (event.type) {
@@ -338,6 +338,16 @@ export function describeEvent(event: BoardEvent): string {
     case "card.prompted":
       if (p.command) return t("journal.ran", { command: String(p.command) });
       return p.followUp ? t("journal.followUp") : t("journal.specSent");
+    case "card.review_requested":
+      return p.to ? t("journal.reviewRequested", { who: personName(String(p.to), ids) }) : t("journal.reviewRequestedAny");
+    case "card.review_done":
+      return t("journal.reviewDone");
+    case "card.review_named":
+      return t("journal.reviewNamed");
+    case "card.review_sent":
+      return t("journal.reviewSent", { who: String(p.by) });
+    case "card.review_unsent":
+      return t("journal.reviewUnsent", { reason: reason() });
     case "card.operator_said":
       return t("journal.operatorSaid", { text: String(p.text ?? "").slice(0, 120) });
     case "card.held":

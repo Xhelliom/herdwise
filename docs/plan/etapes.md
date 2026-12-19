@@ -690,9 +690,9 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   - [x] Projets déjà partagés inchangés à la mise à jour
   - [x] Avertissement si GitHub ne protège pas la branche
 
-### Lot — Équipe · fusion après relecture (planned, one at a time)
+### Lot — Équipe · fusion après relecture (launched, one at a time)
 
-- **Demander la relecture à un membre du projet** — backlog
+- **Demander la relecture à un membre du projet** — done
   - after: Relire une PR depuis l app : approuver ou demander une modification
 
   Au lancement d un lot ou sur une PR ouverte d un projet en mode relecture, choisir un relecteur parmi les membres, ou « n importe quel autre membre » (défaut).
@@ -701,10 +701,10 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Choisir un relecteur au lancement d un lot ou sur la PR
-  - [ ] Le relecteur voit la demande dans son app, elle disparaît une fois relue
-  - [ ] Sans identifiant GitHub, la demande marche quand même dans le board
-- **Relire une PR depuis l app : approuver ou demander une modification** — backlog
+  - [x] Choisir un relecteur au lancement d un lot ou sur la PR
+  - [x] Le relecteur voit la demande dans son app, elle disparaît une fois relue
+  - [x] Sans identifiant GitHub, la demande marche quand même dans le board
+- **Relire une PR depuis l app : approuver ou demander une modification** — done
   - after: Fusion après relecture : le board attend l accord d un collègue
 
   Sur l écran d une PR (bridge/pr-detail.ts et son écran web), deux boutons : « Approuver » et « Demander une modification » avec un texte, par gh pr review dans bridge/git.ts (ADR 0072). Refusés à tout pane : un agent n approuve jamais. Sur sa propre PR, les boutons sont remplacés par une phrase qui explique pourquoi.
@@ -712,10 +712,10 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Approuver et demander une modification depuis le téléphone
-  - [ ] Le texte arrive à l agent de la carte, une seule fois
-  - [ ] Refusé à un agent et sur sa propre PR
-- **Fusion après relecture : le board attend l accord d un collègue** — backlog
+  - [x] Approuver et demander une modification depuis le téléphone
+  - [x] Le texte arrive à l agent de la carte, une seule fois
+  - [x] Refusé à un agent et sur sa propre PR
+- **Fusion après relecture : le board attend l accord d un collègue** — done
   - after: Préparer la PR de mise en prod, avec la liste de ce qui part
 
   Aujourd hui le board fusionne dès que la CI est verte. Voulu : un réglage par projet, « Fusion : automatique | après relecture » (repo_pref.merge_mode, défaut automatique, comportement actuel inchangé).
@@ -726,8 +726,8 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Mode automatique inchangé
-  - [ ] Pas de fusion sans l accord d un autre compte
-  - [ ] L attente ne bloque ni ne consomme une place de lot
-  - [ ] Une personne seule peut toujours fusionner à la main
-  - [ ] ADR écrite
+  - [x] Mode automatique inchangé
+  - [x] Pas de fusion sans l accord d un autre compte
+  - [x] L attente ne bloque ni ne consomme une place de lot
+  - [x] Une personne seule peut toujours fusionner à la main
+  - [x] ADR écrite

@@ -39,6 +39,7 @@ import { RESUMED_EVENT } from "./resume-lost.ts";
 import { COMMENT_EVENT, lastReadOf, mentionedBy } from "./comments.ts";
 import { PROJECT_COMMENT_EVENT } from "./db.ts";
 import { localPart, type PersonName } from "./people.ts";
+import { pendingFor, pendingRequest, REVIEW_REQUESTED } from "./review-request.ts";
 
 /** How long an agent's note stays on the phone at most. ponytail: one fixed value — the bell keeps
  *  the note after it, so this is only how long it may occupy the herd's slot (ADR 0019). */
@@ -308,6 +309,8 @@ export class BoardNotifier {
         if (this.alerts && e.cardId?.startsWith("repo:")) this.projectMention(e.cardId, e.payload);
         continue;
       }
+      // A review is asked of this pair once the request and the PR are both there, whichever came last.
+      if (this.alerts && e.cardId && (e.type === REVIEW_REQUESTED || e.type === "card.pr_opened" || e.type === "card.pr_updated")) this.reviewAsked(e.cardId);
       const said = tell(e);
       const alarmed = this.alerts ? alarm(e) : null;
       // The one fact here about no card: the coordinator journals it with a null card id (run.ts).
@@ -481,6 +484,30 @@ export class BoardNotifier {
   }
 
   /**
+   * A review asked of this pair (review-request.ts). It retracts once the PR is reviewed, merged or closed.
+   * Keyed by PR: a lot's cards share one, and ring once.
+   */
+  private reviewAsked(cardId: string): void {
+    const card = this.db.getCard(cardId);
+    if (!card?.repoPath) return;
+    const pending = () => pendingRequest(this.db.listEvents(cardId, 10_000));
+    const p = pending();
+    const ids = this.db.identities?.()[card.repoPath];
+    if (!p || !pendingFor(p, ids?.me, (e) => ids?.names[e]?.email ?? e)) return;
+    const key = `review:${p.url}`;
+    if (this.armed.has(key)) return;
+    this.armed.set(key, { mark: "pending", read: () => (pending() ? "pending" : null) });
+    this.alerts!.arm(key, {
+      cwd: card.repoPath,
+      status: "note",
+      cardId: card.id,
+      cardTitle: card.title,
+      cardStatus: card.status,
+      fact: { kind: "reviewRequested", who: p.by ? (ids?.names[p.by]?.name ?? localPart(p.by)) : "?" },
+    });
+  }
+
+  /**
    * `run.finished` (ADR 0071): the board says how the lot ended, one bell entry per lot. A card left
    * blocked rings at once. Otherwise the lot waits for {@link flushPoints}; while another lot still runs on
    * the repo, it reaches the bell alone.
@@ -511,13 +538,13 @@ export class BoardNotifier {
     }
   }
 
-  /** Whether a lot of this pair still works on the repo. A halted one does not: it waits on the operator. */
+  /** Whether a lot of this pair still works on the repo. One halted, or awaiting a review, does not: it waits on a person. */
   private running(repo: string): boolean {
     return this.db.listOpenRuns().some(
       (r) =>
         r.repoPath === repo &&
         this.db.ownsRun(r) &&
-        runState(r, this.db.runMembers(r.id).map((card) => ({ card, events: this.db.listEvents(card.id, 200) }))) !== "halted",
+        !["halted", "review"].includes(runState(r, this.db.runMembers(r.id).map((card) => ({ card, events: this.db.listEvents(card.id, 200) })))),
     );
   }
 

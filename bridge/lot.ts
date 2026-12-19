@@ -8,6 +8,7 @@
 
 import { boardBranchPrefix } from "./config.ts";
 import { doneOutsideLot, type BoardDb, type Card, type Run } from "./db.ts";
+import { awaitsReview, lotAwaitsReview } from "./review-gate.ts";
 import { haltReason, haltedCount } from "./run.ts";
 import { lotOverlaps } from "./lot-overlap.ts";
 import { humanMessage } from "./merge-plan.ts";
@@ -198,8 +199,10 @@ export function lotView(db: Pick<BoardDb, "runMembers" | "runFinishedAt" | "list
   const haltedCards = journals ? haltedCount(run, journals) : 0;
   // Counted here, not on the client: the home's summary card list keeps only a few done cards per repo.
   const done = members.filter((c) => c.status === "done").length;
-  const blocked = members.filter((c) => c.status === "blocked" || c.status === "orphaned").length;
+  // Awaiting a review, a card whose pane is gone needs nobody here (ADR 0084).
+  const awaitingReview = !!journals && lotAwaitsReview(run, journals);
+  const blocked = members.filter((c) => c.status === "blocked" || (c.status === "orphaned" && !awaitsReview(db.listEvents(c.id, 200)))).length;
   // Cards that may run together and cite the same file: a warning beside the lot, never a block.
   const overlaps = finished ? [] : lotOverlaps(run, members);
-  return { ...run, cardIds: members.map((c) => c.id), finished, finishedAt, doneOutside, done, blocked, prUrl, halted, haltedCards, overlaps };
+  return { ...run, cardIds: members.map((c) => c.id), finished, finishedAt, doneOutside, done, blocked, prUrl, halted, haltedCards, awaitingReview, overlaps };
 }

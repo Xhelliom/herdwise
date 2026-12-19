@@ -9,6 +9,7 @@ import { humanMessage } from "./merge-plan.ts";
 import type { Mux } from "./mux/mux.ts";
 import { askEvery, mergeWhenReady, notePrOutcome, prStatusFor, type MergeGate } from "./integrate.ts";
 import { exclusive, integrating } from "./integration-lock.ts";
+import { reviewWait } from "./review-gate.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { fileAsDone } from "./wrapup.ts";
 
@@ -70,8 +71,9 @@ export class PrFollower {
       if (asked !== undefined && this.now() - asked < FOLLOW_EVERY_MS) continue;
       // A stopped follow (red check, conflict…) is only watched for a merge by hand: slower and slower
       // while its PR stays open (ADR 0036), never a `gh pr view` every 30 s for days.
-      const stop = this.stoppedAt(cardId, followRunId(followId));
-      if (asked !== undefined && stop !== null && this.now() - asked < askEvery(this.now() - stop)) continue;
+      // So is one awaiting a review (ADR 0084), which still merges.
+      const slow = this.stoppedAt(cardId, followRunId(followId)) ?? reviewWait(this.db.listEvents(cardId, 200))?.ts ?? null;
+      if (asked !== undefined && slow !== null && this.now() - asked < askEvery(this.now() - slow)) continue;
       this.asked.set(cardId, this.now());
       this.busy.add(cardId);
       void this.tick(card, followRunId(followId))

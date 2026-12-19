@@ -8,7 +8,7 @@ import { setStatus } from "@/lib/status";
 export const MAIN_BRANCH_CHANGED = "herdwise:main-branch";
 
 /** The box, its sentence in both states, and the warning when GitHub itself lets anyone push there. */
-export function MainBranchCheck({ info, checked, disabled, onChange }: { info: MainBranch; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+export function MainBranchCheck({ info, checked, disabled, review, onChange }: { info: MainBranch; checked: boolean; /** The repo merges after review (ADR 0084). */ review?: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   const t = useT();
   const name = info.main ?? t("project.mainUnknownName");
   return (
@@ -20,7 +20,7 @@ export function MainBranchCheck({ info, checked, disabled, onChange }: { info: M
       <p className="text-xs text-muted-foreground">
         {!info.main
           ? t(checked ? "project.mainUnreadOn" : "project.mainUnreadOff")
-          : t(checked ? "project.mainOn" : "project.mainOff", { branch: info.main })}
+          : t(checked ? "project.mainOn" : review ? "project.mainOffReview" : "project.mainOff", { branch: info.main })}
       </p>
       {info.main && info.githubProtected === false && (
         <p className="rounded-sm border border-status-blocked/40 bg-status-blocked/10 p-2 text-xs">{t("project.mainOpen", { branch: info.main })}</p>
@@ -30,7 +30,7 @@ export function MainBranchCheck({ info, checked, disabled, onChange }: { info: M
 }
 
 // ADR 0083. The operator's setting alone — the bridge refuses this write from an agent pane.
-export function MainBranchProtection({ repo, onSaved }: { repo: string; onSaved: (protectedBranches: string[]) => void }) {
+export function MainBranchProtection({ repo, review, onSaved }: { repo: string; review?: boolean; onSaved: (protectedBranches: string[]) => void }) {
   const t = useT();
   const [info, setInfo] = useState<MainBranch | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,5 +66,5 @@ export function MainBranchProtection({ repo, onSaved }: { repo: string; onSaved:
     }
   }
 
-  return <MainBranchCheck info={info} checked={info.protect} disabled={busy} onChange={(on) => void save(on)} />;
+  return <MainBranchCheck info={info} checked={info.protect} review={review} disabled={busy} onChange={(on) => void save(on)} />;
 }

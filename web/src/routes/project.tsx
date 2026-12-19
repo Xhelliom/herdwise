@@ -15,6 +15,7 @@ import { usePanelWidth } from "@/hooks/use-panel-width";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { OrchestratorPanel, OrchestratorSheet } from "@/components/orchestrator-panel";
 import { ScopeCost } from "@/components/scope-cost";
+import { ReviewsAsked } from "@/components/review-request";
 import { PromoteButton } from "@/components/promote-button";
 import { ProjectOpen } from "@/components/project-open";
 import { MigrateAllHc } from "@/components/migrate-hc-button";
@@ -259,8 +260,8 @@ export function ProjectRoute() {
   const haltedIds = new Set(halted.map((pl) => pl.lot.id));
   const awaiting = v.awaiting.filter((c) => !c.runId || !haltedIds.has(c.runId));
   const ripe = sections.filter(toValidate);
-  // Nothing runs and nothing is halted: the phase's next lot is what waits for the operator's go.
-  const ready = running.length === 0 && halted.length === 0 ? nextLot(sections, live, loose) : null;
+  // Nothing runs (a lot awaiting a review does not) and nothing is halted: the phase's next lot is what waits for the operator's go.
+  const ready = running.every((l) => l.lot.awaitingReview) && halted.length === 0 ? nextLot(sections, live, loose) : null;
   const waits = halted.length + awaiting.length + ripe.length + (ready ? 1 : 0);
   const sentence = (reason: string) => {
     const s = haltSentence(reason);
@@ -560,6 +561,7 @@ export function ProjectRoute() {
             {repo && <ProjectShowcase repo={repo} />}
             {repo && <ScopeCost repo={repo} className="-my-2 px-1" />}
             {repo && <PromoteButton repo={repo} />}
+            {repo && <ReviewsAsked repo={repo} />}
             <PhaseStrip
               closed={v.closed}
               currents={currents}

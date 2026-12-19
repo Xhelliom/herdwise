@@ -7,6 +7,7 @@ import { doneOutsideLot, MAX_ROUNDS_LIMIT, type BoardDb, type Run } from "./db.t
 import { goalBound } from "./goal-routes.ts";
 import { openGoalOf } from "./goal-mode.ts";
 import { sharedFile } from "./lot-overlap.ts";
+import { busyLots } from "./review-gate.ts";
 
 export const MAX_CHAIN_LIMIT = 1000;
 
@@ -22,13 +23,15 @@ export const isMaxLots = (v: unknown): v is number => v !== null && isMaxChain(v
 /**
  * ADR 0063: may the orchestrator open `run` beside the repo's open lots? Not at the operator's
  * `maxLots`, nor when one of its cards cites a file a card of an open lot already cites — their PRs
- * would conflict. Null: it may; else why not, naming the bound or the file.
+ * would conflict. A lot that only awaits a review holds no place (ADR 0084), but its files still count.
+ * Null: it may; else why not, naming the bound or the file.
  */
 export function lotsRefusal(db: BoardDb, run: Run): string | null {
   const open = db.listOpenRuns().filter((r) => r.repoPath === run.repoPath && r.id !== run.id);
   const max = db.autonomyOf(run.repoPath).maxLots;
-  if (open.length >= max)
-    return max === 1 ? "un lot du dépôt est encore ouvert" : `${open.length} lots du dépôt sont ouverts — la borne « Lots en parallèle » (${max}) est atteinte`;
+  const busy = busyLots(db, run.repoPath).filter((r) => r.id !== run.id).length;
+  if (busy >= max)
+    return max === 1 ? "un lot du dépôt est encore ouvert" : `${busy} lots du dépôt sont ouverts — la borne « Lots en parallèle » (${max}) est atteinte`;
   const f = sharedFile(db.runMembers(run.id), open.flatMap((r) => db.runMembers(r.id)));
   return f ? `le fichier ${f} est déjà cité par une carte d'un lot ouvert — lance ce lot après lui, ou laisse l'opérateur le lancer` : null;
 }

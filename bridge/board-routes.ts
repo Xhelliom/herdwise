@@ -124,6 +124,8 @@ import { prResolvePorts, resolvePrConflict } from "./pr-resolve.ts";
 import { providersUsage, usageTracker } from "./usage.ts";
 import { fileAsDone } from "./wrapup.ts";
 import { prDetail, prRerun, prUpdateBranch } from "./pr-detail.ts";
+import { submitReview } from "./pr-review.ts";
+import { handleReviewRequestRoute } from "./review-request.ts";
 import { forgetPrRead, notePrOutcome, openPrs, prGesture } from "./prs.ts";
 import { listRepos, scanRootsFor, withDefaultBaseRef, withDefaultBranches } from "./repos.ts";
 import { handleShareRoute, journalStatus, readOnlyRefusal } from "./journal-sync.ts";
@@ -179,6 +181,7 @@ const BOARD_PRS_GESTURE = /^\/api\/board\/prs\/(merge|close)$/;
 const BOARD_PR_UPDATE = /^\/api\/board\/prs\/([^/]+)\/update-branch$/;
 const BOARD_PR_RESOLVE = /^\/api\/board\/prs\/([^/]+)\/resolve$/;
 const BOARD_PR_RERUN = /^\/api\/board\/prs\/([^/]+)\/rerun$/;
+const BOARD_PR_REVIEW = /^\/api\/board\/prs\/([^/]+)\/review$/;
 const BOARD_PR_SHEET = /^\/api\/board\/prs\/([^/]+)$/;
 
 /** `/api/backup` — the whole durable state as one JSON document (see backup.ts). */
@@ -503,6 +506,8 @@ async function route(
   if (migrated) return migrated;
   const comments = await handleCommentRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
   if (comments) return comments;
+  const reviewRequest = await handleReviewRequestRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
+  if (reviewRequest) return reviewRequest;
   const threadImages = await handleThreadImageRoute(pathname, req, ctx);
   if (threadImages) return threadImages;
   const goals = await handleGoalRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
@@ -715,7 +720,7 @@ async function route(
       if (denied) return denied;
       const repo = new URL(req.url).searchParams.get("repo");
       if (!repo) return ctx.text("repo required", 400);
-      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo) });
+      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo), mergeMode: ctx.db.repoMergeMode(repo) });
     }
     if (req.method !== "POST") return ctx.text("method not allowed", 405);
     if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the merge policy is the operator's setting — an agent pane may not change them", 403);
@@ -727,16 +732,18 @@ async function route(
     } catch {
       return ctx.text("bad body", 400);
     }
-    const { path, protectedBranches, workBranch } = (body ?? {}) as { path?: unknown; protectedBranches?: unknown; workBranch?: unknown };
+    const { path, protectedBranches, workBranch, mergeMode } = (body ?? {}) as { path?: unknown; protectedBranches?: unknown; workBranch?: unknown; mergeMode?: unknown };
     if (typeof path !== "string" || path.trim() === "") return ctx.text("path required", 400);
     // Either field alone: one left out is left as it was.
-    if (protectedBranches === undefined && workBranch === undefined) return ctx.text("protectedBranches or workBranch required", 400);
+    if (protectedBranches === undefined && workBranch === undefined && mergeMode === undefined) return ctx.text("protectedBranches, workBranch or mergeMode required", 400);
+    if (mergeMode !== undefined && mergeMode !== "auto" && mergeMode !== "review") return ctx.text('mergeMode must be "auto" or "review"', 400);
     if (protectedBranches !== undefined && !(Array.isArray(protectedBranches) && protectedBranches.every((b) => typeof b === "string"))) return ctx.text("protectedBranches must be a list of branch names", 400);
     if (workBranch !== undefined && workBranch !== null && (typeof workBranch !== "string" || workBranch.trim().startsWith("-"))) return ctx.text("workBranch must be a branch name, or null", 400);
     const repo = path.trim();
     if (protectedBranches !== undefined) ctx.db.setRepoProtectedBranches(repo, protectedBranches as string[]);
     if (workBranch !== undefined) ctx.db.setRepoWorkBranch(repo, workBranch as string | null);
-    const saved = { protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo) };
+    if (mergeMode !== undefined) ctx.db.setRepoMergeMode(repo, mergeMode);
+    const saved = { protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo), mergeMode: ctx.db.repoMergeMode(repo) };
     ctx.audit.record({ action: "repo.merge_policy", session: ctx.session, device: ctx.device, detail: { path: repo, ...saved } });
     return ctx.json({ ok: true, ...saved });
   }
@@ -958,6 +965,26 @@ async function route(
     const r = held.value;
     ctx.audit.record({ action: "pr.resolve", session: ctx.session, device: ctx.device, detail: { path: repo, number: n, ok: r.ok, ...(r.ok ? { cardId: r.card.id } : {}) } });
     return r.ok ? ctx.json({ ok: true, card: r.card }) : ctx.json({ error: r.error }, r.status);
+  }
+
+  // « Approve » / « Request changes » (pr-review.ts): a person's review, never a pane's.
+  const prReviewMatch = BOARD_PR_REVIEW.exec(pathname);
+  if (prReviewMatch) {
+    if (req.method !== "POST") return ctx.text("method not allowed", 405);
+    if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("reviewing a PR is the operator's gesture — an agent never approves", 403);
+    const denied = ctx.guard("write");
+    if (denied) return denied;
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return ctx.text("bad body", 400);
+    }
+    const { repo, action, text } = (body ?? {}) as { repo?: unknown; action?: unknown; text?: unknown };
+    if (typeof repo !== "string") return ctx.text("repo required", 400);
+    const r = await submitReview(ctx.db, repo, decodeURIComponent(prReviewMatch[1]!), { action, text });
+    ctx.audit.record({ action: "pr.review", session: ctx.session, device: ctx.device, detail: { path: repo, number: prReviewMatch[1], review: action, ok: r.ok } });
+    return r.ok ? ctx.json({ ok: true, delivery: r.delivery }) : ctx.json({ error: r.error }, r.status);
   }
 
   // Bring a PR's branch up to its base: the operator's tap, never a pane's.
@@ -1997,6 +2024,10 @@ async function route(
     const rawMode = (body as { mode?: unknown }).mode;
     if (rawMode !== undefined && !(MERGE_MODES as readonly unknown[]).includes(rawMode)) return text("bad merge mode", 400);
     const mode = rawMode as MergeMode | undefined;
+
+    // ADR 0084: after review, only a person merges without another account's approval — by hand, their own reading.
+    if (what === "merge" && req.headers.get(PANE_HEADER)?.trim() && db.repoMergeMode(card.repoPath) === "review")
+      return text("this project merges after review — an agent pane may not merge a card; open its PR, the board merges it once another account approved it", 403);
 
     // A worker mid-turn (incident cimaise 08/11): merged now, what it commits next reaches nothing.
     if (what === "merge" || (what === "pr" && andDone)) {

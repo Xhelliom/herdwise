@@ -1616,6 +1616,37 @@ export async function updatePrBranch(repoPath: string, number: number, rebase: b
   }
 }
 
+/** The `gh` account this repo is read with; null when it cannot be told. */
+export async function viewerLogin(repoPath: string, gh: GitRunner = runGh): Promise<string | null> {
+  try {
+    const r = await gh(["api", "user", "--jq", ".login"], repoPath);
+    return r.ok ? r.stdout.trim() || null : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `gh pr review <n>` — the operator's tap, nothing else calls it. `number` is a validated integer; the text is one argv element. */
+export async function prReview(repoPath: string, number: number, action: "approve" | "request_changes", text: string, gh: GitRunner = runGh): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const r = await gh(["pr", "review", String(number), action === "approve" ? "--approve" : "--request-changes", ...(text ? ["--body", text] : [])], repoPath);
+    return r.ok ? { ok: true } : { ok: false, error: (r.stderr || r.stdout).trim().split("\n").slice(0, 4).join("\n") };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Name a reviewer on a PR — the operator's request, nothing else calls it. `login` comes from people.toml, validated there. */
+export async function addReviewer(repoPath: string, ref: string, login: string, gh: GitRunner = runGh): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!ref || ref.startsWith("-")) return { ok: false, error: `refusing PR ${JSON.stringify(ref)}` };
+  try {
+    const r = await gh(["pr", "edit", ref, "--add-reviewer", login], repoPath);
+    return r.ok ? { ok: true } : { ok: false, error: (r.stderr || r.stdout).trim().split("\n").slice(0, 4).join("\n") };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Retitle a PR by number — the board's rolling `docs(plan)` PR only. */
 export async function editPrTitle(repoPath: string, number: number, title: string, gh: GitRunner = runGh, body?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await gh(["pr", "edit", String(number), "--title", title, ...(body === undefined ? [] : ["--body", body])], repoPath);

@@ -5565,7 +5565,7 @@ describe("protected branches — the operator's setting, and an agent's card can
     expect(store.repoProtectedBranches("/repo")).toEqual([]);
     expect((await post())!.status).toBe(200);
     const got = await handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy?repo=/repo", "GET", undefined, "w1:p2"), routeCtx(store));
-    expect(await got!.json()).toEqual({ protectedBranches: ["master"], workBranch: null });
+    expect(await got!.json()).toEqual({ protectedBranches: ["master"], workBranch: null, mergeMode: "auto" });
     const bad = await handleBoardRoute("/api/repos/merge-policy", req("/api/repos/merge-policy", "POST", { path: "/repo", protectedBranches: "master" }), routeCtx(store));
     expect(bad!.status).toBe(400);
   });

@@ -173,6 +173,7 @@ email = "ana@corp.com"          # the main email: the one `people` lists
 name = "Ana Lima"
 initials = "AL"                 # optional — else computed from the name
 aliases = ["ana@home.net"]      # other git emails of the same person: merged into her
+github = "analima"              # optional — the login a review request names on the PR
 ```
 
 Absent file: nothing changes — every email is named by its local part (`ana@corp.com` → `ana`, `AN`). An entry without `email` is skipped; unparsable TOML counts as absent.
@@ -647,6 +648,8 @@ curl -s "$B/api/board/prs/<number>?repo=<path>"  # one open PR's sheet: title, b
 #   The sheet's `checks`: [{name, state success|failure|pending|skipped|cancelled, startedAt, completedAt, url, runId}].
 #   `behind` (true = behind its base without a conflict) — POST /api/board/prs/<number>/update-branch {"repo","mode"?:"rebase"} runs `gh pr update-branch` (by merge; rebase only if the repo allows it) — the operator's tap, 403 to any pane.
 #   `card.status` — the carrying card's column. POST /api/board/prs/<number>/resolve {"repo"} hands a conflicted PR to an agent: the PR's card (its live agent, else relaunched on its branch), or a new card "Résoudre le conflit de la PR #n" filed ON the PR's own branch and started — the agent merges the base and pushes that same branch. The operator's tap, 403 to any pane; 409 if the PR is not open or not conflicting.
+#   POST /api/board/prs/<number>/review {"repo","action":"approve"|"request_changes","text"?} posts `gh pr review` — the operator's tap, 403 to any pane (an agent never approves), 409 on their own PR (the sheet carries `own`). A change request by another account (owner, member, collaborator), from the app or from GitHub, is typed once to the card's agent, quoted with its author (journal `card.review_sent`).
+#   GET /api/board/review-request?repo= → {review, members:[{email,name,github}], pending:[{cardId,title,url,to,by,forMe}]}. POST /api/board/review-request {"repo","cards":[id],"to":email|null} asks a member (null: any other one) — the operator's tap, 403 to any pane. Journaled `card.review_requested` (shared boards see it); `gh pr edit --add-reviewer` when people.toml gives the member a `github` login; closed by a review, merge or close.
 #   POST /api/board/prs/<number>/rerun {"repo","runId"} re-runs a run's failed jobs — the operator's tap, 403 to any pane.
 curl -s "$B/api/cards/<id>/pr"                # one card's PR: state, mergeable, conflicting (asks GitHub)
 #   GET /api/cards/<id> carries `card.prUrl` (its PR, from the journal; null = none). With one, finish_card
@@ -1053,6 +1056,14 @@ base GitHub announces for the PR. The refusal is one sentence, the PR stays open
 the PR stays allowed. A card you file with a protected `baseRef` gets the work branch (else the default base) instead (journaled
 `card.base_replaced`), and a PATCH aiming a card at one is refused. Do not try `gh pr merge` yourself on such a PR.
 
+A repo may be set to **merge after review** (ADR 0084) — the user's setting, never yours (`POST
+/api/repos/merge-policy` with `{path, mergeMode: "auto"|"review"}` is refused from a pane). Then the board merges a PR
+only once another GitHub account than its author (owner, member or collaborator) approved its last commit, with no
+later change request; a commit pushed after the approval needs a new one. Meanwhile the lot **awaits a review**:
+`awaitingReview: true` on the lot (`/api/health`, card detail) — it is not halted nor blocked, takes no place among the
+parallel lots, and there is nothing to resume or fix. Do not merge (an agent's `merge` on a card is refused there), nor
+approve with `gh pr review`. Such a repo always goes through PRs, even set to merge direct.
+
 « Préparer la mise en prod » is the operator's gesture too: `POST /api/repos/promote` with `{path, target?}` (refused from a pane) opens,
 or updates, the one work branch → protected branch PR, listing the cards merged since the last one. The board never merges it.
 
@@ -1086,7 +1097,7 @@ curl -s "$B/api/repos/kept-mcp?repo=/abs/repo"             # {"kept":[…], "ava
 curl -s "$B/api/repos" | jq '.repos[] | {path, gate}'        # gate = the command, or absent
 curl -s "$B/api/repos/integration?repo=/abs/repo"           # {"integration":"pr"|"direct"}
 curl -s "$B/api/repos/plan-export?repo=/abs/repo"           # {"enabled":true|false} — the end-of-lot plan PR
-curl -s "$B/api/repos/merge-policy?repo=/abs/repo"          # {"protectedBranches":[…], "workBranch":name|null} — protected: never merged into by the board
+curl -s "$B/api/repos/merge-policy?repo=/abs/repo"          # {"protectedBranches":[…], "workBranch":name|null, "mergeMode":"auto"|"review"} — protected: never merged into by the board
 curl -s "$B/api/repos/promote?repo=/abs/repo"               # {"workBranch":name|null, "targets":[…]} — targets empty: no promotion PR here
 curl -s "$B/api/repos/main-branch?repo=/abs/repo"           # {"main":name|null,"protect":bool,"githubProtected":bool|null,…}
 curl -s "$B/api/repos/model?repo=/abs/repo" | jq '.harnesses[] | {kind, value}'  # value: {provider, model, effort} | null

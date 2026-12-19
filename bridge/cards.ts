@@ -47,6 +47,7 @@ import type { EngineSnapshot } from "./state-engine.ts";
 import { claimForLaunch } from "./claim.ts";
 import { gateHolder, gatesRunning, gatesWaiting } from "./gate.ts";
 import { owedStep, resolvePipeline } from "./flows.ts";
+import { awaitsReview } from "./review-gate.ts";
 import { composePrompt, modelArgs } from "./templates.ts";
 import { stripControls } from "./paste.ts";
 import type { AgentStatus, AgentView } from "./types.ts";
@@ -640,9 +641,10 @@ export interface StartResult {
 /**
  * How many cards currently hold a running agent. The semaphore is counted from the DATABASE, not
  * from a counter in memory: a bridge restart must not forget that three agents are already running.
+ * A card awaiting a review (ADR 0084) holds none: its agent sits idle for days, and would stop the board.
  */
 export function runningCards(db: BoardDb): number {
-  return db.listOpenSessions().length;
+  return db.listOpenSessions().filter((s) => !awaitsReview(db.listEvents(s.cardId, 200))).length;
 }
 
 /**

@@ -28,6 +28,7 @@ import { runMergePlan } from "./merge-plan.ts";
 import type { Mux } from "./mux/mux.ts";
 import { askEvery, mergeCard, mergeWhenReady, notePrOutcome, prForCard, prStatusFor, resolveConflict, type MergeGate } from "./integrate.ts";
 import { exclusive, integrating } from "./integration-lock.ts";
+import { lotAwaitsReview, reviewWait } from "./review-gate.ts";
 import { foldIntoLot, lotPrCard, prepareLot } from "./lot.ts";
 import { bilanPrompt, BILAN_REL_PATH, EXTERNAL_BLOCK, Lead, LEAD_MODEL_KEY, parseIssue, LeadSilent, type CardBrief, type CheckDecision, type ConflictDecision, type TriageDecision } from "./lead.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
@@ -379,9 +380,10 @@ export function heldHalts(db: BoardDb, run: Run): BoardEvent[] {
 }
 
 /** A run's readable state (ADR 0017, *How a run ends*). Pure over the members and their journals. */
-export function runState(run: Run, members: { card: Card; events: BoardEvent[] }[]): "finished" | "halted" | "running" {
+export function runState(run: Run, members: { card: Card; events: BoardEvent[] }[]): "finished" | "halted" | "review" | "running" {
   if (members.every((m) => FILED.has(m.card.status))) return "finished";
-  return members.some(({ card, events }) => stuck(run, card, events)) ? "halted" : "running";
+  if (members.some(({ card, events }) => stuck(run, card, events))) return "halted";
+  return lotAwaitsReview(run, members) ? "review" : "running";
 }
 
 /** Why a run is halted: the newest halt still holding on a member, or null. Pure. */
@@ -634,8 +636,10 @@ export class RunCoordinator {
       case "land": {
         // Throttled in memory: the tick is 1.5 s, GitHub's checks take minutes.
         // An infra halt waits on a human fixing the runner: slow down the longer it waits.
-        const infra = infraHeld(this.db.listEvents(card.id, 200), runId);
-        const every = infra ? askEvery(this.now() - infra.ts) : LAND_EVERY_MS;
+        // So does a review (ADR 0084), which takes days.
+        const events = this.db.listEvents(card.id, 200);
+        const slow = infraHeld(events, runId) ?? reviewWait(events);
+        const every = slow ? askEvery(this.now() - slow.ts) : LAND_EVERY_MS;
         if (this.now() - (this.landAsked.get(card.id) ?? 0) < every) return;
         this.landAsked.set(card.id, this.now());
         if ((await this.ports.land(card, this.mergeGate(run, card))) === "busy") {
@@ -915,6 +919,8 @@ export function runHook(
   lead.modelOf = (repo) => db.repoModel(repo, LEAD_MODEL_KEY)?.model ?? null;
   leadPane = () => lead.paneId;
   leadAgent = lead;
+  // Merge after review (ADR 0084) needs a PR to review: it wins over merge direct.
+  const direct = (repoPath: string) => db.repoIntegration(repoPath) === "direct" && db.repoMergeMode(repoPath) !== "review";
   const prView = (card: Card): Card => lotPrCard(card.runId ? db.getRun(card.runId) : null, card);
   const coordinator = new RunCoordinator(db, {
     lead,
@@ -948,7 +954,7 @@ export function runHook(
       if (merge.note) db.recordEvent(card.id, "card.merge_mode", { mode: merge.mode, note: merge.note });
       return prForCard(db, prView(card), { autoMerge: true, gate: { ...gate, merge } });
     },
-    direct: (repoPath) => db.repoIntegration(repoPath) === "direct",
+    direct,
     weekGauge: endGauge,
     lotTokens: (run) => (cost ? lotTokens(cost.forCards(db.runMembers(run.id).map((c) => c.id))) : null),
     lotFinished: (run) =>
@@ -971,7 +977,7 @@ export function runHook(
       // ADR 0041. With the lot's branch: merge it in, locally. The lot's PR against origin's base: the card
       // merges that base in and folds again — the lot picks it up from there.
       const run = card.runId ? db.getRun(card.runId) : null;
-      if (card.repoPath && db.repoIntegration(card.repoPath) === "direct") return resolveConflict(db, herdr, card, "merge");
+      if (card.repoPath && direct(card.repoPath)) return resolveConflict(db, herdr, card, "merge");
       if (run?.integration !== "lot" || !run.lotBranch) return resolveConflict(db, herdr, card, "pr");
       return withLot ? resolveConflict(db, herdr, { ...card, baseRef: run.lotBranch }, "merge") : resolveConflict(db, herdr, { ...card, baseRef: run.lotBase }, "pr");
     },

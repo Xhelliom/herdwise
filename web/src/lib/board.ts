@@ -1107,6 +1107,8 @@ export interface KeptMcp {
 export interface MergePolicy {
   protectedBranches: string[];
   workBranch: string | null;
+  /** `review`: the board merges only once another account approved the PR (ADR 0084). Absent on an older bridge. */
+  mergeMode?: "auto" | "review";
 }
 /** « Protect the main branch » (ADR 0083). `main` null: GitHub did not say; `choice` null: never chosen. */
 export interface MainBranch {
@@ -1420,6 +1422,8 @@ export type MergeMode = "squash" | "merge" | "rebase";
 export interface PrDetail {
   /** The release PR (work → protected branch): merged on GitHub only. */
   promotion?: boolean;
+  /** Opened by the operator: no review buttons. */
+  own?: boolean;
   number: number;
   title: string;
   body: string;
@@ -1462,6 +1466,26 @@ export function rerunPrChecks(repo: string, number: number, runId: string): Prom
 /** Bring a PR's branch up to its base (merge, or rebase) — the operator's tap. */
 export function updatePrBranch(repo: string, number: number, mode?: "rebase"): Promise<{ ok: true }> {
   return apiRequest(`/api/board/prs/${number}/update-branch`, { method: "POST", body: JSON.stringify({ repo, mode }) }, INTEGRATION_TIMEOUT_MS);
+}
+
+/** The operator's review of a PR. `delivery`: what became of a change request for the card's agent. */
+export function reviewPr(repo: string, number: number, action: "approve" | "request_changes", text?: string): Promise<{ ok: true; delivery: "sent" | "no-agent" | "nothing" }> {
+  return apiRequest(`/api/board/prs/${number}/review`, { method: "POST", body: JSON.stringify({ repo, action, text }) }, INTEGRATION_TIMEOUT_MS);
+}
+
+export interface Reviewers {
+  /** The project merges after review: only then is there a reviewer to pick. */
+  review: boolean;
+  members: { email: string; name: string; github: boolean }[];
+  pending: { cardId: string; title: string; url: string; to: string | null; by: string | null; forMe: boolean }[];
+}
+
+export const fetchReviewers = (repo: string, signal?: AbortSignal): Promise<Reviewers> =>
+  apiRequest(`/api/board/review-request?repo=${encodeURIComponent(repo)}`, { signal });
+
+/** Ask a member (null: any other one) to review these cards' PRs — the operator's tap. */
+export function requestReview(repo: string, cards: string[], to: string | null): Promise<{ ok: true; github: "asked" | "later" | "none" | "failed" }> {
+  return apiRequest("/api/board/review-request", { method: "POST", body: JSON.stringify({ repo, cards, to }) }, INTEGRATION_TIMEOUT_MS);
 }
 
 /** Hand a conflicted PR to an agent: its card's own, or a card filed on the PR's branch — the operator's tap. */
@@ -1650,6 +1674,8 @@ export interface Lot {
   prUrl?: string | null;
   /** Launched and halted: why (the newest halt still holding). Null while it runs. Absent on an older bridge. */
   halted?: string | null;
+  /** Only a review is left to wait for (ADR 0084): neither running nor blocked. Absent on an older bridge. */
+  awaitingReview?: boolean;
   /** Card pairs that may run together and cite the same file in their spec — a warning, never a block. Absent on an older bridge. */
   overlaps?: { cardIds: [string, string]; files: string[] }[];
   /** Shared board only (ADR 0048 §7): who created it and on which pair — only that pair launches and resumes it. */
