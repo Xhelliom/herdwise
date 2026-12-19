@@ -1473,6 +1473,21 @@ export function reviewPr(repo: string, number: number, action: "approve" | "requ
   return apiRequest(`/api/board/prs/${number}/review`, { method: "POST", body: JSON.stringify({ repo, action, text }) }, INTEGRATION_TIMEOUT_MS);
 }
 
+export interface Reviewers {
+  /** The project merges after review: only then is there a reviewer to pick. */
+  review: boolean;
+  members: { email: string; name: string; github: boolean }[];
+  pending: { cardId: string; title: string; url: string; to: string | null; by: string | null; forMe: boolean }[];
+}
+
+export const fetchReviewers = (repo: string, signal?: AbortSignal): Promise<Reviewers> =>
+  apiRequest(`/api/board/review-request?repo=${encodeURIComponent(repo)}`, { signal });
+
+/** Ask a member (null: any other one) to review these cards' PRs — the operator's tap. */
+export function requestReview(repo: string, cards: string[], to: string | null): Promise<{ ok: true; github: "asked" | "later" | "none" | "failed" }> {
+  return apiRequest("/api/board/review-request", { method: "POST", body: JSON.stringify({ repo, cards, to }) }, INTEGRATION_TIMEOUT_MS);
+}
+
 /** Hand a conflicted PR to an agent: its card's own, or a card filed on the PR's branch — the operator's tap. */
 export function resolvePrConflict(repo: string, number: number): Promise<{ ok: true; card: { id: string; title: string } }> {
   return apiRequest(`/api/board/prs/${number}/resolve`, { method: "POST", body: JSON.stringify({ repo }) }, INTEGRATION_TIMEOUT_MS);

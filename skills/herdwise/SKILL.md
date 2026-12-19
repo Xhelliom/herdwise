@@ -173,6 +173,7 @@ email = "ana@corp.com"          # the main email: the one `people` lists
 name = "Ana Lima"
 initials = "AL"                 # optional — else computed from the name
 aliases = ["ana@home.net"]      # other git emails of the same person: merged into her
+github = "analima"              # optional — the login a review request names on the PR
 ```
 
 Absent file: nothing changes — every email is named by its local part (`ana@corp.com` → `ana`, `AN`). An entry without `email` is skipped; unparsable TOML counts as absent.
@@ -648,6 +649,7 @@ curl -s "$B/api/board/prs/<number>?repo=<path>"  # one open PR's sheet: title, b
 #   `behind` (true = behind its base without a conflict) — POST /api/board/prs/<number>/update-branch {"repo","mode"?:"rebase"} runs `gh pr update-branch` (by merge; rebase only if the repo allows it) — the operator's tap, 403 to any pane.
 #   `card.status` — the carrying card's column. POST /api/board/prs/<number>/resolve {"repo"} hands a conflicted PR to an agent: the PR's card (its live agent, else relaunched on its branch), or a new card "Résoudre le conflit de la PR #n" filed ON the PR's own branch and started — the agent merges the base and pushes that same branch. The operator's tap, 403 to any pane; 409 if the PR is not open or not conflicting.
 #   POST /api/board/prs/<number>/review {"repo","action":"approve"|"request_changes","text"?} posts `gh pr review` — the operator's tap, 403 to any pane (an agent never approves), 409 on their own PR (the sheet carries `own`). A change request by another account (owner, member, collaborator), from the app or from GitHub, is typed once to the card's agent, quoted with its author (journal `card.review_sent`).
+#   GET /api/board/review-request?repo= → {review, members:[{email,name,github}], pending:[{cardId,title,url,to,by,forMe}]}. POST /api/board/review-request {"repo","cards":[id],"to":email|null} asks a member (null: any other one) — the operator's tap, 403 to any pane. Journaled `card.review_requested` (shared boards see it); `gh pr edit --add-reviewer` when people.toml gives the member a `github` login; closed by a review, merge or close.
 #   POST /api/board/prs/<number>/rerun {"repo","runId"} re-runs a run's failed jobs — the operator's tap, 403 to any pane.
 curl -s "$B/api/cards/<id>/pr"                # one card's PR: state, mergeable, conflicting (asks GitHub)
 #   GET /api/cards/<id> carries `card.prUrl` (its PR, from the journal; null = none). With one, finish_card

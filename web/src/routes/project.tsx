@@ -15,6 +15,7 @@ import { usePanelWidth } from "@/hooks/use-panel-width";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { OrchestratorPanel, OrchestratorSheet } from "@/components/orchestrator-panel";
 import { ScopeCost } from "@/components/scope-cost";
+import { ReviewsAsked } from "@/components/review-request";
 import { PromoteButton } from "@/components/promote-button";
 import { ProjectOpen } from "@/components/project-open";
 import { MigrateAllHc } from "@/components/migrate-hc-button";
@@ -560,6 +561,7 @@ export function ProjectRoute() {
             {repo && <ProjectShowcase repo={repo} />}
             {repo && <ScopeCost repo={repo} className="-my-2 px-1" />}
             {repo && <PromoteButton repo={repo} />}
+            {repo && <ReviewsAsked repo={repo} />}
             <PhaseStrip
               closed={v.closed}
               currents={currents}

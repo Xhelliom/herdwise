@@ -599,3 +599,21 @@ describe("lost terminals' recap (resume-lost.ts)", () => {
     expect(bell.recent()).toMatchObject([{ status: "note", fact: { kind: "resumed", agents: 2 }, pushed: false }]);
   });
 });
+
+describe("a review asked of this pair", () => {
+  const ids = () => ({ "/src/collie-board": { me: "bob@x.io", names: {} } });
+  test("rings once the PR is open, and retracts once reviewed", () => {
+    const events: BoardEvent[] = [];
+    const alerts = sink();
+    const notifier = new BoardNotifier({ ...source(events), identities: ids }, new NotifyLog(), alerts);
+    events.push(event(1, "card.review_requested", { to: null, by: "ana@x.io" }));
+    notifier.update();
+    expect(alerts.armed.size).toBe(0);
+    events.push(event(2, "card.pr_opened", { url: "https://x/pull/1" }));
+    notifier.update();
+    expect([...alerts.armed.values()][0]!.fact).toEqual({ kind: "reviewRequested", who: "ana" });
+    events.push(event(3, "card.review_done", {}));
+    notifier.update();
+    expect(alerts.armed.size).toBe(0);
+  });
+});

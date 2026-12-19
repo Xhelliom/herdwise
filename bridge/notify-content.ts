@@ -35,6 +35,7 @@ export type NotifyFact =
   | { kind: "lotDone"; cards: number; prs?: number[]; merged?: number; blocked?: { cause: HaltCause; title: string }[]; recipes?: number }
   | { kind: "goal"; reason: "half" | "spent" | "claimed" | "paused"; recipes?: number }
   | { kind: "mention"; who: string; thread?: boolean }
+  | { kind: "reviewRequested"; who: string }
   | { kind: "doubleLaunch"; who: string }
   | { kind: "manualMerge"; refused: boolean }
   | { kind: "resumed"; agents: number }
@@ -164,6 +165,8 @@ function say(a: NotifySubject, subtitle: string | null, lang: NotifyLang): [fact
       const recipes = f.recipes ? recipesToRun(f.recipes, fr) : "";
       return [fact, [gesture, recipes].filter(Boolean).join(" — ")];
     }
+    case "reviewRequested":
+      return [fr ? `${f.who} demande ta relecture` : `${f.who} asks for your review`, card];
     case "mention":
       return [fr ? `${f.who} t'a mentionné` : `${f.who} mentioned you`, f.thread ? (fr ? "Ouvrir la discussion du projet" : "Open the project thread") : card];
     case "doubleLaunch":
@@ -213,7 +216,7 @@ export function asksNothing(a: NotifySubject): boolean {
   if (f?.kind === "lotDone") return !f.blocked?.length;
   if (f?.kind === "noteDone") return true;
   if (f?.kind === "goal") return f.reason === "half";
-  if (f?.kind === "mention") return false;
+  if (f?.kind === "mention" || f?.kind === "reviewRequested") return false;
   if (a.status === "note") return true;
   return a.status === "done" && !f && a.cardStatus !== "review";
 }

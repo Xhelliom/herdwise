@@ -3,6 +3,7 @@ import { StatusSignal } from "@/components/status-signal";
 import { ChevronDown, Lock, Play, Rocket, Trash2, TriangleAlert } from "lucide-react";
 
 import { ScopeCost } from "@/components/scope-cost";
+import { askAfterLaunch, ReviewerSelect, useReviewers } from "@/components/review-request";
 import { MENU_ITEM, MoreActions } from "@/components/project-more";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
@@ -33,12 +34,15 @@ function LaunchSheet({
   const t = useT();
   const [busy, setBusy] = useState(false);
   const name = lot.lot.name ?? t("lot.fallbackName");
+  const reviewers = useReviewers(lot.lot.repoPath);
+  const [reviewer, setReviewer] = useState("");
 
   async function go() {
     setBusy(true);
     try {
       await launchLot(lot.lot.id);
       setStatus(t("lot.launched", { name }), "success");
+      if (reviewers?.review) await askAfterLaunch(lot.lot.repoPath, lot.lot.cardIds, reviewer);
       onLaunched();
       onClose();
     } catch (e) {
@@ -80,6 +84,7 @@ function LaunchSheet({
             );
           })}
         </ol>
+        {reviewers?.review && <ReviewerSelect members={reviewers.members} value={reviewer} onChange={setReviewer} />}
       </div>
     </BottomSheet>
   );

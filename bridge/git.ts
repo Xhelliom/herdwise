@@ -1636,6 +1636,17 @@ export async function prReview(repoPath: string, number: number, action: "approv
   }
 }
 
+/** Name a reviewer on a PR — the operator's request, nothing else calls it. `login` comes from people.toml, validated there. */
+export async function addReviewer(repoPath: string, ref: string, login: string, gh: GitRunner = runGh): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!ref || ref.startsWith("-")) return { ok: false, error: `refusing PR ${JSON.stringify(ref)}` };
+  try {
+    const r = await gh(["pr", "edit", ref, "--add-reviewer", login], repoPath);
+    return r.ok ? { ok: true } : { ok: false, error: (r.stderr || r.stdout).trim().split("\n").slice(0, 4).join("\n") };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Retitle a PR by number — the board's rolling `docs(plan)` PR only. */
 export async function editPrTitle(repoPath: string, number: number, title: string, gh: GitRunner = runGh, body?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await gh(["pr", "edit", String(number), "--title", title, ...(body === undefined ? [] : ["--body", body])], repoPath);

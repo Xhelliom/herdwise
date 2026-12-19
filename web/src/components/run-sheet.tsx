@@ -4,6 +4,7 @@ import { AgentKindPicker } from "@/components/agent-kind-picker";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
 import { GateSheet } from "@/components/gate-sheet";
+import { ReviewerSelect, useReviewers } from "@/components/review-request";
 import { useT } from "@/i18n";
 import { fetchBoardPrefs, fetchRepos, repoName, runWaves, type CardView, type Phase } from "@/lib/board";
 
@@ -37,6 +38,8 @@ export function RunSheet({
     phaseId?: string | null;
     name?: string;
     maxParallel?: number | null;
+    /** Review mode only: who to ask, "" for any other member. */
+    reviewer?: string;
   }) => Promise<void>;
 }) {
   const t = useT();
@@ -51,6 +54,8 @@ export function RunSheet({
   // The repo's gate (ADR 0020): null = none yet, undefined = not known (yet, or the bridge didn't say).
   const [gate, setGate] = useState<string | null | undefined>(undefined);
   const [gateOpen, setGateOpen] = useState(false);
+  const reviewers = useReviewers(open ? repoPath : null);
+  const [reviewer, setReviewer] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -69,10 +74,11 @@ export function RunSheet({
   async function confirm(plan = false) {
     setBusy(true);
     try {
+      const asked = reviewers?.review ? { reviewer } : {};
       await onConfirm(
         plan
-          ? { foldInCap, leadAgent, planned: true, phaseId: lotPhase, name: lotName.trim(), maxParallel }
-          : { foldInCap, leadAgent, maxParallel },
+          ? { foldInCap, leadAgent, planned: true, phaseId: lotPhase, name: lotName.trim(), maxParallel, ...asked }
+          : { foldInCap, leadAgent, maxParallel, ...asked },
       );
     } finally {
       setBusy(false);
@@ -149,6 +155,8 @@ export function RunSheet({
             </Button>
           </div>
         )}
+
+        {reviewers?.review && <ReviewerSelect members={reviewers.members} value={reviewer} onChange={setReviewer} />}
 
         <div aria-label={t("run.lot")} className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted-foreground">{t("run.lotHint")}</span>
