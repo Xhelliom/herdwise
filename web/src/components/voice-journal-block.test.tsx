@@ -24,6 +24,7 @@ describe("VoiceJournalBlock", () => {
                 { at: at + 2000, who: "delegation", text: "Où en est la PR ?" },
                 { at: at + 9000, who: "reply", text: "Elle est verte." },
                 { at: at + 9000, who: "step", text: "reply", ms: 7000 },
+                { at: at + 9300, who: "step", text: "voiced", ms: 300 },
               ],
             },
           ],
@@ -40,6 +41,7 @@ describe("VoiceJournalBlock", () => {
       "Sent to the agent — Où en est la PR ?",
       "Agent's answer — Elle est verte.",
       "Time — agent: 7.0 s",
+      "Time — handed to the voice: 0.3 s",
     ]);
   });
 

@@ -2,8 +2,8 @@
 // /v1/realtime); the orchestrator thinks. The bridge relays the browser's SDP offer with the key — the
 // key never reaches the browser, GPT-Live has no ephemeral token — then the browser's audio goes
 // straight to OpenAI over WebRTC. A delegation comes back here as text, is typed into that agent's
-// pane marked [vocal], and its short answer waits here until the browser's poll tick takes
-// it to the voice (session.commentary.append). Replies are session state: memory only, never persisted.
+// pane marked [vocal], and its short answer is handed to the voice on the bridge's own socket (ADR 0083),
+// or waits here until the browser's poll tick takes it there (session.commentary.append). Replies are session state: memory only, never persisted.
 
 import { basename } from "node:path";
 import { PANE_HEADER, type BoardContext } from "./board-routes.ts";
@@ -16,7 +16,7 @@ import type { TranscriptEntry } from "./transcript.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { cleanForSpeech, langOf, unclosed, VOCAL_HOW, voiceContext, voiceMessage, type VoiceLang, type VoiceMessage } from "./voice-context.ts";
 import { changeVoiceSelf, LIMITS, loadVoiceSelf, NOBODY, personaText, selfInstructions, voiceNotes } from "./voice-persona.ts";
-import { capMessage, remainingSeconds, voiceCalls, WARN_MS, type VoiceCalls } from "./voice-calls.ts";
+import { capMessage, remainingSeconds, voiceCalls, WARN_MS, type Spoken, type VoiceCalls } from "./voice-calls.ts";
 import { readJournals, type Step } from "./voice-journal.ts";
 import { boardState } from "./voice-state.ts";
 
@@ -214,7 +214,8 @@ interface Reply {
   /** A second answer follows: the phone keeps waiting. */
   more?: true;
 }
-const replies = new Map<string, (Reply & { at: number; handed?: boolean })[]>();
+/** `by`: the calls whose voice the bridge gave it to. `only`: the one call whose phone has to say it after all. */
+const replies = new Map<string, (Reply & { at: number; handed?: boolean; by: string[]; only?: string })[]>();
 interface Owed {
   pane: string;
   at: number;
@@ -230,8 +231,12 @@ interface Owed {
 const waiting = new Map<string, Owed>();
 let seq = 0;
 
-function file(key: string, say: string, thinking: string, more = false): void {
-  replies.set(key, [...(replies.get(key) ?? []), { seq: ++seq, at: Date.now(), say, thinking, ...(more && { more }) }].slice(-KEPT));
+function file(calls: VoiceCalls, key: string, say: string, thinking: string, more = false): void {
+  const at = Date.now();
+  const keep = (r: Spoken & { more: boolean; by: string[]; only?: string }) =>
+    replies.set(key, [...(replies.get(key) ?? []), { ...r, seq: ++seq, at, more: r.more || undefined }].slice(-KEPT));
+  const by = calls.deliver(key, { say, thinking }, (only, part) => keep({ ...part, more: waiting.has(key), by: [], only }));
+  keep({ say, thinking, more, by });
 }
 
 /** One step of a delegation, journaled with the time since the one before; returns when it was. */
@@ -272,7 +277,7 @@ export async function voiceFollow(snap: EngineSnapshot, now = Date.now(), calls 
     waiting.delete(key);
     const t = TEXT[w.lang];
     const say = text ? (t.fallback + text).slice(0, MAX_TEXT) : a ? t.silent : t.noAnswer(t.gone);
-    file(key, say, "");
+    file(calls, key, say, "");
     calls.note(key, "reply", say);
     step(calls, key, "reply", w.step);
   }
@@ -308,18 +313,19 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     const q = new URL(req.url).searchParams;
     const key = q.get("pane") || repoRootOf(q.get("repo"));
     if (!key) return ctx.text("repo must be the root of a repository", 400);
-    const list = replies.get(key) ?? [];
+    const id = q.get("call") ?? "";
+    const list = (replies.get(key) ?? []).filter((r) => !r.only || r.only === id);
     const after = q.get("after");
-    const ended = calls.ended(q.get("call") ?? "");
+    const ended = calls.ended(id);
     const fresh = after === null ? [] : list.filter((r) => r.seq > Number(after));
-    if (q.get("call"))
+    if (id)
       for (const r of fresh)
-        if (r.say && !r.handed) {
+        if (r.say && !r.handed && !r.by.includes(id)) {
           r.handed = true;
           step(calls, key, "handed", r.at);
         }
     // No cursor: the call just started — what was said before it is not for this call.
-    return ctx.json({ cursor: list.at(-1)?.seq ?? seq, replies: fresh.map(({ at: _at, handed: _handed, ...r }) => r), ...(ended && { ended }) });
+    return ctx.json({ cursor: list.at(-1)?.seq ?? seq, replies: fresh.map(({ at: _at, handed: _handed, only: _only, by, ...r }) => ({ ...r, ...(by.includes(id) && { said: true }) })), ...(ended && { ended }) });
   }
 
   if (pathname === "/api/voice/journal" && req.method === "GET") {
@@ -364,7 +370,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
       // `more`: a first answer, the rest still owed — so the question to hang up warns, a nudge is not retyped,
       // and a turn that ends without it is still spoken from the pane, from here on.
       const more = !!w && !!said && b.more === true;
-      if (say || thinking) file(k, say, thinking, more);
+      if (say || thinking) file(calls, k, say, thinking, more);
       calls.note(k, "reply", say);
       if (!said) continue; // `thinking` alone is progress: the answer is still owed
       const at = w && step(calls, k, "reply", w.step);
@@ -409,7 +415,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     if (!id || !answer) return ctx.text(`openai failed${upstream ? ` (${upstream.status})` : ""}`, 502);
     asked.delete(to.key); // a new call owes no yes to the last one
     refused.delete(to.key);
-    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang, stateDir: ctx.cfg.stateDir, target: to.key, state, told }))) return ctx.text("openai failed (sideband)", 502);
+    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang, stateDir: ctx.cfg.stateDir, target: to.key, state, told, bridgeSays: b.bridgeSays === true }))) return ctx.text("openai failed (sideband)", 502);
     return ctx.json({ sdp: answer, call: id });
   }
 

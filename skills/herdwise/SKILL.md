@@ -822,12 +822,13 @@ gone or blocked agent; answers `waiting` while a reply is owed, and a bare nudge
 `GET /api/voice/persona` → `{persona: {name, speech, answers, more}, memory, drawers: [{name, text}], limits}` — who the voice is and what it
 remembers, for the whole install; `POST` takes `{persona? | null, memory?, drawer?: {name, text}}` (empty text deletes the drawer; 400 past a cap:
 memory 1000 characters, drawer 2000) — the operator's, **403 to any pane**. It keeps how to talk with them, not the project's memory: that is yours;
-`GET /api/voice/replies?repo=<repo>|pane=<pane>&after=<seq>[&call=<id>]` hands your answers to the phone, from memory
-only (`ended`: why the bridge hung that call up);
+the bridge hands your answer to the voice itself, the moment you send it, page visible or not (ADR 0083), on a call whose session was opened with `bridgeSays: true`;
+`GET /api/voice/replies?repo=<repo>|pane=<pane>&after=<seq>[&call=<id>]` gives your answers to the phone, from memory
+only (`said: true`: the bridge gave it to the voice, not to be said again; without it the phone says it; `ended`: why the bridge hung that call up);
 `GET /api/voice/journal[?repo=<repo>|pane=<pane>]` → `{calls: [{call, target, at, turns: [{at, who, text, ms?}]}]}` — the last 20 calls, newest
 first, each in order: `who` is `operator`, `voice`, `delegation` (the text typed to the agent), `reply` (a `say` it got), `nudge` (the
 bridge pushed the voice to delegate an action it had only announced) or `step` (where a delegation got to: `text` is `received`, `model`, `typed`,
-`reply` or `handed` — to the phone — and `ms` the time since the step before). Kept on this machine, out of the backup, deleted after 7 days.
+`reply`, `voiced` — taken by the voice from the bridge — or `handed` — fetched by the phone, when the bridge could not — and `ms` the time since the step before). Kept on this machine, out of the backup, deleted after 7 days.
 
 ### Buttons in your messages — orchestrator only (ADR 0042)
 

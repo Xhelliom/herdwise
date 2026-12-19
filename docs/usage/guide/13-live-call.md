@@ -17,8 +17,8 @@ From a card's agent, the voice only knows that card and its lot.
 During a call, OpenAI receives the audio, your latest exchanges with that agent, its answers, and **the board's state: card and lot titles of that project**, their progress, why a card is blocked, open decisions. Never a file, a diff or another project. Don't put in a title what must not leave.
 
 ## Where the time goes
-**Settings → Voice → Call journal**: open a call. Each request shows its steps: small model, typed to the agent, agent, handed to the phone. Kept on this machine for 7 days.
+**Settings → Voice → Call journal**: open a call. Each request shows its steps: small model, typed to the agent, agent, handed to the voice (or to the phone, when Herdwise lost its own line to the call). Kept on this machine for 7 days.
 
 **Traps**
-- The page must stay visible: hidden, the phone no longer fetches the agent's answers.
+- The answer reaches the voice even with the page hidden, as long as your phone keeps the call's sound and microphone running in the background.
 - “What can I test?” goes through the agent: the Testing page is not in the board's state.

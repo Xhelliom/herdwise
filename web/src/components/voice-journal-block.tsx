@@ -23,11 +23,12 @@ const LABEL = {
 } as const;
 
 /** What the time before each step of a delegation was spent on (bridge/voice-journal.ts). */
-const STEP: Record<string, "settings.callJournal.step.received" | "settings.callJournal.step.model" | "settings.callJournal.step.typed" | "settings.callJournal.step.reply" | "settings.callJournal.step.handed"> = {
+const STEP: Record<string, "settings.callJournal.step.received" | "settings.callJournal.step.model" | "settings.callJournal.step.typed" | "settings.callJournal.step.reply" | "settings.callJournal.step.voiced" | "settings.callJournal.step.handed"> = {
   received: "settings.callJournal.step.received",
   model: "settings.callJournal.step.model",
   typed: "settings.callJournal.step.typed",
   reply: "settings.callJournal.step.reply",
+  voiced: "settings.callJournal.step.voiced",
   handed: "settings.callJournal.step.handed",
 };
 
