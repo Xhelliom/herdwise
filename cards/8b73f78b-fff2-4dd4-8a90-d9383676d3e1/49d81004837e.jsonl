@@ -19,3 +19,4 @@
 {"v":1,"hlc":"1797676127619.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"usage_group":"Discuter avec l’équipe et les agents"}}
 {"v":1,"hlc":"1797676138850.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"review"}}
 {"v":1,"hlc":"1797676138850.0001.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"working","to":"review","reason":"agent done"},"ts":1797676131764}}
+{"v":1,"hlc":"1797676785315.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"run.gate","payload":{"runId":"ee28b07f-f13a-4d66-91e3-ea727a7f8809","command":"bun run check","ok":true,"note":"check: typecheck and tests green — run here, the pre-push had not validated 5a443d8ba"},"ts":1797676780984}}
