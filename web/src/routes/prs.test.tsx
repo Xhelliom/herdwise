@@ -129,6 +129,13 @@ describe("PrsRoute", () => {
     expect(screen.getByText(/leaving this list/i)).toBeTruthy();
   });
 
+  it("sends the release PR to GitHub instead of offering Merge", async () => {
+    server.use(http.get("*/api/board/prs", () => HttpResponse.json({ prs: [], others: [{ ...gh(20), repoPath: "/r", origin: "promotion" }], merged: [], checkedAt: Date.now() })));
+    mount([]);
+    expect(await screen.findByRole("link", { name: "Merge on GitHub" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Merge/ })).toBeNull();
+  });
+
   it("loses no feature: every gesture the screen had, and the new ones, are still there", async () => {
     server.use(http.get("*/api/board/prs", () => HttpResponse.json(everything())));
     mount([]);

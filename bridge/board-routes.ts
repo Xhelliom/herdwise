@@ -118,6 +118,7 @@ import {
 import { memoOn } from "./http-cache.ts";
 import { exclusive, integrating } from "./integration-lock.ts";
 import { guardedBranches, handleMainBranchRoute } from "./main-branch.ts";
+import { handlePromoteRoute } from "./promote.ts";
 import { protectedRefusal, UNKNOWN_MAIN } from "./merge-policy.ts";
 import { prResolvePorts, resolvePrConflict } from "./pr-resolve.ts";
 import { providersUsage, usageTracker } from "./usage.ts";
@@ -538,6 +539,8 @@ async function route(
   if (share) return share;
   const mainBranch = await handleMainBranchRoute(pathname, req, ctx);
   if (mainBranch) return mainBranch;
+  const promotion = await handlePromoteRoute(pathname, req, ctx);
+  if (promotion) return promotion;
   const recette = await handleRecetteRoute(pathname, req, ctx);
   if (recette) return recette;
   const pageTabs = await handlePageTabsRoute(pathname, req, ctx);

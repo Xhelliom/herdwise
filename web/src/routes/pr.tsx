@@ -203,7 +203,7 @@ export function PrRoute() {
 
         {detail.state === "open" && (
           <div className="flex flex-wrap gap-2">
-            {detail.modes.length > 1 && !blockedWhy && (
+            {detail.modes.length > 1 && !blockedWhy && !detail.promotion && (
               <div role="radiogroup" aria-label={t("pr.mode.label")} className="flex w-full gap-1 rounded-lg border p-1">
                 {detail.modes.map((m) => (
                   <button
@@ -219,17 +219,27 @@ export function PrRoute() {
                 ))}
               </div>
             )}
-            <button type="button" disabled={busy || !!blockedWhy} onClick={() => void act("merge")} className={cn(buttonVariants({ variant: "success", size: "sm" }), "h-11 flex-1 text-sm")}>
-              <GitMerge className="size-4" />
-              {busy ? t("prs.merging") : t("prs.merge")}
-            </button>
+            {detail.promotion ? (
+              <>
+                <a href={detail.url} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "h-11 flex-1 text-sm")}>
+                  <ExternalLink className="size-4" />
+                  {t("prs.mergeOnGithub")}
+                </a>
+                <p className="order-last w-full text-sm text-muted-foreground">{t("prs.mergeCommitHint")}</p>
+              </>
+            ) : (
+              <button type="button" disabled={busy || !!blockedWhy} onClick={() => void act("merge")} className={cn(buttonVariants({ variant: "success", size: "sm" }), "h-11 flex-1 text-sm")}>
+                <GitMerge className="size-4" />
+                {busy ? t("prs.merging") : t("prs.merge")}
+              </button>
+            )}
             {detail.behind && (
               <>
                 <button type="button" disabled={busy} onClick={() => void update()} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "h-11 w-full text-sm")}>
                   <RefreshCw className="size-4" />
                   {t("pr.update")}
                 </button>
-                {detail.modes.includes("rebase") && (
+                {detail.modes.includes("rebase") && !detail.promotion && (
                   <button type="button" disabled={busy} onClick={() => void update("rebase")} className="min-h-11 w-full text-sm text-muted-foreground underline">
                     {t("pr.updateRebase")}
                   </button>
@@ -242,7 +252,7 @@ export function PrRoute() {
                 {t("pr.resolve")}
               </button>
             )}
-            {blockedWhy && <p className="w-full text-sm text-destructive">{blockedWhy}</p>}
+            {blockedWhy && !detail.promotion && <p className="w-full text-sm text-destructive">{blockedWhy}</p>}
             <button type="button" disabled={busy} onClick={() => void act("close")} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "h-11 flex-1 text-sm text-destructive")}>
               <X className="size-4" />
               {confirm.pending === "close" ? t("prs.closeConfirm") : t("prs.close")}

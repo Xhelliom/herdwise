@@ -1508,6 +1508,8 @@ export interface GhPr {
   title: string;
   url: string;
   branch: string;
+  /** Open list only: the branch it merges into. */
+  base?: string;
   createdAt: number | null;
   /** Merged list only. */
   mergedAt?: number | null;
@@ -1520,7 +1522,7 @@ export interface GhPr {
 }
 
 const PR_LIST_FIELDS = {
-  open: "number,title,url,headRefName,createdAt,mergeable,reviewDecision,isDraft,statusCheckRollup",
+  open: "number,title,url,headRefName,createdAt,mergeable,reviewDecision,isDraft,statusCheckRollup,baseRefName",
   merged: "number,title,url,headRefName,createdAt,mergedAt",
 } as const;
 
@@ -1542,6 +1544,7 @@ export function parsePrList(stdout: string): GhPr[] | null {
       title: typeof r.title === "string" ? r.title : "",
       url: r.url,
       branch: typeof r.headRefName === "string" ? r.headRefName : "",
+      ...(typeof r.baseRefName === "string" ? { base: r.baseRefName } : {}),
       createdAt: date(r.createdAt),
       ...("mergedAt" in r ? { mergedAt: date(r.mergedAt) } : {}),
       conflicting: r.mergeable === "CONFLICTING",
