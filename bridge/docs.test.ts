@@ -139,7 +139,7 @@ describe("docBilan: the gaps to the convention", () => {
     return { docs, lines };
   };
 
-  test("an Overgate-shaped tree (socle + jeu module) has none", () => {
+  test("a game-shaped tree (socle + jeu module) has none", () => {
     const { docs, lines } = tree({
       "AGENTS.md": 5017,
       "CLAUDE.md": 40,
@@ -165,7 +165,7 @@ describe("docBilan: the gaps to the convention", () => {
     expect(docBilan(docs, lines, convention)).toEqual([]);
   });
 
-  test("a CrewDesign-shaped tree lists each gap once", () => {
+  test("a product-shaped tree lists each gap once", () => {
     const { docs, lines } = tree(
       {
         "AGENTS.md": 18_000,

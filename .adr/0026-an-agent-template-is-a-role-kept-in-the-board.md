@@ -5,7 +5,7 @@
 
 ## Context
 
-Overgate gives its agents roles: `ovg-implementer` and `ovg-reviewer` are files in `.claude/agents/`
+project B gives its agents roles: `app-implementer` and `app-reviewer` are files in `.claude/agents/`
 — a frontmatter (name, description, tools, model) and a prompt: method, limits, shape of the report.
 Its orchestrator session spawns them as sub-agents. In Collie a worker is a herdr pane running a CLI
 agent that the board starts with a kind and a name, and the first thing it is told is the card. There
@@ -45,7 +45,7 @@ board decides.
 validated on every write and again when the args are built. An arbitrary flag field would let a saved
 template carry `--dangerously-skip-permissions` into every start.
 
-**Restricting a worker's tools from a template** (Overgate's `tools:` line). The import shows it, and
+**Restricting a worker's tools from a template** (project B's `tools:` line). The import shows it, and
 it is dropped: tool limits are the CLI's and the repo's own settings, and a template that claims to
 enforce them by prompt would be a promise nobody checks.
 

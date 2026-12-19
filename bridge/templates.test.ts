@@ -68,8 +68,8 @@ describe("pure helpers", () => {
   });
 
   it("parseAgentFile reads Claude Code's agent file, and refuses what is not one", () => {
-    const f = parseAgentFile('---\nname: ovg-reviewer\ndescription: "Read-only reviewer"\ntools: Read, Grep\nmodel: opus\n---\n\nYou review.\n');
-    expect(f).toEqual({ name: "ovg-reviewer", description: "Read-only reviewer", model: "opus", tools: "Read, Grep", brief: "You review." });
+    const f = parseAgentFile('---\nname: app-reviewer\ndescription: "Read-only reviewer"\ntools: Read, Grep\nmodel: opus\n---\n\nYou review.\n');
+    expect(f).toEqual({ name: "app-reviewer", description: "Read-only reviewer", model: "opus", tools: "Read, Grep", brief: "You review." });
     expect(parseAgentFile("---\nname: x\nmodel: inherit\n---\nbody")!.model).toBeNull();
     expect(parseAgentFile("no frontmatter")).toBeNull();
     expect(parseAgentFile("---\ndescription: no name\n---\nbody")).toBeNull();

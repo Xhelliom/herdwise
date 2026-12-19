@@ -59,18 +59,18 @@ describe("Lancer sur", () => {
 
   it("offers this machine first, then « env · peer », an unreachable peer disabled with its reason", async () => {
     setPreference("fr");
-    envs([{ peer: "test-depot-collie", name: "dev", agent: "claude" }], [{ peer: "nas", error: "timeout" }]);
+    envs([{ peer: "test-peer", name: "dev", agent: "claude" }], [{ peer: "nas", error: "timeout" }]);
     const onChange = vi.fn();
     render(<EnvironmentPicker repoPath="/r/collie" value={null} onChange={onChange} />);
     const select = await screen.findByLabelText("Lancer sur");
     const options = [...select.querySelectorAll("option")].map((o) => [o.textContent, o.disabled]);
     expect(options).toEqual([
       ["Cette machine", false],
-      ["dev · test-depot-collie", false],
+      ["dev · test-peer", false],
       ["nas — injoignable : timeout", true],
     ]);
-    await userEvent.selectOptions(select, "test-depot-collie/dev");
-    expect(onChange).toHaveBeenCalledWith({ peer: "test-depot-collie", name: "dev" });
+    await userEvent.selectOptions(select, "test-peer/dev");
+    expect(onChange).toHaveBeenCalledWith({ peer: "test-peer", name: "dev" });
   });
 
   it("a reached peer with nothing usable says why, before any start", async () => {
@@ -106,39 +106,39 @@ describe("Lancer sur", () => {
   });
 
   it("the editor saves the choice on the card, and leaves it out when untouched", async () => {
-    envs([{ peer: "test-depot-collie", name: "dev", agent: "claude" }]);
+    envs([{ peer: "test-peer", name: "dev", agent: "claude" }]);
     server.use(http.get("/api/cards", () => HttpResponse.json({ cards: [] })));
     const onSave = vi.fn(async () => {});
     render(<CardEditor card={card()} open onClose={() => {}} onSave={onSave} />);
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0]).not.toHaveProperty("0.environment");
-    await userEvent.selectOptions(await screen.findByLabelText("Launch on"), "test-depot-collie/dev");
+    await userEvent.selectOptions(await screen.findByLabelText("Launch on"), "test-peer/dev");
     await userEvent.click(screen.getByRole("button", { name: /save/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
-    expect(onSave.mock.calls[1]).toHaveProperty("0.environment", { peer: "test-depot-collie", name: "dev" });
+    expect(onSave.mock.calls[1]).toHaveProperty("0.environment", { peer: "test-peer", name: "dev" });
   });
 
   it("the editor locks the choice while the card runs here or on a peer — the bridge refuses it", async () => {
-    envs([{ peer: "test-depot-collie", name: "dev", agent: "claude" }]);
+    envs([{ peer: "test-peer", name: "dev", agent: "claude" }]);
     server.use(
       http.get("/api/cards", () => HttpResponse.json({ cards: [] })),
       http.get("/api/cards/c1/remote", () =>
-        HttpResponse.json({ environment: { peer: "test-depot-collie", name: "dev" }, session: { peer: "test-depot-collie", environment: "dev", paneId: "w1:p1", branch: "b" }, state: null }),
+        HttpResponse.json({ environment: { peer: "test-peer", name: "dev" }, session: { peer: "test-peer", environment: "dev", paneId: "w1:p1", branch: "b" }, state: null }),
       ),
     );
     const { unmount } = render(<CardEditor card={card({ session: {} as CardView["session"] })} open onClose={() => {}} onSave={async () => {}} />);
     expect(await screen.findByLabelText("Launch on")).toBeDisabled();
     expect(screen.getByText(/A session is running/)).toBeInTheDocument();
     unmount();
-    render(<CardEditor card={card({ environment: { peer: "test-depot-collie", name: "dev" } })} open onClose={() => {}} onSave={async () => {}} />);
+    render(<CardEditor card={card({ environment: { peer: "test-peer", name: "dev" } })} open onClose={() => {}} onSave={async () => {}} />);
     await waitFor(async () => expect(await screen.findByLabelText("Launch on")).toBeDisabled());
   });
 });
 
 describe("CardEnvironment", () => {
-  const onCard = { peer: "test-depot-collie", name: "dev" };
-  const running = { environment: onCard, session: { peer: "test-depot-collie", environment: "dev", paneId: "w1:p1", branch: "board/x" } };
+  const onCard = { peer: "test-peer", name: "dev" };
+  const running = { environment: onCard, session: { peer: "test-peer", environment: "dev", paneId: "w1:p1", branch: "board/x" } };
   const start = <button>Start</button>;
 
   it("no peer serves the repo: no picker, Start alone", async () => {
@@ -179,16 +179,16 @@ describe("CardEnvironment", () => {
     );
     // Not even a flash of Start while the remote is being read.
     expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
-    expect(await screen.findByText("En cours sur test-depot-collie (dev), branche board/x")).toBeInTheDocument();
+    expect(await screen.findByText("En cours sur test-peer (dev), branche board/x")).toBeInTheDocument();
     expect(screen.getByText("Son agent, à l'ouverture de la carte : working")).toBeInTheDocument();
     expect(screen.getByText("prompt-box")).toBeInTheDocument(); // its pane is there: a follow-up reaches it
     expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
     expect(screen.queryByLabelText("Lancer sur")).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "Terminer la session sur test-depot-collie" }));
+    await userEvent.click(screen.getByRole("button", { name: "Terminer la session sur test-peer" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(ended).toBe(1);
-    expect(onEnded).toHaveBeenCalledWith(expect.stringContaining("Session terminée sur test-depot-collie"));
+    expect(onEnded).toHaveBeenCalledWith(expect.stringContaining("Session terminée sur test-peer"));
     expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
     expect(screen.queryByTestId("card-remote")).toBeNull();
   });
@@ -196,11 +196,11 @@ describe("CardEnvironment", () => {
   it("an end the peer refuses says why — never a silent click", async () => {
     server.use(
       http.get("/api/cards/c1/remote", () => HttpResponse.json({ ...running, state: { reachable: false, error: "timeout", pane: null } })),
-      http.delete("/api/cards/c1/remote", () => HttpResponse.json({ ok: false, error: "dev: test-depot-collie unreachable (timeout)" }, { status: 502 })),
+      http.delete("/api/cards/c1/remote", () => HttpResponse.json({ ok: false, error: "dev: test-peer unreachable (timeout)" }, { status: 502 })),
     );
     const onError = vi.fn();
     render(<CardEnvironment card={card({ environment: onCard })} onChanged={() => {}} onError={onError} prompt={<p>prompt-box</p>}>{start}</CardEnvironment>);
-    await userEvent.click(await screen.findByRole("button", { name: /test-depot-collie/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /test-peer/ }));
     await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining("unreachable (timeout)")));
     expect(screen.queryByText("prompt-box")).toBeNull(); // no pane read: no box that can only fail
   });
@@ -209,7 +209,7 @@ describe("CardEnvironment", () => {
     server.use(http.get("/api/cards/c1/remote", () => HttpResponse.json({ ...running, state: { reachable: false, error: "timeout", pane: null } })));
     render(<CardEnvironment card={card({ environment: onCard })} onChanged={() => {}} onError={() => {}}>{start}</CardEnvironment>);
     expect(await screen.findByText("Peer not reached: timeout")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "End the session on test-depot-collie" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "End the session on test-peer" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
   });
 });

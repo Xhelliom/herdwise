@@ -110,16 +110,16 @@ describe("parseCardEnvironment", () => {
 });
 
 describe("paneHoldsSession", () => {
-  const branch = "board/sw-mesh-rs-publier";
+  const branch = "board/mesh-kit-publier";
   it("holds while an agent sits in the card's checkout, POSIX or Windows", () => {
-    expect(paneHoldsSession({ agent: "claude", cwd: "/home/u/.herdr/worktrees/r/board-sw-mesh-rs-publier" }, branch)).toBe(true);
-    expect(paneHoldsSession({ agent: "claude", cwd: "C:\\Users\\s\\.herdr\\worktrees\\r\\board-sw-mesh-rs-publier\\" }, branch)).toBe(true);
+    expect(paneHoldsSession({ agent: "claude", cwd: "/home/u/.herdr/worktrees/r/board-mesh-kit-publier" }, branch)).toBe(true);
+    expect(paneHoldsSession({ agent: "claude", cwd: "C:\\Users\\s\\.herdr\\worktrees\\r\\board-mesh-kit-publier\\" }, branch)).toBe(true);
   });
   it("is lost when the pane went to another checkout, to a shell, or is gone", () => {
     expect(paneHoldsSession({ agent: "claude", cwd: "C:\\Users\\s" }, branch)).toBe(false);
     expect(paneHoldsSession({ agent: "claude", cwd: "/wt/r/board-autre" }, branch)).toBe(false);
-    expect(paneHoldsSession({ agent: "shell", cwd: "/wt/r/board-sw-mesh-rs-publier" }, branch)).toBe(false);
-    expect(paneHoldsSession({ agent: null, cwd: "/wt/r/board-sw-mesh-rs-publier" }, branch)).toBe(false);
+    expect(paneHoldsSession({ agent: "shell", cwd: "/wt/r/board-mesh-kit-publier" }, branch)).toBe(false);
+    expect(paneHoldsSession({ agent: null, cwd: "/wt/r/board-mesh-kit-publier" }, branch)).toBe(false);
     expect(paneHoldsSession(null, branch)).toBe(false);
   });
   it("stands when an older peer says no cwd", () => {
@@ -278,7 +278,7 @@ describe("environmentChangeRefusal", () => {
   });
 });
 
-describe("a peer switched off, then back on (sw-to-crew, 17/11)", () => {
+describe("a peer switched off, then back on (seen live, 17/11)", () => {
   it("prompts the pane that survived, frees the card on « Terminer », relaunches in the same branch", async () => {
     // The peer's bridge: `launched` is memory only, so a reboot empties it while herdr restores pane t8.
     let online = true;
@@ -302,7 +302,7 @@ describe("a peer switched off, then back on (sw-to-crew, 17/11)", () => {
     }) as unknown as typeof fetch;
     const db = new BoardDb(":memory:");
     const d: RemoteDeps = { db, fetch: fetchFn, outbound: () => [DEV], branchPrefix: "board/" };
-    const card = db.createCard({ title: "sw-mesh-rs 0.5.14", repoPath: "/r", environment: { peer: "dev", name: "dev-board" } });
+    const card = db.createCard({ title: "mesh-kit 0.5.14", repoPath: "/r", environment: { peer: "dev", name: "dev-board" } });
 
     const first = await startOnPeer(d, card);
     expect(first.ok).toBe(true);

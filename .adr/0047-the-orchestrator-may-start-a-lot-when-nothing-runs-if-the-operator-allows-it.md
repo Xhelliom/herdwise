@@ -4,7 +4,7 @@
 
 ## Context
 
-ADR 0030 n'arme le droit de lancer qu'au réveil de fin de lot (`endOfLot()`). Sur Kenobu, autonomie
+ADR 0030 n'arme le droit de lancer qu'au réveil de fin de lot (`endOfLot()`). Sur le projet G, autonomie
 allumée et enchaînement illimité, l'orchestrateur a préparé un lot alors que plus rien ne tournait :
 aucune fin de lot ne viendrait l'armer, et `POST /api/runs/<id>/launch` lui a renvoyé 403. Le
 comportement était voulu ; il laisse quand même l'opérateur seul à pouvoir relancer un dépôt à l'arrêt.

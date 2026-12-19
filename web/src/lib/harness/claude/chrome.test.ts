@@ -332,14 +332,14 @@ describe("extractInputDraft — recovers a stranded prompt-line draft", () => {
   // first blank stopped the status walk short of the border, so the box was never found and every
   // send from the app stalled on "didn't reach the input box" with the text sitting in it.
   it("blank row between the bottom border and the hint, footer below: the box is still found", () => {
-    const lines = fixtureLines("claude--draft-overgate.txt");
+    const lines = fixtureLines("claude--draft-agents.txt");
     expect(extractInputDraft(lines)).toBe("remember to update the changelog before tagging");
     expect(hasInputBox(lines)).toBe(true);
     expect(extractStatusLines(lines)).toEqual(["⏵⏵ auto mode on · 1 shell · ← 3 agents"]);
     const kept = joined(stripChrome(lines));
     expect(kept).toContain("Wired up the token refresh path");
     expect(kept).not.toContain("update the changelog");
-    expect(kept).not.toContain("ovg-implementer");
+    expect(kept).not.toContain("app-implementer");
   });
 
   it("folds a WRAPPED draft back into one line (real capture)", () => {

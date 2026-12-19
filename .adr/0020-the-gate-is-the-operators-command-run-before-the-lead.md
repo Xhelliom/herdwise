@@ -6,7 +6,7 @@
 ## Context
 
 ADR 0017's lead judges a landed worker from the diff, the spec and the acceptance criteria. Nothing
-in a run executes the repo's own checks. Overgate's pipeline puts a machine verdict (`tools/ovg gate`:
+in a run executes the repo's own checks. project B's pipeline puts a machine verdict (`tools/app gate`:
 lint, build, tests) ahead of any review — "an agent never validates another's work on its word" —
 and escalates after a few reds. Without that, the lead spends a worker's worth of quota reading code
 that does not compile, and can approve code it cannot see failing.

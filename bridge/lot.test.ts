@@ -156,7 +156,7 @@ describe("prepareLot — what startCard forks from", () => {
   });
 });
 
-describe("a follow-up of a card of a FINISHED lot (CrewDesign, 2026-11-10)", () => {
+describe("a follow-up of a card of a FINISHED lot (seen on a real project, 2026-11-10)", () => {
   // The follow-up is born with the reviewed card's base — the old lot's branch.
   const world = async () => {
     const dir = repo();

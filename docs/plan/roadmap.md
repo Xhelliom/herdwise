@@ -199,7 +199,7 @@ Demande directe de l'opérateur, petite et autonome, avant le gros chantier Mult
 Lire la roadmap et les étapes d un projet par MCP.
 
 ## Objectif
-Un outil MCP en lecture seule pour lire la roadmap d'un projet et les cartes d'une étape (demande du compagnon de grive).
+Un outil MCP en lecture seule pour lire la roadmap d'un projet et les cartes d'une étape (demande du compagnon du projet E).
 
 ## Contenu
 #162 — scellée le 22/10.
@@ -212,7 +212,7 @@ Piloter plusieurs ordinateurs depuis un Collie central.
 Un Collie central lit et pilote des nœuds (même bridge en rôle `node`, son herdr, son `tailscale serve`) par le tailnet, avec un jeton par nœud en plus de l'identité Tailscale ; une carte porte un environnement nommé que le nœud déclare (ADR 0046).
 
 ## Démo de fin de phase
-Une carte `windows-solidworks` lancée depuis le central s'exécute sur le poste Windows, visible dans le même tableau de bord, ses livrables recopiés sur la carte.
+Une carte `windows-cao` lancée depuis le central s'exécute sur le poste Windows, visible dans le même tableau de bord, ses livrables recopiés sur la carte.
 
 ## Risque traité
 Le point central devient indispensable (traité : le nœud tourne seul, un nœud injoignable = snapshot `disconnected`) ; une porte d'entrée par machine (ADR 0001 amendé).
@@ -226,7 +226,7 @@ Sens seulement quand un nœud tourne déjà de façon sûre.
 - [ ] Lot 2 — le rôle nœud : `node.toml`, jeton, `/api/node/*`, lancement par `launchAgent()` (démo sur arch-2)
 - [ ] Lot 3 — le central : `nodes.toml`, lecture sur `onUpdate`, règle injoignable, colonne `environment`
 - [ ] Lot 4 — git et livrables : diff lu sur le nœud, boîte aux lettres de livrables
-- [ ] Lot 5 — Windows en vrai : démo de bout en bout, validation SolidWorks Validée 26/10 : recon Windows (#165), ADR 0046 (#167) et 0048 (#173), socle Windows (#169-#171), rôle pair /api/node/* (#172, #174). Central abandonné (remplacé par 0048) ; git+livrables absorbés par 0048 lot 4.
+- [ ] Lot 5 — Windows en vrai : démo de bout en bout, validation d'application CAO Validée 26/10 : recon Windows (#165), ADR 0046 (#167) et 0048 (#173), socle Windows (#169-#171), rôle pair /api/node/* (#172, #174). Central abandonné (remplacé par 0048) ; git+livrables absorbés par 0048 lot 4.
 
 ## 18. Board partagé par git — done
 
@@ -250,7 +250,7 @@ Lot 3 de l’ADR 0048 (§5, §7) : identité git du pair, createdBy dérivé, as
 
 Le Dell se pilote comme une machine Linux : tests bridge verts sous Windows, lead au dossier approuvé, mise à jour visible dans Réglages ; le board ne laisse plus une carte en shell nu ni ne propose un lot d un autre poste. Phase board « Nœud Windows fiable ».
 
-Validée le 09/11 (phase board « Nœud Windows fiable ») : tests bridge verts sous Windows (#297), pre-push Windows (#292), lead et copilote au dossier approuvé (#305), mise à jour visible dans Réglages (#291, Dell en 0.277.8), shell nu détecté (#287), fin de lot sans lot d un autre poste (#286). Reste hors phase : lot 5 de l ADR 0046 (Windows en vrai, SolidWorks).
+Validée le 09/11 (phase board « Nœud Windows fiable ») : tests bridge verts sous Windows (#297), pre-push Windows (#292), lead et copilote au dossier approuvé (#305), mise à jour visible dans Réglages (#291, Dell en 0.277.8), shell nu détecté (#287), fin de lot sans lot d un autre poste (#286). Reste hors phase : lot 5 de l ADR 0046 (Windows en vrai, l'application CAO).
 
 ## 22. V2 — 0 : prérequis sur l actuel — done
 
@@ -276,7 +276,7 @@ PWA : accueil par projets (#259), troupeau par projet sous hc (#260), sous-agent
 
 ## 27. Documentation des projets — done
 
-Convention commune (modèle Overgate), page Documents navigable, pages custom plein écran, demande de modif, bilan et mise aux normes, export du plan par PR (#264-278). Validée le 06/11.
+Convention commune (modèle projet B), page Documents navigable, pages custom plein écran, demande de modif, bilan et mise aux normes, export du plan par PR (#264-278). Validée le 06/11.
 
 ## 28. Autonomie par objectif — done
 
@@ -446,7 +446,7 @@ Validée le 16/11 (#457, #458, #460, #461).
 
 Solder les correctifs nés des derniers lots : copilote, redémarrage sous hc, recette, page projet.
 
-Lot 1 Le copilote et le redémarrage (alerte copilote, espacer ses demandes, restart sous hc). Lot 2 Recette et projet (étapes relues par la carte qui refait un écran, dépôt inconnu, toutes les phases en cours en haut — constat CrewDesign 16/11).
+Lot 1 Le copilote et le redémarrage (alerte copilote, espacer ses demandes, restart sous hc). Lot 2 Recette et projet (étapes relues par la carte qui refait un écran, dépôt inconnu, toutes les phases en cours en haut — constat projet A 16/11).
 
 Validée le 17/11 (#463-#465, #467-#470).
 
@@ -617,7 +617,7 @@ Lots 7 à 10 de l audit, à annoncer comme feuille de route : vraie identité po
 - Incident 20/10 23h27 : Fusionner sur la carte 304 (prUrl null) a mergé en local l ancienne branche dans main sans pousser ; PR #148 restée ouverte, main local divergé, update bloquée. Carte bug créée. Réparation proposée : merger la PR #148 sur GitHub, remettre main local sur origin/main, puis update.
 - Phase Retours unifiés créée (go opérateur) après Sobriété, avant Multi-machine. Convention : action → ligne de statut unique dans root ; erreur de formulaire → inline ; connexion → bannière ; agents → toasts + cloche. Lot 1, 2 cartes en série (maxParallel 1). — _13. Retours unifiés_
 - Mesure finale Sobriété (0.223.4) : CPU 5,6 % (15 % au départ, -63 %). Polls moteur 59/10 min (471 avant). Pas sous 3 % : on s arrête quand même, le reste (abonné copilot 49 ms par passage alors que coupé, poll moteur 90 ms) part en carte backlog. Validation proposée à l opérateur. — _12. Sobriété du bridge_
-- 21/10 : réglage par dépôt « merge direct dans main, sans PR » (demande opérateur, pour les projets neufs comme grive). Opérateur seul, défaut PR ; gate + lead conservés ; merge dans le checkout, push si remote ; refus si checkout sale ou hors main. Dépend du correctif du merge local. ADR à écrire.
+- 21/10 : réglage par dépôt « merge direct dans main, sans PR » (demande opérateur, pour les projets neufs comme projet E). Opérateur seul, défaut PR ; gate + lead conservés ; merge dans le checkout, push si remote ; refus si checkout sale ou hors main. Dépend du correctif du merge local. ADR à écrire.
 - 21/10 : lot hors phase Finitions (4 cartes, maxParallel 3) : bug merge local puis merge direct par projet (dépendance), dépôt sans carte, reste de sobriété.
 - 21/10 : liste des projets = dépôts avec cartes + dépôts ajoutés à la main (repo_pref.listed), bouton Ajouter un projet, Retirer de la liste ; on retire l ajout de tous les dépôts connus fait par #151 (trop d éléments).
 - Pas de statut de succès quand le résultat se voit déjà (message envoyé) ; barre de statut en pastille compacte sur desktop, hors barre latérale.
@@ -626,7 +626,7 @@ Lots 7 à 10 de l audit, à annoncer comme feuille de route : vraie identité po
 - Boutons collie-buttons sur /pane : seulement pour le pane orchestrateur du projet (ADR 0044 amende 0042), sinon toujours du code.
 - Le Cadrage est un item de roadmap, pas une phase de board ; une phase vide se supprime depuis l'UI, une phase non vide est refusée (409).
 - Livrables d'agent : dépôt durable par carte tenu par le bridge (ADR 0045), publication par octets (jamais par chemin), MCP publish_file/list/read ; affichage carte, projet, orchestrateur. Phase en 2 lots. — _15. Livrables d agent_
-- Windows : nœud NATIF (herdr Windows + bridge Bun + tailscale serve), pas WSL — le but est de piloter des applis Windows (ex. SolidWorks). Le serveur herdr tourne dans la session utilisateur ouverte (bureau interactif). À vérifier d'abord : API socket herdr sous Windows, bridge sous Bun Windows, scripts Bash à porter. — _17. Multi-machine_
+- Windows : nœud NATIF (herdr Windows + bridge Bun + tailscale serve), pas WSL — le but est de piloter des applis Windows (ex. l'application CAO). Le serveur herdr tourne dans la session utilisateur ouverte (bureau interactif). À vérifier d'abord : API socket herdr sous Windows, bridge sous Bun Windows, scripts Bash à porter. — _17. Multi-machine_
 - 22/10 : ADR 0046 écrite. Central + nœuds (même bridge en rôle node), une porte tailscale serve par machine, jeton par nœud + identité Tailscale, nœud injoignable = snapshot disconnected, environnement déclaré par le nœud, livrables recopiés par le central, ctl.ts sous Bun. Six lots ; 2 et 3 démontrables sur arch-2 avant Windows. — _17. Multi-machine_
 - Autonomie : nouveau toggle opérateur (off par défaut) « peut démarrer un lot quand rien ne tourne » ; mêmes bornes que l'ADR 0030 (ADR 0047).
 - Multi-machine : la phase reste ouverte après l’ADR 0046. On code ici le lot 0 (socle Windows, lot 3 du board, 3 cartes en série) et le lot 2 (rôle nœud, lot 4 du board, 2 cartes en série). Les deux lots peuvent tourner en parallèle (fichiers distincts). ctl.ts (lot 1) attend que le socle soit fait. — _17. Multi-machine_
@@ -646,7 +646,7 @@ Lots 7 à 10 de l audit, à annoncer comme feuille de route : vraie identité po
 - ADR 0052 accepté par l opérateur (05/11) : Collie V2 sur herdr-core, même cerveau, nouveau moteur, projet et orchestrateur au centre ; 6 phases réversibles (0 écran de confiance → 5 sortie de herdr 0.9) ; nom « Collie Board 2 » pendant la migration.
 - Coexistence 0.9/hc (06/11) : le bridge lit les deux moteurs en parallèle (Mux composite, chaque pane appartient à un moteur, actions routées vers lui, nouveaux lancements vers le moteur choisi) + bouton « Migrer l agent » (Claude au repos : arrêt puis claude --resume sous hc, même worktree). Amende ADR 0052 §4.2.
 - Documentation des projets (06/11) : le dépôt fait foi. Le board affiche les .md de main (docs, ADR) et ne stocke aucune doc à lui ; pas de wiki en base, pas de mélange. But : l opérateur lit sur le tél, et des bonnes pratiques de doc pour tous ses projets.
-- Convention de doc (06/11) : modèle Overgate = un socle commun à tous les projets (index « où chercher quoi », AGENTS/CLAUDE court qui y renvoie, statuts ✅🟡❓ + ligne Statut, ADR jamais modifiés, plan par phase avec démo et bilan, doc à jour dans la même PR, CHANGELOG à fragments, découpe au-delà de ~30 Ko) + un module « ce qu on construit » par type de projet (jeu, produit, outil/lib, infra). Un agent choisit le module en posant des questions ; sur un dépôt existant il propose une correspondance, par PR.
+- Convention de doc (06/11) : modèle projet B = un socle commun à tous les projets (index « où chercher quoi », AGENTS/CLAUDE court qui y renvoie, statuts ✅🟡❓ + ligne Statut, ADR jamais modifiés, plan par phase avec démo et bilan, doc à jour dans la même PR, CHANGELOG à fragments, découpe au-delà de ~30 Ko) + un module « ce qu on construit » par type de projet (jeu, produit, outil/lib, infra). Un agent choisit le module en posant des questions ; sur un dépôt existant il propose une correspondance, par PR.
 - Plan dans git (06/11) : le board reste l outil du plan ; à chaque fin de lot, une PR « docs(plan) » exporte roadmap + bilan dans docs/plan/ (l opérateur la merge, le board n écrit jamais dans le dépôt). En direct depuis un autre PC : le board via Tailscale.
 - Pages custom par projet : docs/pages/*.html écrit par l agent, onglet de la page projet, iframe sandbox sans allow-same-origin avec CSP propre. Rangé dans le lot Documentation : convention, page, export.
 - Après le lot Documentation : je lance « Lead des lots de pair » (le mien) avant « Lead fiable sous Windows », que le bridge me refuse (lot du Dell) et qui tomberait sur le même bug du lead pour les lots de pair.
@@ -689,7 +689,7 @@ Réponse de l opérateur (08/11) : ok pour les 4 déductions ; on garde CLAUDE.m
 - Accord opérateur 15/11 : un push qui ne contient que de la doc ne lance ni typecheck ni tests (CI rejoue). Lot « Push doc sans tests » après « Faire le tri ».
 - Session guidée, filtre appareil et « Me préparer le test » existent déjà : le lot 2 se réduit à la portion (5 étapes, écran de fin Encore 5 / J arrête là, total en petit).
 - Accord opérateur 16/11 : phase « Durée des états » en 2 lots (Le board sait depuis quand → L écran le dit). Statut de carte dérivé du journal, borne basse honnête pour un agent. — _44. Durée des états_
-- Accord opérateur 16/11 : phase Finitions de novembre = les 5 cartes du backlog + page Projet qui détaille toutes les phases où un lot tourne (constat CrewDesign).
+- Accord opérateur 16/11 : phase Finitions de novembre = les 5 cartes du backlog + page Projet qui détaille toutes les phases où un lot tourne (constat projet A).
 - Combobox projet du header sans nouvelle dépendance (ni cmdk, ni Radix, ni UI SDK en bêta). UI SDK à revoir quand stable.
 - Réponse à 3fff535a — accord opérateur 17/11 : phase Performance en 3 lots (P1 P3 P4 puis P2 ; P5 P6 P7 ; P8 P9). P6 tranché : le gate ne relance pas les tests validés au pre-push sur le même commit, la CI reste le filet. P10-P14 laissés.
 - Après la phase Performance : solder les constats G3 de l audit (P10-P14) dans une phase « Performance — fin de l audit », en 2 lots ; « Les freins du coût » reste une idée pour plus tard. — _46. Performance_

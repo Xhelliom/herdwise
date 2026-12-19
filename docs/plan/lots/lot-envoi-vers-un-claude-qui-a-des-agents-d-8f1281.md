@@ -15,9 +15,9 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/363
 > Fait :
 > - `locateInputBox` tolère jusqu'à 2 lignes vides entre la bordure basse et la première ligne statut/indice (étape b'), la bordure devant suivre immédiatement.
 > - `extractStatusLines` saute ce même vide, sinon la ligne « ⏵⏵ auto mode on … » disparaissait du bandeau.
-> - Fixture `claude--draft-overgate.txt` (dérivée de `claude--draft-footer-single.txt`, écran exact : bordure, vide, ⏵⏵, vide, ● main, 3 × ◯ ovg-implementer) + test couvrant extractInputDraft, hasInputBox, extractStatusLines, stripChrome.
+> - Fixture `claude--draft-agents.txt` (dérivée de `claude--draft-footer-single.txt`, écran exact : bordure, vide, ⏵⏵, vide, ● main, 3 × ◯ app-implementer) + test couvrant extractInputDraft, hasInputBox, extractStatusLines, stripChrome.
 > - Suite web complète verte (2094 tests), typecheck OK.
 > 
 > Pas fait :
-> - Pas d'envoi réel depuis la PWA vers un pane overgate vivant : vérifié par le test sur fixture uniquement. reply-action.ts n'est pas modifié, il lit extractInputDraft, qui retrouve maintenant le brouillon.
+> - Pas d'envoi réel depuis la PWA vers un pane projet B vivant : vérifié par le test sur fixture uniquement. reply-action.ts n'est pas modifié, il lit extractInputDraft, qui retrouve maintenant le brouillon.
 > - La fixture est dérivée, pas une capture octet pour octet du pane fautif.

@@ -21,4 +21,4 @@ done · partiel · https://github.com/Xhelliom/collie-board/pull/652
 > - `.mailmap` : l'alias à adresse personnelle n'est pas rattaché (il faudrait écrire l'adresse).
 > - Suppression des branches : à valider par l'opérateur (commande dans la PR).
 > 
-> Hors carte, restés tels quels : le nom « Overgate » ailleurs (ADR, docs/dev, plan, tests, nom d'une fixture) ; `Altan` dans les liens et crédits à l'amont ; l'historique git.
+> Hors carte, restés tels quels : le nom « projet B » ailleurs (ADR, docs/dev, plan, tests, nom d'une fixture) ; `Altan` dans les liens et crédits à l'amont ; l'historique git.

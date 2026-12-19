@@ -131,7 +131,7 @@ Un dépôt prend **un** module. Ses fichiers vivent sous `docs/` et sont tous jo
 | `docs/LORE.md` (ou `docs/lore/`) | Univers, noms, ton |
 | `docs/ARCHITECTURE.md` (ou `docs/architecture/`) | Modules, réseau, systèmes |
 
-### 2.2 Produit / SaaS (modèle : CrewDesign)
+### 2.2 Produit / SaaS (modèle : projet A)
 
 | Chemin | Contient |
 |---|---|
@@ -268,16 +268,16 @@ On reprend :
 On évite : quelques reliquats de fichiers racine (`docs/GDD.md`, `docs/FEATURES.md`) à côté de leur
 version découpée — un sujet a un seul chemin.
 
-### CrewDesign (`~/git/CrewDesign`) — le modèle du module produit
+### Projet A — le modèle du module produit
 
 On reprend :
-- `specs/` : une spécification par fonctionnalité (`spec-assemblage.md`, `spec-bom-nomenclature.md`…)
+- `specs/` : une spécification par fonctionnalité (`spec-<fonctionnalite>.md`)
   et un index.
 - `docs/ops/` : runbooks d'exploitation séparés du code.
 
 On évite :
-- **Fichiers de 100 Ko** : `plan/dette-technique.md` (~140 Ko), `plan/phase-12-workflow-documents.md`
-  (~100 Ko), `plan/inbox-fil-sujet.md` (~50 Ko). Plus personne ne les lit en entier, un agent les
+- **Fichiers de 100 Ko** : `plan/dette-technique.md` (~140 Ko), un fichier de phase
+  (~100 Ko), un autre (~50 Ko). Plus personne ne les lit en entier, un agent les
   tronque. → découpe à ~30 Ko (§1.9).
 - **Décisions à deux endroits** : `plan/decisions.md` (~37 Ko) et `docs/adr/`. On ne sait plus
   lequel fait foi. → un seul endroit (§1.4).

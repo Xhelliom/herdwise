@@ -661,8 +661,8 @@ describe("one PR for the lot over the routes (ADR 0041)", () => {
 // a hand-typed path spell `C:/x`. Both must reach the same roadmap and phases (win32 host only:
 // off win32 a drive letter is not an absolute path, and that branch is covered by `paths.test.ts`).
 describe.skipIf(process.platform !== "win32")("a Windows repo path on the project routes", () => {
-  const back = "C:\\Users\\me\\git\\sw-to-crew";
-  const fwd = "C:/Users/me/git/sw-to-crew/";
+  const back = "C:\\Users\\me\\git\\relay-kit";
+  const fwd = "C:/Users/me/git/relay-kit/";
   const enc = encodeURIComponent;
 
   it("accepts C:\\ and C:/ on the roadmap, phases and decisions, under one key", async () => {
@@ -686,7 +686,7 @@ describe.skipIf(process.platform !== "win32")("a Windows repo path on the projec
     expect((await call(db, "GET", `/api/phases?repo=${enc(fwd)}`)).body.phases).toHaveLength(1);
     expect((await call(db, "GET", `/api/phases?repo=${enc(back)}`)).body.phases).toHaveLength(1);
 
-    expect((await call(db, "POST", "/api/phases", { repoPath: "sw-to-crew", name: "x" })).status).toBe(400);
+    expect((await call(db, "POST", "/api/phases", { repoPath: "relay-kit", name: "x" })).status).toBe(400);
     expect((await call(db, "GET", "/api/roadmap?repo=C%3Arepo")).status).toBe(400); // drive-relative: not a repo
   });
 });

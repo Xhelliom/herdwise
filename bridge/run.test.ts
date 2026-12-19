@@ -1132,7 +1132,7 @@ describe("a lot's parallelism ceiling", () => {
 });
 
 describe("the repo's gate (ADR 0020)", () => {
-  async function landed(gate: string | null = "tools/ovg gate") {
+  async function landed(gate: string | null = "tools/app gate") {
     const db = new BoardDb(":memory:");
     const a = db.createCard({ title: "a", repoPath: "/r", status: "ready" });
     db.createRun({ repoPath: "/r", cardIds: [a.id], foldInCap: 0 });
@@ -1251,7 +1251,7 @@ describe("the repo's gate (ADR 0020)", () => {
     expect((events(db, a, "run.halted")[0]!.payload as { reason: string }).reason).toBe("gate stuck for 35 min");
   });
 
-  describe("a gate added after the lead's verdict (boarding-pass, 05/12)", () => {
+  describe("a gate added after the lead's verdict (seen on a real project, 05/12)", () => {
     /** Lead said finished and the PR is open, waiting on GitHub — then the operator sets a gate. */
     async function gatedLate() {
       const db = new BoardDb(":memory:");

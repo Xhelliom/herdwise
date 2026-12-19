@@ -12,7 +12,7 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/264
 
 > Issue : codé
 > 
-> - Fait : `docs/conventions/DOC_CONVENTION.md` (17 Ko) — socle commun (index, AGENTS.md court, ligne Statut + ✅🟡❓, adr/, plan/ par phase, dev/, CHANGELOG à fragments, doc dans la même PR, découpe > 30 Ko) ; 4 modules (jeu, produit/SaaS, outil/lib/plugin, infra/ops) avec leurs chemins ; questions de choix du module + règle « proposer une correspondance, ne rien déplacer, migrer par PR » ; bloc `json doc-paths` machine-lisible (JSON validé) ; exemples Overgate et CrewDesign (repris / évité, tailles réelles relevées).
+> - Fait : `docs/conventions/DOC_CONVENTION.md` (17 Ko) — socle commun (index, AGENTS.md court, ligne Statut + ✅🟡❓, adr/, plan/ par phase, dev/, CHANGELOG à fragments, doc dans la même PR, découpe > 30 Ko) ; 4 modules (jeu, produit/SaaS, outil/lib/plugin, infra/ops) avec leurs chemins ; questions de choix du module + règle « proposer une correspondance, ne rien déplacer, migrer par PR » ; bloc `json doc-paths` machine-lisible (JSON validé) ; exemples projet B et projet A (repris / évité, tailles réelles relevées).
 > - Fait : section « Organise a repo's documentation » dans `skills/collie-board/SKILL.md` qui renvoie au fichier ; `bridge/skill.test.ts` vert.
 > - Pas fait : le code qui lit le bloc (page Documents, bilan de doc) — hors périmètre de cette carte. Doc seule, donc pas de fragment changes/.
 

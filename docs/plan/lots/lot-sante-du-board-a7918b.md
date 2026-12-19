@@ -18,5 +18,5 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/535
 > - Ajouts minimes : `BoardDb.eventsSince` (gates des 24 h, tous dépôts), `StateEngine.lastDisconnectAt`.
 > - Documenté dans skills/collie-board/SKILL.md ; une ligne dans le prompt de l'orchestrateur pour sa ronde.
 > - Tests bun : `bridge/health.test.ts` (lot vieux arrêté puis orphelin, halte tenante, carte review muette > 45 min, gates, routes, rien → listes vides).
-> - Vérifié sur une copie de la base réelle : tablee « Lot 4.1 » (orphelin, merge refusé GraphQL) et Kenobu « Sujet 5 » (pane disparu) sortent en tête.
+> - Vérifié sur une copie de la base réelle : tablee « Lot 4.1 » (orphelin, merge refusé GraphQL) et projet G « Sujet 5 » (pane disparu) sortent en tête.
 > - Pas fait : aucune UI (route lecture seule, demandée comme telle). Le bridge déployé ne la sert qu'après merge + restart.

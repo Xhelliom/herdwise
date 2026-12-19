@@ -143,12 +143,12 @@ describe("NotificationCoordinator — coalescing", () => {
   test("two outstanding agents collapse into one digest that buzzes", () => {
     const { clock, sink, coord } = setup();
     coord.onTransition({ ...agent("p1", "blocked"), cardTitle: "Ship 0.86" }, "working", "blocked");
-    coord.onTransition({ ...agent("p2", "blocked"), cwd: "/home/you/elber" }, "working", "blocked");
+    coord.onTransition({ ...agent("p2", "blocked"), cwd: "/home/you/lumen" }, "working", "blocked");
     clock.fireAll();
     // p1 renders as a single, then p2 promotes it to a summary: one line per alert.
     expect(sink.renders.at(-1)).toEqual({
       title: "2 things to do",
-      body: "demo: agent blocked\nelber: agent blocked",
+      body: "demo: agent blocked\nlumen: agent blocked",
       paneId: undefined,
       renotify: true,
     });
@@ -169,9 +169,9 @@ describe("NotificationCoordinator — coalescing", () => {
     coord.onTransition(agent("p1", "done"), "working", "done");
     clock.fireAll();
     expect(sink.last?.title).toBe("demo · agent finished");
-    coord.onTransition({ ...agent("p2", "blocked"), cwd: "/home/you/elber" }, "working", "blocked");
+    coord.onTransition({ ...agent("p2", "blocked"), cwd: "/home/you/lumen" }, "working", "blocked");
     clock.fireAll();
-    expect(sink.last).toMatchObject({ title: "elber · agent blocked", paneId: "p2", renotify: true });
+    expect(sink.last).toMatchObject({ title: "lumen · agent blocked", paneId: "p2", renotify: true });
     // …and a demand stays when a report arrives after it.
     coord.onTransition(agent("p3", "done"), "working", "done");
     clock.fireAll();

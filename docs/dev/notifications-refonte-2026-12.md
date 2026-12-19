@@ -53,7 +53,7 @@ Réglages en place chez l'opérateur : `blocked`, `done`, `board`, `updates`, `c
 | # | Quoi · source | Déclencheur | Titre / corps réels | Retrait | Canal |
 |---|---|---|---|---|---|
 | P1 | Agent bloqué · `notifications.ts` `onTransition` | pane → `blocked` (`blocked`) | `Needs you · <carte>` / `<dépôt> · <dernier message>` | pane quitte l'état ou disparaît | 📱 (🔔 en lot) |
-| P2 | Agent fini · idem | pane → `done` (`done`) ; copilote, lead, orchestrateur et handoff auto exclus | `Review · <carte>` ou `Done · <dépôt>` / `boarding-pass · Pas encore fini : **8 des 10 runs consécutifs sont passés**. Tous sortent…` | idem | 📱 (🔔 en lot) |
+| P2 | Agent fini · idem | pane → `done` (`done`) ; copilote, lead, orchestrateur et handoff auto exclus | `Review · <carte>` ou `Done · <dépôt>` / `projet C · Pas encore fini : **8 des 10 runs consécutifs sont passés**. Tous sortent…` | idem | 📱 (🔔 en lot) |
 | P3 | Agent bloqué sur une autre machine · `peer-herd.ts` | snapshot du pair `blocked` | `Needs you · <carte>` / `<dépôt> · on <pair>` | le pair ne le dit plus ou ne répond plus | 📱 |
 | N1 | Note d'agent ou d'orchestrateur · `POST /api/board/notify` (route et outil MCP `notify`) → `board-notify.ts` `note` | appel explicite ; `kind` note / question / done | `Note`, `Needs you` ou `Done` `· <carte ou dépôt>` / message coupé à 140 : `UX5 + UX6 mergés : toute la revue Fable agents est livrée. Lot des anciennes cartes lancé.` | pane disparu, ou lue/écartée dans la cloche ; non persistante : aussi changement d'état du pane ou 10 min | 📱, jamais retenue |
 
@@ -67,7 +67,7 @@ En mode objectif, le bilan `done` de l'orchestrateur va au journal de l'objectif
 | B4 | Carte libérée | prédécesseur `done`/`archived` | `Ready · <carte>` / `“<préd.>” is done — this one can start` | la carte démarre ou bouge | 📱 `ready` (coupé) |
 | B5 | Handoff raté | `handoff.expired` / `.failed` | `Stalled · <carte>` / `handoff never landed — the agent wrote no note` ou `handoff failed: <erreur>` | la carte change | 📱 `board` |
 | B12 | `review` sans pane | statut posé à la main | `Review · <carte>` / `moved to review — no session finished it` | la carte quitte `review` | 📱 `done` |
-| R1 | Lot arrêté sur une carte | `run.halted` (gate, PR, démarrage, « blocked outside the code », lead muet) | `Needs you · <carte>` / `CrewDesign · run halted: blocked outside the code: Aucun critère n'est rempli : le worker n'a rien codé…` | la carte change | 📱 (🔔 en lot) |
+| R1 | Lot arrêté sur une carte | `run.halted` (gate, PR, démarrage, « blocked outside the code », lead muet) | `Needs you · <carte>` / `projet A · run halted: blocked outside the code: Aucun critère n'est rempli : le worker n'a rien codé…` | la carte change | 📱 (🔔 en lot) |
 | R2 | Lot terminé | `run.finished` | `Done · <titre de la 1re carte>` / `<dépôt> · run finished — all 3 cards filed` | une carte du lot bouge | 📱 (🔔 en lot ou objectif) |
 | C1 | Copilote muet | 3 reviews échouées de suite | `Stalled · ` (**sujet vide**) / `copilot not answering — 3 reviews in a row timed out; check its pane` | une review aboutit | 📱 `board` |
 | T1 | Terminaux perdus · `resume-lost.ts` | `herd.resumed` | `Note · ` (**sujet vide**) / `Terminaux perdus : 1 terminé laissé, 1 endormi laissé` | 10 min | 📱 toujours |
@@ -130,16 +130,16 @@ Cloche, 8 h de nuit : 26 « agent fini » (19 cartes, 7 d'entre elles deux fois)
 
 ### 4.3 La rafale, en vrai
 
-Lot boarding-pass de 3 cartes, objectif ouvert, nuit du 02 au 03/12 (cloche) :
+Lot projet C de 3 cartes, objectif ouvert, nuit du 02 au 03/12 (cloche) :
 
 ```
-02:02 📱 Needs you · boarding-pass   Objectif : budget atteint, à toi — 25/25 lots …
+02:02 📱 Needs you · projet C   Objectif : budget atteint, à toi — 25/25 lots …
 02:34 🔔 Review · Départ de playtest « gare 3 »…   Le drapeau `--playtest` est codé et committé…
 02:36 🔔 Review · Départ de playtest « gare 3 »…   VERDICT: APPROVE - Ce que demande la carte…
 05:12 🔔 Review · `run_checks.sh` annonce TIMEOUT…  Pas encore fini : **8 des 10 runs…
 05:26 🔔 Review · `run_checks.sh` annonce TIMEOUT…  La carte est finie côté branche…
 05:58 🔔 Review · Un check de vitesse joueur…       J'ai commité la modification : `31eb5feb`…
-06:07 🔔 Needs you · boarding-pass   objectif en pause — budget de l'objectif atteint…
+06:07 🔔 Needs you · projet C   objectif en pause — budget de l'objectif atteint…
 06:08 🔔 Done · Départ de playtest « gare 3 »…      run finished — all 3 cards filed
 ```
 
@@ -150,7 +150,7 @@ Ce que voit le téléphone quand les alertes s'empilent (d'après le code) :
 
 ```
 1 question, 1 done
-CrewDesign · boarding-pass
+projet A · projet C
 ```
 
 ## 5. Verdict par notification
@@ -159,10 +159,10 @@ Règle visée : **titre = projet + ce qui s'est passé** ; **corps = ce que l'op
 
 | # | Verdict | Proposition (titre / corps) | Raison |
 |---|---|---|---|
-| P1 | reformuler | `CrewDesign · agent bloqué` / la question de l'agent, puis la carte | seul vrai « à toi » d'un pane |
+| P1 | reformuler | `projet A · agent bloqué` / la question de l'agent, puis la carte | seul vrai « à toi » d'un pane |
 | P2 | fusionner avec R2 en lot ; hors lot reformuler, une fois par carte | `collie-board · carte prête à relire` / `<carte>` | 2 par carte, texte d'agent non factuel, périmé après merge |
-| P3 | reformuler | `CrewDesign · agent bloqué sur <pair>` / la carte | même fait que P1 |
-| N1 question | garder | `CrewDesign · question` / le message | décision explicite |
+| P3 | reformuler | `projet A · agent bloqué sur <pair>` / la carte | même fait que P1 |
+| N1 question | garder | `projet A · question` / le message | décision explicite |
 | N1 done | fusionner avec R2 | voir R2 | perdu une fois sur deux, ou empilé |
 | N1 note | garder, cloche par défaut (D3) | `<projet> · note` / le message | n'attend rien |
 | B1, B5 | fusionner entre eux, reformuler | `<projet> · carte arrêtée` / `Relancer « <carte> »` | rare, même geste |
@@ -172,7 +172,7 @@ Règle visée : **titre = projet + ce qui s'est passé** ; **corps = ce que l'op
 | R2 | reformuler : **la** notification du lot | `collie-board · 3 PR mergées` (`· PR #596 mergée` s'il n'y en a qu'une) / `3 recettes à tester`, `1 carte bloquée : <cause>`, ou rien | remplace P2 × n + N1 done |
 | C1 | reformuler | `Copilote · ne répond plus` / `Ouvrir son terminal` | sujet vide |
 | T1 | supprimer du téléphone ; cloche seulement si un agent a été repris, une fois par terminal | `Collie · 2 agents repris` | 14 par jour, rien à faire |
-| G1 | garder, reformuler ; absorbe L6 | `boarding-pass · budget de l'objectif atteint` / `Valider ou rallonger — 50 recettes à tester` | un fait, un geste ; dit deux fois |
+| G1 | garder, reformuler ; absorbe L6 | `projet C · budget de l'objectif atteint` / `Valider ou rallonger — 50 recettes à tester` | un fait, un geste ; dit deux fois |
 | H1 | supprimer | — | l'expiration (L4) suffit, rien à perdre |
 | M1, M2 | garder, reformuler | `<projet> · <qui> t'a mentionné` / la carte | rare, humain |
 | L1 | supprimer | — | 1 review copilote en 7 jours ; le verdict est sur la carte |
@@ -183,7 +183,7 @@ Règle visée : **titre = projet + ce qui s'est passé** ; **corps = ce que l'op
 | U1 | garder, en français | `Collie · version x.y.z disponible` / rien | une par release |
 
 Pour le résumé à plusieurs : titre `2 choses à faire`, corps = une ligne par alerte
-(`CrewDesign : question` / `collie-board : 3 PR mergées`), jamais une liste de dépôts nus. Une alerte qui
+(`projet A : question` / `collie-board : 3 PR mergées`), jamais une liste de dépôts nus. Une alerte qui
 ne demande rien (bilan, note) **ne reste pas** dans l'emplacement après affichage de la suivante —
 cela touche la mécanique de retrait (D4).
 

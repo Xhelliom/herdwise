@@ -10,8 +10,8 @@ proposés, livrés par les cartes suivantes de [la revue](../docs/revues/fusion-
 
 Le board fusionne lui-même une PR verte (0027, 0029, 0035) ou la branche d'une carte (0043), vers la
 base de la carte, quelle qu'elle soit. La base par défaut est le `origin/HEAD` du clone local. Sur un
-dépôt où une branche part en production (elber : `master`), et où GitHub ne protège rien (offre
-gratuite : « Upgrade to GitHub Pro »), une carte dont la base est cette branche est mise en production
+dépôt où une branche part en production (projet D : `production`), et où GitHub ne protège rien (offre
+sans protection de branche), une carte dont la base est cette branche est mise en production
 sans humain. À plusieurs (0048), chaque clone a son propre `origin/HEAD` et ses propres réglages.
 
 ## Decision
@@ -28,7 +28,7 @@ gate et le mode d'intégration) :
   la PR reste permis.
 - Une carte déposée par un agent ne choisit pas une base protégée : remplacée par la branche de travail,
   sinon la base par défaut, journalisé sur la carte (`card.base_replaced`) ; un PATCH d'agent vers une base protégée est refusé.
-  Une personne peut partir de `master` (correctif urgent) : la PR s'ouvre, le board ne la fusionne pas.
+  Une personne peut partir de `production` (correctif urgent) : la PR s'ouvre, le board ne la fusionne pas.
 - **Branche de travail** (`work_branch`) : la base d'une carte créée sans base. Vide : le défaut
   déclaré du dépôt, comme avant.
 - Sur un dépôt **partagé**, la branche par défaut de GitHub est protégée tant que l'opérateur ne l'a
@@ -41,7 +41,7 @@ gate et le mode d'intégration) :
 
 ## Ce que ça écarte
 
-- Une exception « cette carte-ci peut fusionner dans master » : la protection n'a pas de dérogation
+- Une exception « cette carte-ci peut fusionner dans production » : la protection n'a pas de dérogation
   par carte, par lot ni par orchestrateur. Pour fusionner, on retire la branche de la liste.
 - Lire ces réglages d'un fichier du dépôt (0020). Les partager par le journal ne sera permis qu'en
   union : un pair ajoute une protection, n'en retire jamais.
@@ -52,6 +52,6 @@ gate et le mode d'intégration) :
 ## Consequences — limite assumée
 
 Le board borne ce qu'il fait lui-même. Un agent a un terminal : seul GitHub (protection de branche)
-l'empêche de taper `git push origin master` ou `gh pr merge`. Le bloc Fusion le dit. Une PR vers une
+l'empêche de taper `git push origin production` ou `gh pr merge`. Le bloc Fusion le dit. Une PR vers une
 branche protégée reste ouverte jusqu'à ce qu'une personne la fusionne sur GitHub ; dans un lot, la carte
 est arrêtée, pas classée.

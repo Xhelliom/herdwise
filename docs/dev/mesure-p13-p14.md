@@ -69,7 +69,7 @@ par minute (`FETCH_EVERY_MS`), 5 dépôts actifs. Coût d'un fetch [live, `time`
 | dépôt | mur | CPU (user + sys) |
 |---|---|---|
 | collie-board | 0,54-0,60 s | 0,09-0,10 s |
-| CrewDesign, grive, sw-to-crew, kenobu-plateforme | 1,03-1,22 s | 0,23-0,28 s |
+| projet A, projet E, projet F, projet H | 1,03-1,22 s | 0,23-0,28 s |
 | `gh auth git-credential` seul | 0,24 s | 0,12 s |
 
 Soit **≈ 1,1 s de CPU par minute pour les 5 dépôts, ≈ 2 % d'un cœur**. Les « ≈ 300 % CPU » de `gh`

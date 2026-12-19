@@ -5,7 +5,7 @@
 
 ## Context
 
-The operator's way of running a project (Overgate, by hand): a **roadmap** of phases that is
+The operator's way of running a project (project B, by hand): a **roadmap** of phases that is
 iterated on; each phase cut into **lots** of tickets run together; an orchestrator that plans with
 them and launches the lots. Collie has the bottom of that — cards, `depends_on`, a *run* (ADR 0017) —
 and nothing above it. The project view (read-only, derived) can only group by *container*, and a
@@ -52,7 +52,7 @@ orchestrator pane that dies or compacts is replaced by one that reads them.
 
 **Roadmap entries as cards.** A card is a thing to start; an intent three phases away is not.
 
-**Importing the repo's Markdown.** Two writers means two truths — Overgate's plan-as-source problem
+**Importing the repo's Markdown.** Two writers means two truths — project B's plan-as-source problem
 turned around. The export is a copy.
 
 **An orchestrator that launches.** It would turn "these, run them without me" into "run whatever I
