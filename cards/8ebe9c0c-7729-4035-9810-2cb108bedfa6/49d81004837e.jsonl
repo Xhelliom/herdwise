@@ -3,3 +3,4 @@
 {"v":1,"hlc":"1797675973494.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"ff4ba253-bd19-4c81-89c2-6a2b82ea940c"}}
 {"v":1,"hlc":"1797675973494.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"GPT Live : répondre tout de suite sur l état du projet, et en deux temps pour le reste","status":"backlog"},"ts":1797675970862}}
 {"v":1,"hlc":"1797675973494.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"438c5509-203f-41a4-ad6f-dbfbba327e23"}}
+{"v":1,"hlc":"1797675986739.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
