@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
+import { MainBranchProtection } from "@/components/main-branch-protection";
 import { useT } from "@/i18n";
 import { boardErrorMessage, fetchMergePolicy, setMergePolicy, type MergePolicy } from "@/lib/board";
 import { setStatus } from "@/lib/status";
@@ -71,6 +72,7 @@ export function MergePolicySettings({ repo }: { repo: string }) {
         </button>
       </form>
       <p className="text-xs text-muted-foreground">{t("project.mergeWorkHint")}</p>
+      <MainBranchProtection repo={repo} onSaved={setList} />
       {list.length ? (
         <div className="flex flex-wrap gap-1.5">
           {list.map((b) => (

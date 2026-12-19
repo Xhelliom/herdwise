@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 
+import { MAIN_BRANCH_CHANGED, MainBranchCheck } from "@/components/main-branch-protection";
 import { useT } from "@/i18n";
 import { Switch } from "@/components/ui/switch";
-import { boardErrorMessage, fetchRepoShare, resendJournal, setRepoShare, type RepoShare } from "@/lib/board";
+import { boardErrorMessage, fetchMainBranch, fetchRepoShare, resendJournal, setRepoShare, type MainBranch, type RepoShare } from "@/lib/board";
 import { setStatus } from "@/lib/status";
 
 // Sharing a repo's board over git (ADR 0048 §1, §6). Off by default; turning it on or off is the
@@ -16,6 +17,9 @@ export function ShareSettings({ repo }: { repo: string }) {
   const [picked, setPicked] = useState<string | undefined>();
   const [asking, setAsking] = useState<"on" | "off" | null>(null);
   const [busy, setBusy] = useState(false);
+  // The box shown with the activation (ADR 0083): ticked unless the operator once unticked it.
+  const [main, setMain] = useState<MainBranch | null>(null);
+  const [protect, setProtect] = useState<boolean | null>(null);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -25,6 +29,17 @@ export function ShareSettings({ repo }: { repo: string }) {
     return () => ac.abort();
   }, [repo, picked]);
 
+  useEffect(() => {
+    if (asking !== "on") return;
+    const ac = new AbortController();
+    setMain(null);
+    setProtect(null);
+    fetchMainBranch(repo, ac.signal)
+      .then(setMain)
+      .catch(() => {});
+    return () => ac.abort();
+  }, [repo, asking]);
+
   if (!info) return null;
   const shared = info.share !== null;
   const remote = info.remote;
@@ -32,7 +47,9 @@ export function ShareSettings({ repo }: { repo: string }) {
   async function apply() {
     setBusy(true);
     try {
-      await setRepoShare(repo, asking === "on" ? remote : null);
+      // Unanswered box: nothing is sent, and the bridge applies its own default.
+      await setRepoShare(repo, asking === "on" ? remote : null, asking === "on" && main ? (protect ?? main.choice ?? true) : undefined);
+      window.dispatchEvent(new Event(MAIN_BRANCH_CHANGED));
       setStatus(asking === "on" ? t("project.share.done", { remote: remote ?? "" }) : t("project.share.stopped"), "success", 2500);
       setInfo(await fetchRepoShare(repo, picked));
     } catch (e) {
@@ -131,6 +148,7 @@ export function ShareSettings({ repo }: { repo: string }) {
                 <p>{t("project.share.askOn")}</p>
                 {info.branch && <p>{t("project.share.askMerge")}</p>}
                 {info.wasShared && <p className="font-medium">{t("project.share.askReactivate")}</p>}
+                {main && <MainBranchCheck info={main} checked={protect ?? main.choice ?? true} disabled={busy} onChange={setProtect} />}
               </>
             ) : (
               <>

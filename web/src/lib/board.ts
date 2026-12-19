@@ -1108,6 +1108,18 @@ export interface MergePolicy {
   protectedBranches: string[];
   workBranch: string | null;
 }
+/** « Protect the main branch » (ADR 0083). `main` null: GitHub did not say; `choice` null: never chosen. */
+export interface MainBranch {
+  main: string | null;
+  protect: boolean;
+  choice: boolean | null;
+  githubProtected: boolean | null;
+  protectedBranches: string[];
+}
+export const fetchMainBranch = (repo: string, signal?: AbortSignal): Promise<MainBranch> =>
+  apiRequest(`/api/repos/main-branch?repo=${encodeURIComponent(repo)}`, { signal });
+export const setMainBranch = (path: string, protect: boolean): Promise<MainBranch> =>
+  apiRequest("/api/repos/main-branch", { method: "POST", body: JSON.stringify({ path, protect }) });
 export const fetchMergePolicy = (repo: string, signal?: AbortSignal): Promise<MergePolicy> =>
   apiRequest(`/api/repos/merge-policy?repo=${encodeURIComponent(repo)}`, { signal });
 export const setMergePolicy = (path: string, change: Partial<MergePolicy>): Promise<MergePolicy> =>
@@ -1173,8 +1185,8 @@ export interface RepoShare {
 export const fetchRepoShare = (repo: string, remote?: string, signal?: AbortSignal): Promise<RepoShare> =>
   apiRequest(`/api/repos/share?repo=${encodeURIComponent(repo)}${remote ? `&remote=${encodeURIComponent(remote)}` : ""}`, { signal });
 /** Share on `remote`, or stop with null. The bridge refuses it to an agent pane. */
-export const setRepoShare = (path: string, remote: string | null): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
-  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote }) });
+export const setRepoShare = (path: string, remote: string | null, protectMain?: boolean): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
+  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote, protectMain }) });
 /** « Renvoyer mon journal »: every line this pair wrote, pushed again — idempotent. Refused to an agent pane. */
 export const resendJournal = (path: string): Promise<{ ok: true; lines: number }> =>
   apiRequest("/api/repos/share/resend", { method: "POST", body: JSON.stringify({ path }) });

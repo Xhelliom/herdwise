@@ -8,13 +8,14 @@ import type { RepoShare } from "@/lib/board";
 const base: RepoShare = { share: null, remotes: ["origin"], remote: "origin", branch: false, wasShared: false, identity: "me@t", sync: null };
 let answer: RepoShare = base;
 const fetchRepoShare = vi.fn(async (_r: string, _remote?: string) => answer);
-const setRepoShare = vi.fn(async (_p: string, _r: string | null) => ({ ok: true as const }));
+const setRepoShare = vi.fn(async (_p: string, _r: string | null, _m?: boolean) => ({ ok: true as const }));
 const resendJournal = vi.fn(async (_p: string) => ({ ok: true as const, lines: 4 }));
 
 vi.mock("@/lib/board", async (orig) => ({
   ...(await orig<typeof import("@/lib/board")>()),
   fetchRepoShare: (r: string, remote?: string) => fetchRepoShare(r, remote),
-  setRepoShare: (p: string, r: string | null) => setRepoShare(p, r),
+  setRepoShare: (p: string, r: string | null, m?: boolean) => setRepoShare(p, r, m),
+  fetchMainBranch: async () => ({ main: "main", protect: false, choice: null, githubProtected: true, protectedBranches: [] }),
   resendJournal: (p: string) => resendJournal(p),
 }));
 
@@ -42,7 +43,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     expect(screen.getByText("Une sauvegarde du board est prise d'abord.")).toBeInTheDocument();
     expect(screen.getByText(/reconstruit ici/)).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Confirmer" }));
-    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin");
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true);
   });
 
   it("warns of the loss before a re-activation", async () => {
@@ -59,7 +60,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     await click(sw);
     expect(screen.getByText("3 changements ne partiront pas.")).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Confirmer" }));
-    expect(setRepoShare).toHaveBeenCalledWith("/r/app", null);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", null, undefined);
   });
 
   it("shows read-only and up-to-date states", async () => {

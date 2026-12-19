@@ -7,6 +7,7 @@
 // longer lists open is asked about by itself and what it became is written back, which is how a row
 // leaves. Two reads closer than MIN_READ_MS share the first: tapping twice does not ask twice.
 
+import { guardedBranches } from "./main-branch.ts";
 import { protectedRefusal } from "./merge-policy.ts";
 import type { BoardDb, BoardEvent, Card } from "./db.ts";
 import { boardBranchPrefix } from "./config.ts";
@@ -170,7 +171,7 @@ export async function prGesture(
   if (!reposOf(db).has(repoPath)) return { ok: false, status: 404, error: "unknown repo" };
   if (!MERGE_MODES.includes(mode)) return { ok: false, status: 400, error: "bad merge mode" };
   if (!Number.isSafeInteger(number) || number <= 0) return { ok: false, status: 400, error: "bad PR number" };
-  const guarded = what === "merge" ? db.repoProtectedBranches(repoPath) : [];
+  const guarded = what === "merge" ? await guardedBranches(db, repoPath, gh) : [];
   const shielded = guarded.length ? protectedRefusal(guarded, (await prStatusOf(repoPath, String(number), gh))?.base) : null;
   if (shielded) return { ok: false, status: 409, error: shielded };
   const r = what === "merge" ? await enableAutoMerge(repoPath, String(number), gh, [], mode) : await closePr(repoPath, String(number), gh);
