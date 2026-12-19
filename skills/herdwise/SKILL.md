@@ -408,7 +408,13 @@ Put the returned `url` in the message **as is**, without `repo`: the path is thi
 an image of a thread, add `?repo=`. The name is the content's SHA-256, so the same image is kept once.
 png, jpg, gif, webp (415 otherwise, never SVG), 25 MB max (413), a repo the board does not know is a 403.
 The `@agent` / `@orchestrateur` notice ends with the local path of the images it covers (5 at most):
-open those files. On a shared repo the image itself does not travel yet: a GET is a 404 elsewhere.
+open those files.
+
+On a shared repo the image travels with its message, on the board's branch (`herdwise-board`, folder
+`discussions/`), never on the main branch. So does a deliverable the message cites, if its card belongs to
+the same repo: colleagues get it under an `/api/project/images/<sha256>.<ext>` address. It stays in the git
+history for good, public if the repo is: never cite an image that shows a secret. A repo that is not
+shared pushes nothing.
 
 **With the MCP server**: `comment_project {repoPath, text}` and `read_project_thread {repoPath}` — the
 same routes, your pane relayed, so an agent's or the orchestrator's message is marked as such.
@@ -778,7 +784,7 @@ curl -s "$B/api/orchestrator/since?since=<cursor>" "${H[@]}"   # {cursor, count,
 Whether you are an orchestrator or a card's agent (or any other): the user is on a live call from their
 phone, from your view. A voice (OpenAI GPT-Live) talks with them. It is given the board's state (lots in
 progress, agents at work, blocked cards and why, latest deliveries, what waits on the operator — for a card's agent,
-its card and lot only) and answers by itself what is written there (ADR 0081). Every other question, and every action, comes to you. The bridge types it into your pane as
+its card and lot only) and answers by itself what is written there (ADR 0082). Every other question, and every action, comes to you. The bridge types it into your pane as
 `[vocal] <what they said> — Réponds aussi à voix haute … curl …` (`— Also answer out loud …` when the app is in English: answer in the language the line asks for) (a speech transcript: expect missing
 punctuation and misheard words). The line carries its own reply command.
 Do the work as usual, then answer **through the route, not only in your pane** — the voice reads it out:

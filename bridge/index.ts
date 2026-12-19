@@ -72,6 +72,7 @@ import { sweepWorktrees } from "./worktree-sweep.ts";
 import { retireHook } from "./retire-terminals.ts";
 import { Hlc, loadPairId } from "./journal.ts";
 import { JournalSync } from "./journal-sync.ts";
+import { journalGitWithImages } from "./thread-image-sync.ts";
 import { voiceFollow } from "./voice-live.ts";
 import { feedVoiceState } from "./voice-state.ts";
 import { readTailnetHosts } from "./tailnet.ts";
@@ -441,7 +442,7 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     engine.onUpdate((snap) => goalWatch.update(snap), "goalWatch");
     // The shared board's journal (ADR 0048 §3): fetch/send for the repos marked shared, throttled
     // inside the consumer — one git op in flight per repo, no timer. Fire-and-forget like the gauge.
-    const journalSync = new JournalSync(board, new Hlc(loadPairId(cfg.stateDir)));
+    const journalSync = new JournalSync(board, new Hlc(loadPairId(cfg.stateDir)), journalGitWithImages(cfg.stateDir, board));
     engine.onUpdate((snap) => void journalSync.update(snap), "journalSync");
   }
 

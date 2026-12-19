@@ -85,7 +85,7 @@ export interface JournalGit {
   people(repo: string): Promise<Person[]>;
 }
 
-const realGit: JournalGit = {
+export const realGit: JournalGit = {
   receive: (repo, remote) => receiveJournal(repo, remote),
   send: (repo, remote, pairId, outbox, message) => sendJournal(repo, remote, pairId, outbox, undefined, message),
   email: (repo) => gitUserEmail(repo),

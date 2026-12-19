@@ -64,7 +64,10 @@ so is the journal.
 
 It holds the board's history: card titles and specs, comments and other free text, runs, phases,
 roadmap, git e-mail addresses, profiles (name, initials, photo), and whatever paths, log excerpts
-or secrets ended up in that text.
+or secrets ended up in that text. It also holds the images of the discussions, including the card
+deliverables a message cites, in `discussions/`
+([ADR 0081](.adr/0081-les-images-d-une-discussion-voyagent-sur-la-branche-du-board.md)); one received is
+served only if its content matches its name, its type and the size cap.
 
 To keep it private:
 

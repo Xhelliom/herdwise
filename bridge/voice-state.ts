@@ -1,4 +1,4 @@
-// What the board knows, said for the ear (ADR 0081): lots in flight, agents at work, what is blocked and why,
+// What the board knows, said for the ear (ADR 0082): lots in flight, agents at work, what is blocked and why,
 // the latest deliveries, what waits on the operator. A live call gets it at its start, then again whenever it
 // changes, as silent context — so the voice answers those questions itself instead of waiting for the agent.
 // Titles and numbers only, derived on each read, stored nowhere. Hung off `engine.onUpdate`: no loop of its own.

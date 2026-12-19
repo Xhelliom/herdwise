@@ -386,6 +386,7 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
                 disabled={upload.uploading}
                 onClick={() => fileRef.current?.click()}
                 aria-label={t("pane.attach")}
+                aria-describedby={sync ? "thread-image-shared" : undefined}
               >
                 {upload.uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
               </Button>
@@ -393,6 +394,11 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
           }
           send={<SendButton type="submit" label={t("comments.send")} hasContent={!!draft.trim()} busy={busy || upload.uploading} />}
         />
+        {sync && repoPath && (
+          <p id="thread-image-shared" className="px-1 pt-1 text-xs text-muted-foreground">
+            {t("comments.imageShared")}
+          </p>
+        )}
         <input
           ref={fileRef}
           type="file"

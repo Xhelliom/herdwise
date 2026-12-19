@@ -1,4 +1,4 @@
-# 0081 — La voix reçoit l'état du board, et répond seule à ce qui y est écrit
+# 0082 — La voix reçoit l'état du board, et répond seule à ce qui y est écrit
 
 **Status:** Accepted
 **Date:** 2026-12-19
