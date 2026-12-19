@@ -37,9 +37,9 @@ jobs:
         run: bun run typecheck
       - name: Audit production dependencies (root)
         run: bun audit --prod
-      # `bun run test` spelled out: --coverage has to reach `bun test`, not the shell suite after it.
+      # Not `bun run test`: --coverage has to reach `bun test`, not the shell suite after it.
       - name: Test (bridge), with coverage
-        run: bun test --coverage ./bridge ./scripts
+        run: bun run test:bun --coverage
       - name: Test (ctl script)
         run: bash scripts/herdwise-ctl.test.sh
 
