@@ -53,11 +53,14 @@ describe("gate (ADR 0020)", () => {
   it.skipIf(process.platform === "win32")("a timed-out gate hands back at once and its whole group dies", async () => {
     const pidFile = `${tmp}/gate-grandchild-${process.pid}`;
     const t0 = performance.now();
-    const r = await spawnGate(["sh", "-c", `sleep 600 & echo $! > ${pidFile}; wait`], tmp, 200);
+    const r = await spawnGate(["sh", "-c", `sleep 600 & echo $! > ${pidFile}; wait`], tmp, 2_000);
     expect(r).toMatchObject({ kind: "error" });
-    expect(performance.now() - t0).toBeLessThan(1_200);
+    // Loose for a loaded machine (`sh` must have written the pid before the kill); the hang it guards against lasts 600 s.
+    expect(performance.now() - t0).toBeLessThan(10_000);
     const grandchild = Number(await Bun.file(pidFile).text());
-    await Bun.sleep(50);
+    // A killed low-priority orphan can take a while to leave the process table: wait for it, 5 s at most.
+    const alive = () => { try { return process.kill(grandchild, 0); } catch { return false; } };
+    for (let i = 0; i < 100 && alive(); i++) await Bun.sleep(50);
     expect(() => process.kill(grandchild, 0)).toThrow();
   });
 

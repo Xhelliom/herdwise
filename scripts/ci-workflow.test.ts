@@ -21,11 +21,21 @@ describe("CI workflows", () => {
 
   test("ci.yml builds the web app, measures both coverages and audits production dependencies", () => {
     expect(ci).toContain("cd web && bun run build");
-    expect(ci).toContain("bun test --coverage ./bridge ./scripts");
+    expect(ci).toContain("bun run test:bun --coverage");
     expect(ci).toContain("bash scripts/herdwise-ctl.test.sh");
     expect(ci).toContain("cd web && bun run test --coverage");
     expect(ci).toMatch(/run: bun audit --prod$/m);
     expect(ci).toContain("cd web && bun audit --prod");
+  });
+
+  // ADR-free rule of package.json: one `--timeout`, because Bun 1.3.14 ignores setDefaultTimeout past the first file.
+  test("the backend test timeout is written once, and the gate, pre-push and CI all go through it", () => {
+    const { scripts } = JSON.parse(read("package.json"));
+    expect(scripts["test:bun"]).toMatch(/^bun test --timeout[ =]\d+ \.\/bridge \.\/scripts$/);
+    expect(scripts.test).toStartWith("bun run test:bun && ");
+    expect(read("scripts/check.sh")).toContain("bun run test\n");
+    expect(read("scripts/git-hooks/pre-push")).toContain("bun run test:bun");
+    expect(ci).toContain("bun run test:bun --coverage");
   });
 
   test("fresh-install.yml replays the install in a container, within 10 minutes, on the commit under test", () => {

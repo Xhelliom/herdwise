@@ -731,3 +731,26 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   - [x] L attente ne bloque ni ne consomme une place de lot
   - [x] Une personne seule peut toujours fusionner à la main
   - [x] ADR écrite
+
+### Lot — Fiabilité · relecture et tests (launched, 2 at a time)
+
+- **Tests git : plus d'échec au hasard quand la machine est chargée** — done
+
+  Le 19/12, la vérification d'une carte a échoué à tort : le test « the remote branch deleted, then a local write » de bridge/git-journal.test.ts a dépassé les 5 s par défaut de Bun alors que d'autres agents travaillaient. Seul, le fichier passe. Ces tests lancent de vrais processus git, plus lents sous charge. Chaque faux échec renvoie un agent au travail et allonge le lot.
+  
+  Mesurer d'abord la durée des tests bridge qui lancent de vrais processus, seuls puis sous charge, et citer les mesures dans la PR. Puis donner un délai adapté en un seul endroit pour ces tests (option de bun test, préchargement bridge/test-preload.ts, ou constante partagée), plutôt qu'un chiffre recopié test par test. Vérifier que l'option choisie existe dans la version de Bun du dépôt et vaut aussi pour bun run check, le pre-push et la CI. Ne supprimer, ignorer ni relancer automatiquement aucun test. Un test réellement bloqué doit toujours finir par échouer.
+
+  - [x] Les durées mesurées, seules et sous charge, sont dans la PR
+  - [x] Trois passages de suite de la suite bridge sous charge sont verts
+  - [x] Un test qui ne finit jamais échoue toujours, dans un délai borné
+  - [x] Aucun test retiré, ignoré ou relancé automatiquement
+- **Après relecture : désarmer les fusions automatiques déjà programmées sur GitHub** — done
+
+  Quand un projet passe en « Après relecture » (ADR 0084), une PR dont l'auto-merge GitHub a été armé avant ce passage reste armée : GitHub la fusionne au vert, sans relecture. L'ADR 0084 le note comme limite connue ; la lever.
+  
+  Au passage de auto à review (route merge-policy, bridge/board-routes.ts), désarmer (gh pr merge --disable-auto, argv, jamais de shell) les PR ouvertes des cartes et des lots de ce dépôt que le board a armées (journal card.automerge_armed, armAutoMerge dans bridge/integrate.ts). Ne pas toucher aux PR que le board n'a pas armées. Le réglage est enregistré même si GitHub ne répond pas ; un échec se voit dans les réglages, avec les PR concernées, jamais avalé. Les lots en attente continuent ensuite par le chemin de relecture existant. Mettre à jour la conséquence par un nouvel ADR court si la règle des ADR l'exige (ne pas réécrire une décision).
+
+  - [x] Passer en « Après relecture » désarme l'auto-merge des PR ouvertes armées par le board, carte et lot, et lui seul (test)
+  - [x] Une PR armée à la main sur GitHub n'est pas touchée (test)
+  - [x] Si GitHub refuse ou ne répond pas, le réglage est enregistré et l'écran nomme les PR encore armées (test)
+  - [x] Repasser en automatique ne réarme rien de lui-même

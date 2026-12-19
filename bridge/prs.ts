@@ -37,6 +37,8 @@ export function openPrsOf(
     } else if (e.type === "card.automerge_armed" || e.type === "card.automerge_refused") {
       const row = open.get(e.cardId);
       if (row) row.autoMerge = e.type === "card.automerge_armed" ? "armed" : "refused";
+    } else if (e.type === "card.automerge_disarmed") {
+      delete open.get(e.cardId)?.autoMerge;
     }
   }
   return open;

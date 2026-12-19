@@ -204,6 +204,17 @@ describe("the setting's route", () => {
     expect((await post(db, "/api/repos/merge-policy", { path: "/r", mergeMode: "maybe" }))!.status).toBe(400);
   });
 
+  it("is saved even when GitHub will not disarm, and names the PR still armed", async () => {
+    const db = new BoardDb(":memory:");
+    const card = db.createCard({ title: "t", repoPath: "/nonexistent-repo" });
+    db.recordEvent(card.id, "card.pr_opened", { url: "https://gh/pull/1" });
+    db.recordEvent(card.id, "card.automerge_armed", { branch: "board/x" });
+    const stillArmed = [{ title: "t", url: "https://gh/pull/1" }];
+    expect(await (await post(db, "/api/repos/merge-policy", { path: "/nonexistent-repo", mergeMode: "review" }))!.json()).toMatchObject({ mergeMode: "review", stillArmed });
+    const read = await handleBoardRoute("/api/repos/merge-policy", new Request("http://x/api/repos/merge-policy?repo=/nonexistent-repo"), ctx(db));
+    expect(await read!.json()).toMatchObject({ stillArmed });
+  });
+
   it("an agent's pane may not tap Merge on a card of such a repo", async () => {
     const db = new BoardDb(":memory:");
     db.setRepoMergeMode("/r", "review");
