@@ -7,6 +7,7 @@ import { lineClass } from "@/components/card-diff";
 import { Panel } from "@/components/card-panel";
 import { MarkdownText } from "@/components/markdown-text";
 import { StatusSignal } from "@/components/status-signal";
+import { PrReview } from "@/components/pr-review";
 import { MENU_ITEM, MoreActions } from "@/components/project-more";
 import { buttonVariants } from "@/components/ui/button";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
@@ -200,6 +201,8 @@ export function PrRoute() {
           </button>
           {showDiff && <DiffBlock detail={detail} />}
         </Panel>
+
+        {detail.state === "open" && <PrReview repo={repo} number={detail.number} own={detail.own} />}
 
         {detail.state === "open" && (
           <div className="flex flex-wrap gap-2">

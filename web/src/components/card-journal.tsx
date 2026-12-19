@@ -338,6 +338,10 @@ export function describeEvent(event: BoardEvent): string {
     case "card.prompted":
       if (p.command) return t("journal.ran", { command: String(p.command) });
       return p.followUp ? t("journal.followUp") : t("journal.specSent");
+    case "card.review_sent":
+      return t("journal.reviewSent", { who: String(p.by) });
+    case "card.review_unsent":
+      return t("journal.reviewUnsent", { reason: reason() });
     case "card.operator_said":
       return t("journal.operatorSaid", { text: String(p.text ?? "").slice(0, 120) });
     case "card.held":

@@ -42,6 +42,7 @@ import { HaltedWaker } from "./halted-wake.ts";
 import { MentionWaker } from "./mention-wake.ts";
 import { StuckCards } from "./stuck-card.ts";
 import { prFollowHook } from "./pr-follow.ts";
+import { reviewRelayHook } from "./pr-review.ts";
 import { isLeadPane, runHook } from "./run.ts";
 import { PeerStore } from "./pairing.ts";
 import { startServer } from "./server.ts";
@@ -409,6 +410,8 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     engine.onUpdate(runHook(board, herdr, cfg, () => engine.current(), adapters, () => peers.outbound(), cost), "run");
     // "PR & done" (ADR 0035): its PR followed to the merge, the card filed then. Journal-driven, so a restart resumes it.
     engine.onUpdate(prFollowHook(board, herdr), "prFollow");
+    // A « request changes » on a card's PR is typed to its agent, once per review (pr-review.ts).
+    engine.onUpdate(reviewRelayHook(board, herdr, cfg, adapters, () => peers.outbound()), "reviewRelay");
     // Filed cards' leftover checkouts and panes, once, on the first snapshot that has a herd to read.
     let swept = false;
     engine.onUpdate((snap) => {
