@@ -2,3 +2,4 @@
 {"v":1,"hlc":"1797675930249.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"phase_id":"f861ac67-7c79-4b77-9d37-c04b57b56014"}}
 {"v":1,"hlc":"1797675930249.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"0971bbc3-7bd3-4786-9c53-ba347970f9d4"}}
 {"v":1,"hlc":"1797675930249.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Dépôt public : retirer les mentions d un projet privé avant l annonce","status":"backlog"},"ts":1797675926879}}
+{"v":1,"hlc":"1797675973494.0006.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"e0867ebf-42d9-4be2-8fd9-439f5b58c172"}}
