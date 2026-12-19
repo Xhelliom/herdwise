@@ -24,6 +24,7 @@ button names are those of the app in English. Installing and running it are cove
 | Know what each Settings tab holds | [11-settings.md](./11-settings.md) |
 | Drive several machines, work with others | [12-machines-and-people.md](./12-machines-and-people.md) |
 | Talk live with the orchestrator or an agent | [13-live-call.md](./13-live-call.md) |
+| Review PRs as a team, protect a branch, release, share safely | [14-team-review-and-release.md](./14-team-review-and-release.md) |
 
 **Finding your way.** Navigation bar: **Home** · **Projects** · **Agents** (+ **Settings**).
 Inside a project, tabs: **Cards** · **Project** · **Discussion** · **Open PRs** · **Roadmap** ·

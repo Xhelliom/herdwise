@@ -650,6 +650,21 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] un projet déjà partagé sur un dépôt public affiche l avertissement
   - [x] visibilité inconnue dite telle quelle
 
+### Lot — Guide · travailler en équipe (launched, one at a time)
+
+- **Guide : relire, protéger et mettre en prod à plusieurs** — done
+
+  Le guide d'utilisation (docs/usage/guide/, lu par l'agent Aide et par les nouveaux venus) ne dit rien des fonctions d'équipe livrées ces derniers jours. Ajouter une page, en anglais comme le reste du guide, au même format court (où toucher, ce qu'on doit voir, pièges), et l'ajouter à la table de docs/usage/guide/README.md.
+  
+  À couvrir : la section de fusion des réglages d'un projet (Automatic / After review), la branche protégée et la branche de travail ; demander la relecture à un membre et retrouver les relectures qu'on te demande ; Approve et Request changes sur une PR, et pourquoi ces boutons manquent sur sa propre PR ; préparer la PR de mise en prod, que le board ne fusionne jamais ; l'avertissement avant de partager un board sur un dépôt public et ce qui part alors. Dire quoi faire quand on est seul sur le projet.
+  
+  Sources : ADR 0084 et 0085, web/src/i18n/messages/project.ts et prs.ts pour les noms exacts des écrans et boutons, skills/herdwise/SKILL.md. Lire le code quand un comportement n'est pas clair, ne rien inventer. Compléter d'un lien docs/usage/guide/12-machines-and-people.md et 11-settings.md au lieu de répéter. Aucun nom de personne, de projet privé ni chemin personnel : le dépôt est public.
+
+  - [x] Une page du guide couvre les cinq sujets, avec les noms exacts des boutons en anglais
+  - [x] La table du README du guide y mène
+  - [x] Les limites réelles sont dites : seul sur le projet, sa propre PR, visibilité du dépôt inconnue
+  - [x] Aucun fichier de code modifié
+
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
 Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.
