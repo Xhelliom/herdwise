@@ -11,3 +11,4 @@
 {"v":1,"hlc":"1797675999351.0006.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"working"}}
 {"v":1,"hlc":"1797675999351.0007.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"starting","to":"working","reason":"agent idle"},"ts":1797675995869}}
 {"v":1,"hlc":"1797675999351.0008.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.prompted","payload":{"chars":5958},"ts":1797675996119}}
+{"v":1,"hlc":"1797676804409.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"deliverable.published","payload":{"cardId":"8ebe9c0c-7729-4035-9810-2cb108bedfa6","name":"releve-attente-gpt-live.md","size":2204,"by":"agent","pane":"t26p"},"ts":1797676803634}}
