@@ -5,6 +5,8 @@
 import type { BoardDb } from "./db.ts";
 import { mergeModesOf, prDiffText, prViewRaw, rerunFailed, updatePrBranch, type GitRunner, type MergeMode } from "./git.ts";
 import { openPrsOf, reposOf } from "./prs.ts";
+import { guardedBranches } from "./main-branch.ts";
+import { isPromotionPr } from "./promote.ts";
 
 export interface PrCheck {
   name: string;
@@ -48,6 +50,8 @@ export interface PrDetail {
   behind: boolean;
   /** Why Merge would fail, or null when it can pass — said before the tap. */
   blocker: MergeBlocker | null;
+  /** The work branch → protected branch PR (promote.ts): merged on GitHub only, no Merge button. */
+  promotion?: boolean;
   files: { path: string; additions: number; deletions: number }[];
   checks: PrCheck[];
   diff: string;
@@ -142,9 +146,11 @@ export async function prDetail(
   // The card that carries it: by the journaled url first (a lot's cards share one PR), then by branch.
   const journaled = [...openPrsOf(db.listPrEvents())].find(([, v]) => v.url === d.url)?.[0];
   const card = (journaled && db.getCard(journaled)) || db.listCards({ includeArchived: true }).find((c) => c.repoPath === repoPath && c.branch === d.head);
+  const work = db.repoWorkBranch(repoPath);
+  const promotion = !!work && d.head === work && isPromotionPr(d.head, d.base, work, await guardedBranches(db, repoPath, gh));
   return {
     ok: true,
-    detail: { ...d, modes, card: card ? { id: card.id, title: card.title, status: card.status } : null, diff: diff?.diff ?? "", diffTruncated: diff?.truncated ?? false },
+    detail: { ...d, ...(promotion ? { promotion } : {}), modes, card: card ? { id: card.id, title: card.title, status: card.status } : null, diff: diff?.diff ?? "", diffTruncated: diff?.truncated ?? false },
   };
 }
 

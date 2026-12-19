@@ -50,6 +50,13 @@ function mount(data: PrSheetData) {
 }
 
 describe("PrRoute", () => {
+  it("offers no Merge button on the release PR, only GitHub", async () => {
+    mount({ repo: "/repo", number: "7", detail: detail({ promotion: true, head: "dev", card: null, modes: ["squash", "merge"] }), error: null });
+    expect(await screen.findByRole("link", { name: "Merge on GitHub" })).toHaveAttribute("href", "https://github.com/o/r/pull/7");
+    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+
   it("shows title, state, author, branches, card, description, files and the diff", async () => {
     mount({ repo: "/repo", number: "7", detail: detail(), error: null });
     expect(await screen.findByRole("heading", { name: "Fix the thing" })).toBeTruthy();

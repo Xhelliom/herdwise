@@ -1395,7 +1395,7 @@ export interface GhPr {
 export interface PrsReading {
   prs: OpenPr[];
   /** Open on GitHub, on no card. `plan`: the board's own lot-end export. */
-  others?: (GhPr & { repoPath: string; origin: "plan" | "other"; replacedBy?: number })[];
+  others?: (GhPr & { repoPath: string; origin: "plan" | "other" | "promotion"; replacedBy?: number })[];
   merged?: (GhPr & { repoPath: string; cardId: string | null })[];
   checkedAt?: number;
 }
@@ -1418,6 +1418,8 @@ export interface PrCheck {
 export type MergeMode = "squash" | "merge" | "rebase";
 
 export interface PrDetail {
+  /** The release PR (work → protected branch): merged on GitHub only. */
+  promotion?: boolean;
   number: number;
   title: string;
   body: string;
@@ -1465,6 +1467,18 @@ export function updatePrBranch(repo: string, number: number, mode?: "rebase"): P
 /** Hand a conflicted PR to an agent: its card's own, or a card filed on the PR's branch — the operator's tap. */
 export function resolvePrConflict(repo: string, number: number): Promise<{ ok: true; card: { id: string; title: string } }> {
   return apiRequest(`/api/board/prs/${number}/resolve`, { method: "POST", body: JSON.stringify({ repo }) }, INTEGRATION_TIMEOUT_MS);
+}
+
+export type Promotion = { state: "opened" | "updated" | "nothing"; url?: string | null; number?: number | null };
+
+/** Where « Préparer la mise en prod » can send; empty: no button. */
+export function fetchPromotionTargets(repo: string, signal?: AbortSignal): Promise<{ targets: string[] }> {
+  return apiRequest(`/api/repos/promote?repo=${encodeURIComponent(repo)}`, { signal });
+}
+
+/** Open, or update, the work branch → `target` PR — the operator's tap. */
+export function preparePromotion(repo: string, target: string): Promise<Promotion> {
+  return apiRequest("/api/repos/promote", { method: "POST", body: JSON.stringify({ path: repo, target }) }, INTEGRATION_TIMEOUT_MS);
 }
 
 /** Merge or close a PR by number — the operator's tap; a card's PR merges through `integrateCard`. */

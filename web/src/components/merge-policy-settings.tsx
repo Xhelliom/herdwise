@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 import { MainBranchProtection } from "@/components/main-branch-protection";
+import { PromoteButton } from "@/components/promote-button";
 import { useT } from "@/i18n";
 import { boardErrorMessage, fetchMergePolicy, setMergePolicy, type MergePolicy } from "@/lib/board";
 import { setStatus } from "@/lib/status";
@@ -115,6 +116,8 @@ export function MergePolicySettings({ repo }: { repo: string }) {
         </button>
       </form>
       <p className="text-xs text-muted-foreground">{t("project.mergeHint")}</p>
+      {/* Keyed: a saved branch changes whether there is anywhere to send. */}
+      <PromoteButton key={`${savedWork}|${list.join()}`} repo={repo} />
     </div>
   );
 }

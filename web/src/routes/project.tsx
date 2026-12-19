@@ -15,6 +15,7 @@ import { usePanelWidth } from "@/hooks/use-panel-width";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { OrchestratorPanel, OrchestratorSheet } from "@/components/orchestrator-panel";
 import { ScopeCost } from "@/components/scope-cost";
+import { PromoteButton } from "@/components/promote-button";
 import { ProjectOpen } from "@/components/project-open";
 import { MigrateAllHc } from "@/components/migrate-hc-button";
 import { MachineSwitcher } from "@/components/machine-switcher";
@@ -558,6 +559,7 @@ export function ProjectRoute() {
             {repo && <PeopleRow ids={identities[repo]} cards={repoCards} who={who} onPick={pickWho} />}
             {repo && <ProjectShowcase repo={repo} />}
             {repo && <ScopeCost repo={repo} className="-my-2 px-1" />}
+            {repo && <PromoteButton repo={repo} />}
             <PhaseStrip
               closed={v.closed}
               currents={currents}
