@@ -59,6 +59,18 @@ describe("an image in a thread", () => {
     await waitFor(() => expect(seen.uploads).toHaveLength(1));
   });
 
+  it("a shared repo says, by the button, that an image stays in the remote's history; an unshared one says nothing", async () => {
+    server.use(http.get("/api/cards/c1/comments", () => HttpResponse.json({ comments: [], sync: { syncedAt: null, retrying: false, pending: [] } })));
+    const { unmount } = render(<CardComments thread={cardThread("c1")} repoPath="/r" />);
+    expect(await screen.findByText(/stays in its history/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Attach image" }).getAttribute("aria-describedby")).toBe("thread-image-shared");
+    unmount();
+    bridge("/api/cards/c1/comments");
+    render(<CardComments thread={cardThread("c1")} repoPath="/r" />);
+    await screen.findByText("No comment yet.");
+    expect(screen.queryByText(/stays in its history/)).toBeNull();
+  });
+
   it("a thread without a repo has nowhere to keep one: no button", () => {
     bridge("/api/cards/c1/comments");
     render(<CardComments thread={cardThread("c1")} repoPath={null} />);

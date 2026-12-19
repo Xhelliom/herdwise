@@ -463,6 +463,7 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "comments.send": { en: "Send the comment", fr: "Envoyer le commentaire" },
   "comments.mentionList": { en: "Mention a member", fr: "Mentionner un membre" },
   "comments.imageAbsent": { en: "image not arrived on this machine", fr: "image pas arrivée sur cette machine" },
+  "comments.imageShared": { en: "An image goes to the git remote and stays in its history — visible to all if the repo is public.", fr: "Une image part sur le remote git et reste dans son historique — visible de tous si le dépôt est public." },
   "comments.sent": { en: "sent", fr: "envoyé" },
   "comments.shared": { en: "shared", fr: "partagé" },
   "comments.retrying": { en: "not shared yet, trying again", fr: "pas encore partagé, nouvel essai" },
