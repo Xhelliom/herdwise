@@ -12,6 +12,8 @@ export interface Person {
   name: string;
   initials?: string;
   aliases: string[];
+  /** The GitHub login a review request names (review-request.ts). */
+  github?: string;
 }
 
 export interface PersonName {
@@ -30,7 +32,7 @@ export interface SelfProfile {
   photo?: string;
 }
 
-/** `[[people]] email, name, initials?, aliases?` → the valid entries; anything malformed is skipped. Pure. */
+/** `[[people]] email, name, initials?, aliases?, github?` → the valid entries; anything malformed is skipped. Pure. */
 export function parsePeople(text: string): Person[] {
   let raw: unknown;
   try {
@@ -46,7 +48,10 @@ export function parsePeople(text: string): Person[] {
     const email = str(p?.email);
     if (!email) continue;
     const aliases = Array.isArray(p.aliases) ? p.aliases.map(str).filter((a): a is string => !!a) : [];
-    out.push({ email, name: str(p.name) ?? localPart(email), initials: str(p.initials), aliases });
+    // It ends up in `gh`'s argv: only what GitHub accepts as a login.
+    const github = str(p.github);
+    const login = github && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(github) ? github : undefined;
+    out.push({ email, name: str(p.name) ?? localPart(email), initials: str(p.initials), aliases, ...(login ? { github: login } : {}) });
   }
   return out;
 }

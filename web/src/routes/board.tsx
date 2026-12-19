@@ -20,6 +20,7 @@ import { matchesWho, personName, useIdentities } from "@/lib/identities";
 import { PhaseFilter } from "@/components/phase-filter";
 import { NewCardSheet } from "@/components/new-card-sheet";
 import { RunSheet } from "@/components/run-sheet";
+import { askAfterLaunch } from "@/components/review-request";
 import { containerIds, dependencyInfo, phaseProgress } from "@/lib/board-groups";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -283,14 +284,18 @@ export function BoardRoute() {
     phaseId?: string | null;
     name?: string;
     maxParallel?: number | null;
+    reviewer?: string;
   }) {
+    const { reviewer, ...run } = input;
     try {
-      await createRun({ cardIds: chosen.map((c) => c.id), ...input });
+      const cardIds = chosen.map((c) => c.id);
+      await createRun({ cardIds, ...run });
       setRunOpen(false);
       setSelection(null);
       const n = t("common.cards", { count: chosen.length });
       // A planned lot drives nothing: say where it is launched from, or it looks like nothing happened.
       setStatus(input.planned ? t("board.lotPlanned", { n }) : t("board.runRecorded", { n }), "info", 4000);
+      if (reviewer !== undefined && activeRepo) await askAfterLaunch(activeRepo, cardIds, reviewer);
     } catch (e) {
       setStatus(boardErrorMessage(e), "error", null);
     }

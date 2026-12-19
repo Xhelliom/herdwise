@@ -125,6 +125,7 @@ import { providersUsage, usageTracker } from "./usage.ts";
 import { fileAsDone } from "./wrapup.ts";
 import { prDetail, prRerun, prUpdateBranch } from "./pr-detail.ts";
 import { submitReview } from "./pr-review.ts";
+import { handleReviewRequestRoute } from "./review-request.ts";
 import { forgetPrRead, notePrOutcome, openPrs, prGesture } from "./prs.ts";
 import { listRepos, scanRootsFor, withDefaultBaseRef, withDefaultBranches } from "./repos.ts";
 import { handleShareRoute, journalStatus, readOnlyRefusal } from "./journal-sync.ts";
@@ -505,6 +506,8 @@ async function route(
   if (migrated) return migrated;
   const comments = await handleCommentRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
   if (comments) return comments;
+  const reviewRequest = await handleReviewRequestRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
+  if (reviewRequest) return reviewRequest;
   const threadImages = await handleThreadImageRoute(pathname, req, ctx);
   if (threadImages) return threadImages;
   const goals = await handleGoalRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);

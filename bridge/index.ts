@@ -43,6 +43,7 @@ import { MentionWaker } from "./mention-wake.ts";
 import { StuckCards } from "./stuck-card.ts";
 import { prFollowHook } from "./pr-follow.ts";
 import { reviewRelayHook } from "./pr-review.ts";
+import { reviewRequestHook } from "./review-request.ts";
 import { isLeadPane, runHook } from "./run.ts";
 import { PeerStore } from "./pairing.ts";
 import { startServer } from "./server.ts";
@@ -412,6 +413,8 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     engine.onUpdate(prFollowHook(board, herdr), "prFollow");
     // A « request changes » on a card's PR is typed to its agent, once per review (pr-review.ts).
     engine.onUpdate(reviewRelayHook(board, herdr, cfg, adapters, () => peers.outbound()), "reviewRelay");
+    // A requested review: its reviewer named once the PR is open, the request closed once reviewed (review-request.ts).
+    engine.onUpdate(reviewRequestHook(board), "reviewRequest");
     // Filed cards' leftover checkouts and panes, once, on the first snapshot that has a herd to read.
     let swept = false;
     engine.onUpdate((snap) => {
