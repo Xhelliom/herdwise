@@ -122,6 +122,44 @@ describe("CardComments", () => {
     expect(screen.getByRole("listitem").textContent).not.toMatch(/shared|partagé|sent|envoyé/);
   });
 
+  it("markdown: bold, list, code, with mentions and cards inside them but not inside code; HTML stays text; newlines kept", async () => {
+    const text = [
+      "première ligne",
+      "seconde ligne",
+      "",
+      "## Titre",
+      "- puce pour @agent",
+      "- *italique* **voir Refonte du fil**",
+      "",
+      "`@agent /card/k1` <img src=x onerror=alert(1)>",
+      "```",
+      "![x](/api/cards/c1/deliverables/a.png) Refonte du fil",
+      "```",
+      "[la carte](/card/k1) [site](https://example.test/a)",
+    ].join("\n");
+    server.use(http.get("/api/cards/c1/comments", () => HttpResponse.json({ comments: [c(1, text)] })));
+    const { container } = render(
+      <MemoryRouter>
+        <CardComments thread="/api/cards/c1/comments" repoPath="/r" cards={[{ id: "k1", title: "Refonte du fil" }]} />
+      </MemoryRouter>,
+    );
+    const cited = await screen.findByRole("link", { name: "Refonte du fil" });
+    expect(cited.closest("strong")).toBeTruthy();
+    expect(screen.getByTitle("@agent").closest("li li")).toBeTruthy();
+    expect(screen.getAllByTitle("@agent")).toHaveLength(1);
+    expect(screen.getByText("italique").tagName).toBe("EM");
+    expect(screen.getByText("Titre")).toBeTruthy();
+    expect(screen.getByText("@agent /card/k1").tagName).toBe("CODE");
+    expect(container.querySelector("pre")!.textContent).toBe("![x](/api/cards/c1/deliverables/a.png) Refonte du fil");
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(screen.getByText(/première ligne/).textContent).toContain("première ligne\nseconde ligne");
+    const own = screen.getByRole("link", { name: "la carte" });
+    expect(own.getAttribute("href")).toBe("/card/k1");
+    expect(own.getAttribute("target")).toBeNull();
+    expect(screen.getByRole("link", { name: "site" }).getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
   it("citations: an unknown /card/ id still links, a short title does not", () => {
     expect(citations("cf /card/zz et le fil", [{ id: "a", title: "fil" }])).toEqual(["cf ", { id: "zz", label: "/card/zz" }, " et le fil"]);
   });

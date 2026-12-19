@@ -859,6 +859,7 @@ describe("a landing the lead never judges (lot « Sessions hc rangées par dép�
     await flush();
     expect(events(db, a, "run.halted")).toHaveLength(1);
     // The orchestrator resumes: the delay counts again from the resume, it does not re-halt at once.
+    await Bun.sleep(2); // a resume in the clock's starting millisecond would already be a whole delay old
     expect(resumeRun(db, db.getRun(run.id)!, true)).toBe(1);
     w.coord.update(snap({ t4s: "unknown" }));
     await flush();

@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { ActorToken } from "@/components/actor-token";
 import { personOf } from "@/components/card-people";
 import { AttachedImages, ImagePreviewSheet } from "@/components/image-attach";
+import { MarkdownText } from "@/components/markdown-text";
 import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/ui/chat/chat-input";
 import { ChatMessageList } from "@/components/ui/chat/chat-message-list";
@@ -100,21 +101,37 @@ type MessagePart = string | { id: string; label: string } | { mention: string } 
 // A newline on either side goes with it: the image is already a block.
 const IMAGE = /\n?!\[([^\]\n]*)\]\((\/api\/cards\/[\w-]+\/deliverables\/[\w-](?:[\w. -]|%20)*\.(?:png|jpe?g|gif|webp)|\/api\/project\/images\/[0-9a-f]{64}\.(?:png|jpg|gif|webp))\)\n?/g;
 
+// Code is matched first so that an image written inside it stays code.
+const CODE_OR_IMAGE = new RegExp(
+  [String.raw`(^[ \t]*(?:\x60{3}|~~~)[\s\S]*?(?:^[ \t]*(?:\x60{3}|~~~).*$|(?![\s\S]))|\x60[^\x60\n]+\x60)`, IMAGE.source].join("|"),
+  "gm",
+);
+
+/** A comment's text cut around its images. Pure. */
+function imageParts(text: string): (string | { image: string; alt: string })[] {
+  const out: (string | { image: string; alt: string })[] = [];
+  let at = 0;
+  for (const m of text.matchAll(CODE_OR_IMAGE)) {
+    if (m[1]) continue;
+    if (m.index > at) out.push(text.slice(at, m.index));
+    out.push({ image: m[3]!, alt: m[2]! });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+
 /** A comment's text, its images, its cited cards and its `@mentions` cut out — the same grammar as the bridge's `mentionsOf`. Pure. */
 export function messageParts(
   text: string,
   cards: { id: string; title: string }[] = [],
 ): MessagePart[] {
   // Images first: a card title or an `@word` in a caption stays in the caption.
-  const out: MessagePart[] = [];
-  let at = 0;
-  for (const m of text.matchAll(IMAGE)) {
-    out.push(...wordParts(text.slice(at, m.index), cards), { image: m[2]!, alt: m[1]! });
-    at = m.index + m[0].length;
-  }
-  return [...out, ...wordParts(text.slice(at), cards)];
+  return imageParts(text).flatMap((p) => (typeof p === "string" ? wordParts(p, cards) : [p]));
 }
 
+// shortcut: run on the text left between Markdown marks, so a card title holding `*` or a backtick is
+// only linked by its /card/ address; match on the source if such titles get cited.
 function wordParts(text: string, cards: { id: string; title: string }[]): MessagePart[] {
   return citations(text, cards).flatMap((part): MessagePart[] => {
     if (typeof part !== "string") return [part];
@@ -130,6 +147,11 @@ function wordParts(text: string, cards: { id: string; title: string }[]): Messag
     return out;
   });
 }
+
+// The Markdown colours are tuned for the page's background; in a bubble they follow the bubble.
+const MINE_MARKDOWN =
+  "[&_a]:text-inherit [&_.text-md-heading]:text-inherit [&_.text-md-code]:text-inherit [&_blockquote]:text-inherit [&_li::marker]:text-inherit [&_code]:bg-brand-foreground/20 [&_pre]:border-brand-foreground/30 [&_pre]:bg-brand-foreground/10 [&_pre+button]:text-inherit";
+const THEIRS_MARKDOWN = "[&_code]:bg-background/70 [&_pre]:bg-background/70";
 
 /** A file's name as a caption: nothing that would end the Markdown it sits in, or name someone. */
 const captionOf = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[[\]@\n]/g, "").trim().slice(0, 80);
@@ -273,9 +295,32 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
               const newDay = !prev || dayKey(prev.ts) !== dayKey(c.ts);
               const first = newDay || author(prev!) !== author(c) || c.ts - prev!.ts > SERIES_MS;
               const me = mine(c);
-              const parts = messageParts(c.text, cards);
-              const images = parts.flatMap((p) => (typeof p !== "string" && "image" in p ? [messageImageSrc(p.image, repoPath)] : []));
+              const parts = imageParts(c.text);
+              const images = parts.flatMap((p) => (typeof p === "string" ? [] : [messageImageSrc(p.image, repoPath)]));
               let image = 0;
+              const stamp = (
+                <time dateTime={new Date(c.ts).toISOString()} className="float-right ml-2 mt-1.5 text-[11px] leading-none opacity-60">
+                  {time(c.ts)}
+                </time>
+              );
+              const words = (text: string) =>
+                wordParts(text, cards ?? []).map((part, j) =>
+                  typeof part === "string" ? (
+                    part
+                  ) : "mention" in part ? (
+                    <span
+                      key={j}
+                      title={`@${part.mention}`}
+                      className={cn("rounded-full px-1.5 font-medium", me ? "bg-brand-foreground/20" : "bg-background/70 text-foreground")}
+                    >
+                      @{mentionLabel(part.mention)}
+                    </span>
+                  ) : "id" in part ? (
+                    <Link key={j} to={cardPath(part.id)} className={cn("font-medium underline underline-offset-2", !me && "text-primary")}>
+                      {part.label}
+                    </Link>
+                  ) : null,
+                );
               return (
                 <Fragment key={c.id}>
                   {newDay && (
@@ -301,30 +346,20 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
                           first && (me ? "rounded-br-md" : "rounded-bl-md"),
                         )}
                       >
-                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                          {parts.map((part, j) =>
-                            typeof part === "string" ? (
-                              part
-                            ) : "image" in part ? (
-                              <MessageImage key={j} src={messageImageSrc(part.image, repoPath)} alt={part.alt} onOpen={openAt(images, image++)} />
-                            ) : "mention" in part ? (
-                              <span
-                                key={j}
-                                title={`@${part.mention}`}
-                                className={cn("rounded-full px-1.5 font-medium", me ? "bg-brand-foreground/20" : "bg-background/70 text-foreground")}
-                              >
-                                @{mentionLabel(part.mention)}
-                              </span>
-                            ) : (
-                              <Link key={j} to={cardPath(part.id)} className={cn("font-medium underline underline-offset-2", !me && "text-primary")}>
-                                {part.label}
-                              </Link>
-                            ),
-                          )}
-                          <time dateTime={new Date(c.ts).toISOString()} className="float-right ml-2 mt-1.5 text-[11px] leading-none opacity-60">
-                            {time(c.ts)}
-                          </time>
-                        </p>
+                        {parts.map((part, j) =>
+                          typeof part === "string" ? (
+                            <MarkdownText
+                              key={j}
+                              text={part}
+                              chat={words}
+                              tail={j === parts.length - 1 ? stamp : undefined}
+                              className={cn("min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]", me ? MINE_MARKDOWN : THEIRS_MARKDOWN)}
+                            />
+                          ) : (
+                            <MessageImage key={j} src={messageImageSrc(part.image, repoPath)} alt={part.alt} onOpen={openAt(images, image++)} />
+                          ),
+                        )}
+                        {typeof parts.at(-1) !== "string" && stamp}
                       </div>
                       {me && sync && <span className="mt-0.5 px-1 text-[11px] text-muted-foreground">{state(c)}</span>}
                     </div>
