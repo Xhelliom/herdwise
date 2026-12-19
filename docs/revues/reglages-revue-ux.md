@@ -261,7 +261,7 @@ actuel tel quel. Sur grand écran : mêmes sections, tout déplié sauf « Régl
 │               Flux (8)         Gérer   │
 │ PAR DÉPÔT    collie-board              │
 │                barrière bun run check ›│
-│              boarding-pass             │
+│              projet C             │
 │                barrière ./scripts/… ›  │
 │              Tous les dépôts (62)    ⌄ │
 └────────────────────────────────────────┘

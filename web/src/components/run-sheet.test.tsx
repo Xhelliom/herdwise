@@ -61,10 +61,10 @@ describe("RunSheet — what the gesture consents to, before it is given", () => 
     expect(await screen.findByText("Barrière · repo")).toBeInTheDocument();
     unmount();
 
-    repoGate = "tools/ovg gate";
+    repoGate = "tools/app gate";
     render(<RunSheet open onClose={() => {}} cards={[card("A")]} repoPath="/home/me/repo" phases={[]} phaseId={null} onConfirm={async () => {}} />);
     const gated = await screen.findByLabelText("Barrière");
-    expect(gated).toHaveTextContent("tools/ovg gate");
+    expect(gated).toHaveTextContent("tools/app gate");
     expect(within(gated).getByRole("button", { name: "Modifier" })).toBeInTheDocument();
   });
 

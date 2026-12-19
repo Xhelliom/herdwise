@@ -591,7 +591,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Connaître · dépôt public anonymisé (launched, one at a time)
 
-- **Dépôt public : retirer les mentions des projets privés avant l annonce** — review
+- **Dépôt public : retirer les mentions des projets privés avant l annonce** — done
 
   Le dépôt est public et cite des projets privés de l opérateur : leurs noms, des chiffres d utilisation, une façon de fusionner, des chemins de sessions. Tout retirer avant l annonce, sans exception.
   
@@ -608,14 +608,14 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Aucun changement de comportement. Fragment bump patch si bridge/ ou web/src/ est touché. Pas de recette.
 
-  - [ ] git grep -i de chaque nom de dépôt privé ne renvoie plus aucune mention de ce dépôt
-  - [ ] aucun détail restant ne permet d identifier un de ces projets
-  - [ ] les documents et tableaux restent lisibles, les tests passent
-  - [ ] le rapport liste les textes du board à corriger à la source, sans citer de nom
+  - [x] git grep -i de chaque nom de dépôt privé ne renvoie plus aucune mention de ce dépôt
+  - [x] aucun détail restant ne permet d identifier un de ces projets
+  - [x] les documents et tableaux restent lisibles, les tests passent
+  - [x] le rapport liste les textes du board à corriger à la source, sans citer de nom
 
-### Lot — GPT Live · réponse remise par le bridge (planned, one at a time)
+### Lot — GPT Live · réponse remise par le bridge (launched, one at a time)
 
-- **GPT Live : la réponse arrive à la voix sans attendre le téléphone** — backlog
+- **GPT Live : la réponse arrive à la voix sans attendre le téléphone** — working
   - after: GPT Live : répondre tout de suite sur l état du projet, et en deux temps pour le reste
 
   Aujourd hui le téléphone va chercher la réponse de l agent à chaque tick : 0 à 4 s de plus, et plus rien si la page est cachée (écran éteint, autre app). Sur un appel réel, une réponse a été dite environ 63 s après son arrivée sur le bridge ; l ancien journal ne prouve pas que ce soit la cause (relevé publié sur la carte dont celle-ci dépend).
@@ -633,7 +633,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.
 
-### Lot — Équipe · protection par défaut et mise en prod (planned, one at a time)
+### Lot — Équipe · protection par défaut et mise en prod (launched, one at a time)
 
 - **Préparer la PR de mise en prod, avec la liste de ce qui part** — backlog
   - after: Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer
@@ -649,7 +649,7 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   - [ ] Son corps liste les cartes depuis la dernière mise en prod
   - [ ] Aucun bouton de fusion dans l app pour cette PR
   - [ ] Rien à envoyer : message, pas de PR vide
-- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — backlog
+- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — working
 
   Sur un projet partagé, la branche principale doit être protégée par défaut (le board n y fusionne pas), mais l opérateur doit pouvoir le désactiver d un toucher : sur certains projets partagés il fusionne beaucoup et vite.
   

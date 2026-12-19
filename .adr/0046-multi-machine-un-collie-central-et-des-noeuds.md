@@ -12,14 +12,14 @@ journal de la roadmap, item *Multi-machine* (décisions `adeab702`, `d6e5465c`, 
 
 L'opérateur veut piloter plusieurs de ses ordinateurs depuis une seule interface — sa propre infra,
 pas un service hébergé. Deux machines sont visées : une deuxième Arch (`arch-2`) et un poste Windows
-où un agent doit piloter des applis Windows, SolidWorks en tête, par COM.
+où un agent doit piloter des applis Windows, l'application CAO en tête, par COM.
 
 Ce qui était déjà tranché avant cet ADR :
 
 - **Un nœud Windows est natif, pas WSL.** Le but est de piloter des applis Windows ; un agent dans
   une VM Linux ne parle pas au COM du bureau.
 - **Le serveur herdr tourne dans la session utilisateur ouverte** (bureau interactif). Un service
-  tourne en session 0, sans bureau : SolidWorks s'y lance invisible ou bloque sur un dialogue que
+  tourne en session 0, sans bureau : l'application CAO s'y lance invisible ou bloque sur un dialogue que
   personne ne voit.
 
 Ce que la reconnaissance a **mesuré** sur le poste Windows (herdr 0.9.5, Bun 1.4.3) :
@@ -166,7 +166,7 @@ du central.
 ### 4. Environnements nommés — déclarés par le nœud, portés par la carte
 
 - **Un environnement est déclaré sur le nœud qui l'offre**, dans son `node.toml` : un nom
-  (`windows-solidworks`, `arch-2`), le chemin de son clone local, et plus tard sa gate. Le nœud le
+  (`windows-cao`, `arch-2`), le chemin de son clone local, et plus tard sa gate. Le nœud le
   publie par `GET /api/node/environments`.
 - **Le central déclare ses nœuds, pas leurs environnements** : `nodes.toml` dit *qui* (nom, URL,
   jeton) ; la liste des environnements est lue des nœuds, gardée en mémoire au dernier contact.
@@ -175,10 +175,10 @@ du central.
   (celui qui le déclare) et le dépôt (celui qu'il y associe).
 - **Un nom est unique sur le tailnet.** Deux nœuds qui déclarent le même nom : les deux sont refusés
   pour ce nom et les réglages du central le disent. Pas de « premier arrivé ».
-- **Nœud absent au lancement : le lancement est refusé, avec sa raison.** *« windows-solidworks :
+- **Nœud absent au lancement : le lancement est refusé, avec sa raison.** *« windows-cao :
   nœud win-cad injoignable »*. La carte reste où elle est. Pas de file d'attente, pas de relance
   automatique (ce serait une boucle), **jamais de repli** sur une autre machine ni sur le central —
-  un agent SolidWorks lancé sur Linux ne fait rien d'utile et ressemble à un succès. Dans un lot,
+  un agent CAO lancé sur Linux ne fait rien d'utile et ressemble à un succès. Dans un lot,
   c'est un lancement raté comme un autre.
 
 **Écarté — les environnements déclarés sur le central.** Le central enverrait alors un chemin au
@@ -190,7 +190,7 @@ savoir où est son clone.
 les cartes.
 
 **Écarté — une carte qui porte une machine, pas un environnement.** C'était la première idée de la
-roadmap. Une machine porte plusieurs dépôts et plusieurs contextes (SolidWorks ou non) ; le nom
+roadmap. Une machine porte plusieurs dépôts et plusieurs contextes (CAO ou non) ; le nom
 choisit les deux à la fois.
 
 **Ce que ça change à `ARCHITECTURE.md` § 9 (*Primary session only*).** Sur le central, un pane d'un
@@ -256,7 +256,7 @@ dépendrait de la disponibilité du nœud des semaines après son merge — ce q
 - **Supervision : une tâche planifiée « à l'ouverture de session, uniquement si l'utilisateur est
   connecté », non élevée**, pour herdr puis le bridge, dans un environnement de logon frais.
   **Jamais un service** (session 0) et **jamais élevé** (COM sépare les niveaux d'intégrité : un
-  client élevé ne s'attache pas au SolidWorks de l'utilisateur). Les panes restent en Windows
+  client élevé ne s'attache pas à l'application CAO de l'utilisateur). Les panes restent en Windows
   PowerShell 5.1, qui a encore `Marshal.GetActiveObject`.
 - **Scripts : `collie-board-ctl.sh` est réécrit en TypeScript sous Bun (`scripts/ctl.ts`)**, une
   source pour Linux, macOS et Windows, testée par `bun test`. Les actions de `herdr-plugin.toml` y
@@ -271,7 +271,7 @@ dépendrait de la disponibilité du nœud des semaines après son merge — ce q
   ACL héritées d'un poste mono-utilisateur sont acceptées.
 - **Installation** : Bun par `bun.sh/install.ps1` (winget ne pose pas `bunx` sans Developer Mode),
   pas de Developer Mode exigé, pas de WSL.
-- **SolidWorks** : la chaîne réelle (ouvrir, `OpenDoc6`, `SaveAs` en image, écran verrouillé
+- **L'application CAO** : la chaîne réelle (ouvrir, relire, export en image, écran verrouillé
   compris) reste à valider sur un poste équipé ; un premier lancement manuel passe la licence et les
   dialogues modaux.
 
@@ -298,7 +298,7 @@ Dit explicitement, pour que personne n'y lise un `TODO` :
 - **pas de MCP distant** (streamable HTTP) : décision `aa86cefd` inchangée ;
 - **pas de migration d'une carte en cours** d'un nœud à l'autre, ni de worktree partagé ;
 - **pas de file d'attente de lancement** pour un nœud absent ;
-- **pas de nœud macOS testé**, pas de nœud WSL, pas de SolidWorks élevé ni en session 0 ;
+- **pas de nœud macOS testé**, pas de nœud WSL, pas d'application CAO élevée ni en session 0 ;
 - **la gate d'un nœud** ([0020](./0020-the-gate-is-the-operators-command-run-before-the-lead.md)) :
   elle sera déclarée dans l'environnement, sur le nœud, jamais envoyée par le central — mais elle
   n'est pas dans les premiers lots ; d'ici là, une carte de nœud n'a pas de gate.
@@ -307,7 +307,7 @@ Dit explicitement, pour que personne n'y lise un `TODO` :
 
 - **Coûts acceptés.** Deux fichiers de config à tenir à la main (`nodes.toml`, `node.toml`) et un
   jeton par nœud à faire tourner. Une carte de nœud n'a pas de diff ni d'action pendant une panne du
-  nœud. Un nœud Windows exige un premier lancement manuel de SolidWorks et une session ouverte.
+  nœud. Un nœud Windows exige un premier lancement manuel de l'application CAO et une session ouverte.
 - **Ce qui reste vrai.** Bridge en loopback, une porte gérée par machine, `checkAccess` et la CSP
   inchangés pour le navigateur, le board seul dans la base du central, aucune boucle nouvelle, aucun
   `agent.start` direct, aucun chemin client lu par un bridge.
@@ -327,4 +327,4 @@ sur le poste Windows en parallèle.
 | **2 — le rôle nœud** | `node.toml` ; rôle `node` (board éteint) ; jeton en temps constant devant `/api/node/*` ; routes `snapshot`, `pane`, `reply`, `keys`, `environments`, `launch` (par `launchAgent()`/`promptAndConfirm()`, environnement déclaré seulement), `diff`, fin de session | Linux (`arch-2`) | M |
 | **3 — le central** | `nodes.toml` ; lecture des nœuds sur `engine.onUpdate`, bridée ; règle « injoignable = `disconnected` » ; panes qualifiés par nœud ; colonne `environment` sur la carte, choix à la création, lancement routé, refus motivé si absent ; réglages : nœuds, environnements, conflits de noms | Linux | M–L |
 | **4 — git et livrables** | diff de carte lu sur le nœud ; nettoyage de worktree demandé au nœud ; merge direct refusé sans clone central ; boîte aux lettres de livrables : recopie et effacement côté nœud, journal avec le nom du nœud | Linux | M |
-| **5 — Windows en vrai** | un nœud `windows-solidworks` de bout en bout depuis le central (démo de fin de phase) ; validation SolidWorks réelle (½ j sur un poste équipé) ; gate déclarée sur le nœud si le besoin est là | Windows | S–M |
+| **5 — Windows en vrai** | un nœud `windows-cao` de bout en bout depuis le central (démo de fin de phase) ; validation d'application CAO réelle (½ j sur un poste équipé) ; gate déclarée sur le nœud si le besoin est là | Windows | S–M |

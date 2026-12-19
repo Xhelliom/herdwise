@@ -19,10 +19,10 @@ done · codé · https://github.com/Xhelliom/herdwise/pull/726
 > commité dans `.adr/`), découpage en 3 lots / 7 cartes avec fichiers nommés, lot A = points 1+2.
 > 
 > Trois faits à lire en premier :
-> - elber est privé sur l'offre gratuite : GitHub n'y protège aucune branche, le board est le seul garde-fou ;
-> - la branche par défaut GitHub d'elber est `master` ; `develop` n'est le défaut que sur le clone de
->   l'opérateur (`origin/HEAD` local). Un clone neuf enverrait les cartes vers master, fusion comprise ;
-> - le board ne peut pas empêcher un agent de pousser dans master depuis son terminal.
+> - sur le projet D, GitHub ne protège aucune branche, le board est le seul garde-fou ;
+> - la branche par défaut GitHub du projet D est `production` ; `integration` n'est le défaut que sur le clone de
+>   l'opérateur (`origin/HEAD` local). Un clone neuf enverrait les cartes vers production, fusion comprise ;
+> - le board ne peut pas empêcher un agent de pousser dans production depuis son terminal.
 > 
 > Pas fait : aucune carte créée (demandé), aucun code, pas de recette (rien de visible ne change).
 > 

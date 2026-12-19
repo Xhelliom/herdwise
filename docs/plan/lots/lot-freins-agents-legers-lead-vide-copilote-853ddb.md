@@ -58,11 +58,11 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/515
 >   tous les plugins actifs. Écrits dans des fichiers sous stateDir (hc tape la commande dans le shell). Passe par launchAgent().
 > - Réglage par dépôt `repo_pref.kept_mcp` : `GET/POST /api/repos/kept-mcp` (POST refusé depuis un pane), bloc
 >   « Outils gardés par les agents du board » dans les réglages du projet. Un nom gardé = un MCP (utilisateur, projet,
->   .mcp.json) ou un plugin. Vérifié : en gardant zendesk + stripe, l'agent a bien collie-board + zendesk et le plugin stripe.
+>   .mcp.json) ou un plugin. Vérifié : en gardant un serveur et un plugin, l'agent a bien collie-board + ce serveur et ce plugin.
 > - L'orchestrateur, « Nouvel agent », la reprise d'agents perdus et les pairs distants ne sont pas touchés.
 > 
 > ## Pas fait / limites
-> - Les connecteurs claude.ai (Gmail, Slack, Crewdesign…) ne peuvent pas être gardés : `--strict-mcp-config` les coupe et
+> - Les connecteurs claude.ai (Gmail, Slack…) ne peuvent pas être gardés : `--strict-mcp-config` les coupe et
 >   ils ne sont dans aucun fichier de config. Un dépôt qui en a besoin doit déclarer le serveur dans `.mcp.json`.
 > - Les skills personnels (~/.claude/skills) restent : aucun flag ne les filtre sans couper aussi le skill collie-board.
 > - La suite `bun test` complète tournait encore au bout de 20 min sans rien afficher, je l'ai arrêtée ; les fichiers touchés passent

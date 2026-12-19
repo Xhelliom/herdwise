@@ -7,14 +7,14 @@ import { asksNothing, notifyCardId, notifyContent, repoOf, summaryContent, updat
 
 const CWD = "/home/you/.herdr/worktrees/collie-board/board/ship-it";
 const CARD = { status: "done", paneId: "p1", cwd: CWD, cardId: "c1", cardTitle: "Ship 0.86" } as const;
-const HAND = { status: "done", paneId: "p2", cwd: "/home/you/git/elber" } as const;
+const HAND = { status: "done", paneId: "p2", cwd: "/home/you/git/lumen" } as const;
 const fr = (a: NotifySubject, subtitle: string | null = null) => notifyContent(a, subtitle, "fr");
 const en = (a: NotifySubject, subtitle: string | null = null) => notifyContent(a, subtitle, "en");
 
 describe("repoOf", () => {
   test("takes the segment under `worktrees`, else the last one", () => {
     expect(repoOf(CWD)).toBe("collie-board");
-    expect(repoOf("/home/you/git/elber/")).toBe("elber");
+    expect(repoOf("/home/you/git/lumen/")).toBe("lumen");
   });
 });
 
@@ -29,7 +29,7 @@ describe("notifyContent: project · fact, then the gesture", () => {
 
   test("a finished agent names its card, or says nothing", () => {
     expect(fr({ ...CARD, cardStatus: "review" })).toEqual({ title: "collie-board · carte prête à relire", body: "Ship 0.86" });
-    expect(en(HAND)).toEqual({ title: "elber · agent finished", body: "" });
+    expect(en(HAND)).toEqual({ title: "lumen · agent finished", body: "" });
   });
 
   test("the board's facts", () => {
@@ -68,9 +68,9 @@ describe("summaryContent", () => {
   test("counts what is waiting and lists one line per alert, most urgent first", () => {
     const alerts: NotifySubject[] = [
       { status: "done", cwd: "/src/collie-board", fact: { kind: "lotDone", cards: 3 } },
-      { status: "blocked", cwd: "/src/CrewDesign", fact: { kind: "question" } },
+      { status: "blocked", cwd: "/src/Atelier", fact: { kind: "question" } },
     ];
-    expect(summaryContent(alerts, "fr")).toEqual({ title: "2 choses à faire", body: "CrewDesign : question\ncollie-board : lot terminé : 3 cartes" });
+    expect(summaryContent(alerts, "fr")).toEqual({ title: "2 choses à faire", body: "Atelier : question\ncollie-board : lot terminé : 3 cartes" });
     expect(summaryContent(alerts, "en").title).toBe("2 things to do");
   });
 

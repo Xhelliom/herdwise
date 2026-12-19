@@ -58,7 +58,7 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/312
 > - `bridge/git.ts` : `classifyMergeRefusal` (behind / conflict / other, sur le texte de `gh`) et `updateBranch` (`gh pr update-branch <branche>`, seul shell-out, garde `-`).
 > - `bridge/integrate.ts` `mergeWhenReady` : refus « not up to date » → mise à jour de la branche sur GitHub, `run.merge {wait, updated}` ; l'ask suivant merge une fois les checks verts. La mise à jour compte comme un push pour la grâce des checks (sinon rollup vide = merge sans CI). Conflit (au merge ou à la mise à jour) → `conflict: true`, chemin existant (agent, sinon halt avec la raison). Autre échec → halt avec la raison.
 > - `MAX_WAIT_MS` = 3 h : une attente GitHub plus longue devient un refus que le coordinateur halte (« … for N h — not merging ») → réveil de l'orchestrateur, plus d'attente silencieuse.
-> - Tests : classification (texte réel CrewDesign #1004), mise à jour puis merge, grâce après mise à jour, conflit, échec de mise à jour, plafond d'attente. Suite complète verte (1992).
+> - Tests : classification (texte réel projet A), mise à jour puis merge, grâce après mise à jour, conflit, échec de mise à jour, plafond d'attente. Suite complète verte (1992).
 > 
 > Pas fait / à savoir
 > - Les attentes de 14–16 h relevées dans le journal (ex. collie-board #232, loquivox #91) coïncident avec un board muet toute la nuit (aucun événement d'aucune carte) : très probablement la machine en veille, pas un bug. Le plafond ne peut rien pendant la veille ; au réveil, des checks verts mergent normalement.

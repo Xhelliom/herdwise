@@ -15,7 +15,7 @@ describe("VoiceJournalBlock", () => {
           calls: [
             {
               call: "live_1",
-              target: "/home/me/git/elber",
+              target: "/home/me/git/lumen",
               at,
               turns: [
                 { at, who: "operator", text: "Où en est la PR ?" },
@@ -31,7 +31,7 @@ describe("VoiceJournalBlock", () => {
       ),
     );
     render(<VoiceJournalBlock />);
-    await userEvent.click(await screen.findByText("elber"));
+    await userEvent.click(await screen.findByText("lumen"));
     const items = screen.getAllByRole("listitem").filter((li) => li.closest("ol"));
     expect(items.map((li) => li.textContent?.replace(/^[\d:\s]+(AM|PM)?\s*/, ""))).toEqual([
       "You — Où en est la PR ?",

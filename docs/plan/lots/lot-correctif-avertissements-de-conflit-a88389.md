@@ -23,5 +23,5 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/506
 > - Rendus 390 px publiés sur la carte : lot-conflits-closed.png, lot-conflits-open.png.
 > - Recette écrite ; recette de la carte « Planifier un lot signale… » réécrite (il faut toucher la ligne).
 > 
-> Non fait : rien. Pas vérifié sur le vrai téléphone ni sur les données CrewDesign (rendu fait sur le vrai
+> Non fait : rien. Pas vérifié sur le vrai téléphone ni sur les données du projet A (rendu fait sur le vrai
 > composant + CSS de build, avec 7 cartes / 21 paires simulées).

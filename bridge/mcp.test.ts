@@ -190,7 +190,7 @@ describe("mcp: tools", () => {
   });
   it("project_roadmap: the roadmap text, clipped, then a phase's cards with status, flow and lot", async () => {
     const { call, calls } = setup({}, {
-      "GET /api/roadmap": { text: `# Roadmap — grive\n\n## Explore\nDétail X${"y".repeat(9000)}` },
+      "GET /api/roadmap": { text: `# Roadmap — pinson\n\n## Explore\nDétail X${"y".repeat(9000)}` },
       "GET /api/phases": { body: { phases: [
         { id: "ph1", name: "Explore", position: 0, closedAt: null, pipelineId: "f1" },
         { id: "ph0", name: "Vieille", position: -1, closedAt: 1 },

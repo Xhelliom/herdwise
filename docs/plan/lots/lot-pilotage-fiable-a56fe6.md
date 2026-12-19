@@ -42,12 +42,12 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/287
 > 
 > Pas fait :
 
-## « Mettre la doc aux normes » : ne plus citer Overgate dans la carte créée
+## « Mettre la doc aux normes » : ne plus citer projet B dans la carte créée
 
 done · codé · https://github.com/Xhelliom/collie-board/pull/300
 
 > Issue : codé
 > 
-> - Texte de la carte « Mettre la doc aux normes » (fr + en, web/src/i18n/messages/docs.ts) : « le socle commun » / « the common base », plus de mot Overgate.
-> - DOC_CONVENTION.md : Overgate retiré des règles (ligne Statut, §1.2 règles par zone, titre §2.1 Jeu) ; il ne reste que dans §5 « Exemples », comme modèle d'origine.
+> - Texte de la carte « Mettre la doc aux normes » (fr + en, web/src/i18n/messages/docs.ts) : « le socle commun » / « the common base », plus de mot projet B.
+> - DOC_CONVENTION.md : projet B retiré des règles (ligne Statut, §1.2 règles par zone, titre §2.1 Jeu) ; il ne reste que dans §5 « Exemples », comme modèle d'origine.
 > - Fragment changes/ (patch), tests web (2025) et bridge/docs.test.ts verts. Commit 643b21afa.

@@ -67,7 +67,7 @@ describe("ProjectOpen", () => {
   });
 
   it("a fallback to herdr 0.9: the space is greyed with why, and the box turns orange and says why", async () => {
-    const bodies = mount({ engine: "herdr09", fallback: true, place: { space: "CrewDesign", tab: null } }, { engine: "herdr09", fallback: true });
+    const bodies = mount({ engine: "herdr09", fallback: true, place: { space: "Atelier", tab: null } }, { engine: "herdr09", fallback: true });
     await userEvent.click(screen.getByRole("button", { name: "Actions" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "New terminal" }));
     expect(await screen.findByText(/herdr-core is not answering/)).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("ProjectOpen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Open the terminal" }));
     const note = await screen.findByRole("status");
     expect(note).toHaveAttribute("data-tone", "attention");
-    expect(note).toHaveTextContent("herdr-core was not answering: opened in herdr 0.9, workspace « CrewDesign » — invisible in herdr-app.");
+    expect(note).toHaveTextContent("herdr-core was not answering: opened in herdr 0.9, workspace « Atelier » — invisible in herdr-app.");
     expect(bodies).toEqual([{ repoPath: "/r/app", open: "terminal" }]);
   });
 

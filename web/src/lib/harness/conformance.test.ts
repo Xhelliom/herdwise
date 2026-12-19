@@ -34,7 +34,7 @@ const NEUTRAL = [
   "claude--draft-footer-empty.txt",
   "claude--draft-footer-single.txt",
   "claude--draft-footer-wrapped.txt",
-  "claude--draft-overgate.txt",
+  "claude--draft-agents.txt",
   // /effort is a ←/→ slider, not a list: no grammar reads it.
   "claude--v2341-effort.txt",
 ];

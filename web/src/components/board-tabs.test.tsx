@@ -77,27 +77,27 @@ describe("BoardTabs and RepoTitle", () => {
 
   it("offers the repos with cards and the ones listed by hand — not every repo the bridge knows", async () => {
     withCards("/r/app");
-    __setListedRepos(["/r/grive"]);
+    __setListedRepos(["/r/pinson"]);
     const router = createMemoryRouter([{ path: "*", element: <RepoTitle /> }], {
       initialEntries: ["/board/project"],
     });
     render(<RouterProvider router={router} />);
     await openPicker();
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All projects", "app", "grive", "Add a project…"]);
-    await userEvent.click(screen.getByRole("option", { name: "grive" }));
-    expect(router.state.location.search).toBe("?repo=%2Fr%2Fgrive");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All projects", "app", "pinson", "Add a project…"]);
+    await userEvent.click(screen.getByRole("option", { name: "pinson" }));
+    expect(router.state.location.search).toBe("?repo=%2Fr%2Fpinson");
   });
 
   it("adds a known repo to the list and opens its project", async () => {
     withCards("/r/app");
-    __setListedRepos(["/r/grive"]);
+    __setListedRepos(["/r/pinson"]);
     let posted: unknown;
     server.use(
       http.get("/api/repos", () =>
         HttpResponse.json({
           repos: [
             { path: "/r/app", name: "app", source: "card" },
-            { path: "/r/grive", name: "grive", source: "herd", listed: true },
+            { path: "/r/pinson", name: "pinson", source: "herd", listed: true },
             { path: "/r/scan", name: "scan", source: "scan" },
           ],
           hiddenCount: 0,
@@ -105,7 +105,7 @@ describe("BoardTabs and RepoTitle", () => {
       ),
       http.post("/api/repos/listed", async ({ request }) => {
         posted = await request.json();
-        return HttpResponse.json({ ok: true, paths: ["/r/grive", "/r/scan"] });
+        return HttpResponse.json({ ok: true, paths: ["/r/pinson", "/r/scan"] });
       }),
     );
     const router = createMemoryRouter([{ path: "*", element: <RepoTitle /> }], {
@@ -114,7 +114,7 @@ describe("BoardTabs and RepoTitle", () => {
     render(<RouterProvider router={router} />);
     await choose("Add a project…");
     await userEvent.click(await screen.findByRole("button", { name: /\/r\/scan/ }));
-    expect(screen.queryByRole("button", { name: /\/r\/grive/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /\/r\/pinson/ })).toBeNull();
     expect(posted).toEqual({ path: "/r/scan", listed: true });
     expect(router.state.location.pathname).toBe("/board/project");
     expect(router.state.location.search).toBe("?repo=%2Fr%2Fscan");
@@ -122,7 +122,7 @@ describe("BoardTabs and RepoTitle", () => {
 
   it("removes a hand-listed repo from the list", async () => {
     withCards("/r/app");
-    __setListedRepos(["/r/grive"]);
+    __setListedRepos(["/r/pinson"]);
     let posted: unknown;
     server.use(
       http.post("/api/repos/listed", async ({ request }) => {
@@ -130,9 +130,9 @@ describe("BoardTabs and RepoTitle", () => {
         return HttpResponse.json({ ok: true, paths: [] });
       }),
     );
-    render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <RepoTitle /> }], { initialEntries: ["/board/project?repo=%2Fr%2Fgrive"] })} />);
+    render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <RepoTitle /> }], { initialEntries: ["/board/project?repo=%2Fr%2Fpinson"] })} />);
     await choose("Remove from the list");
-    expect(posted).toEqual({ path: "/r/grive", listed: false });
+    expect(posted).toEqual({ path: "/r/pinson", listed: false });
     await waitFor(() => expect(screen.queryByRole("option", { name: "Remove from the list" })).toBeNull());
   });
 
@@ -169,10 +169,10 @@ describe("BoardTabs and RepoTitle", () => {
   });
 
   it("lists every project on a view that only knows its own repo", async () => {
-    __setListedRepos(["/r/grive"]);
+    __setListedRepos(["/r/pinson"]);
     withCards("/r/app", "/r/web");
     render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <ThreadRoute /> }], { initialEntries: ["/board/thread?repo=%2Fr%2Fapp"] })} />);
     await openPicker();
-    await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All projects", "app", "web", "grive", "Add a project…"]));
+    await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All projects", "app", "web", "pinson", "Add a project…"]));
   });
 });

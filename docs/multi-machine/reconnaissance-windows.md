@@ -4,7 +4,7 @@
 
 Reconnaissance préalable à l'ADR « nœud Windows » : peut-on faire tourner herdr + le bridge
 **nativement** (pas WSL) sur un poste Windows, pour qu'un agent y pilote des applis Windows —
-SolidWorks via COM en tête ? Aucun code produit n'a été modifié ; tout ce qui suit a été exécuté à la
+l'application CAO via COM en tête ? Aucun code produit n'a été modifié ; tout ce qui suit a été exécuté à la
 main sur le poste, le 2026-10-22.
 
 **Verdict : faisable avec adaptations.** Le cœur — herdr natif, le socket, le bridge sous Bun, le
@@ -23,7 +23,7 @@ poignée de bugs de chemins. Détail et effort en [§ 6](#6-recommandation).
 | Tailscale | 1.104.2 |
 | Claude Code | 2.1.308 (installeur natif, `~/.local/bin/claude.exe`) |
 | Collie | `main` @ `214599e` (0.231.1) |
-| SolidWorks | **non installé** (`SldWorks.Application` absent du registre) — voir [§ 4](#4-com--solidworks) |
+| L'application CAO | **non installée** (`<App>.Application` absent du registre) — voir [§ 4](#4-com--application-cao) |
 
 ---
 
@@ -205,9 +205,9 @@ le Bash du chemin d'exploitation au lieu d'en maintenir deux copies. À trancher
 
 ---
 
-## 4. COM / SolidWorks
+## 4. COM / application CAO
 
-**SolidWorks n'est pas installé sur le poste : ouvrir SolidWorks, ouvrir une pièce et exporter une
+**L'application CAO n'est pas installée sur le poste : ouvrir l'application CAO, ouvrir une pièce et exporter une
 capture n'ont pas pu être testés.** Office non plus (`Excel.Application`, `Word.Application` absents).
 Le **mécanisme** a été vérifié avec le seul serveur COM d'appli graphique disponible,
 `Shell.Application` (Explorer, hors processus, fenêtre visible), **depuis le pane PowerShell herdr**
@@ -225,40 +225,40 @@ closed=ok                                        ← fermeture via COM
 ```
 
 La capture montre bien la fenêtre Explorer sur le bureau de l'utilisateur. Correspondance avec
-SolidWorks : `New-Object -ComObject SldWorks.Application` + `.Visible = $true` ↔ ouverture ;
-`OpenDoc6` ↔ relecture ; `ModelDoc2.Extension.SaveAs` en `.png` ↔ capture.
+l'application CAO : `New-Object -ComObject <App>.Application` + `.Visible = $true` ↔ ouverture ;
+l'API de l'application ↔ relecture et export `.png`.
 
 **Pièges — constatés :**
 
 - **La fenêtre s'est ouverte derrière** la fenêtre au premier plan (anti-vol de focus de Windows).
   Sans gêne pour l'API ; un agent qui « regarde » l'écran doit appeler un `SetForegroundWindow` ou
-  passer par l'export de SolidWorks plutôt que par une capture d'écran.
+  passer par l'export de l'application CAO plutôt que par une capture d'écran.
 - **Le pane est en STA, intégrité moyenne, session 2** : les bonnes conditions. Elles tiennent
   parce que herdr tourne dans la session de l'utilisateur.
 
-**Pièges — connus, à vérifier sur un poste SolidWorks :**
+**Pièges — connus, à vérifier sur un poste de CAO :**
 
 - **Session** : un serveur herdr lancé comme service ou tâche « que l'utilisateur soit connecté ou
-  non » tourne en **session 0**, sans bureau. SolidWorks s'y lance invisible, ou bloque sur un
+  non » tourne en **session 0**, sans bureau. L'application CAO s'y lance invisible, ou bloque sur un
   dialogue que personne ne voit. Le nœud doit être une tâche « à l'ouverture de session ».
 - **Élévation** : COM sépare les niveaux d'intégrité. Un client élevé ne s'attache pas
-  (`GetActiveObject`) à un SolidWorks non élevé, et inversement : il en lance un second. herdr le
+  (`GetActiveObject`) à une application CAO non élevée, et inversement : il en lance un second. herdr le
   prévoit (`herdr server --allow-unelevated-clients`). Règle : tout non élevé.
 - **PowerShell 7** n'a plus `[Runtime.InteropServices.Marshal]::GetActiveObject`, nécessaire pour
-  s'attacher à une session SolidWorks déjà ouverte. Les panes herdr sont en Windows PowerShell 5.1,
+  s'attacher à une session de CAO déjà ouverte. Les panes herdr sont en Windows PowerShell 5.1,
   qui l'a. Le garder ainsi, ou passer par un petit utilitaire .NET Framework.
-- **Licence et premiers lancements** : licence SolidNetWork, contrat de licence, écran d'accueil et
+- **Licence et premiers lancements** : licence réseau, contrat de licence, écran d'accueil et
   dialogues « nouveautés » sont modaux. Tant qu'ils sont ouverts, les appels COM échouent
   (`RPC_E_CALL_REJECTED`). Il faut un premier lancement manuel, et un filtre de messages COM avec
   réessais dans les scripts.
 - **Écran verrouillé** : un agent travaille souvent en l'absence de l'opérateur, donc session
-  verrouillée. Une capture d'écran (`CopyFromScreen`) échoue alors ; le rendu interne de SolidWorks
-  pour `SaveAs` en image reste à vérifier dans cet état.
-- **Version de ProgID** : `SldWorks.Application` pointe vers la dernière version installée ;
-  `SldWorks.Application.<n>` cible une version précise si plusieurs cohabitent.
+  verrouillée. Une capture d'écran (`CopyFromScreen`) échoue alors ; le rendu interne de l'application CAO
+  pour l'export en image reste à vérifier dans cet état.
+- **Version de ProgID** : `<App>.Application` pointe vers la dernière version installée ;
+  `<App>.Application.<n>` cible une version précise si plusieurs cohabitent.
 
-**Effort** : COM lui-même **nul** (ça marche depuis un pane). Valider la chaîne SolidWorks réelle
-demande **½ j sur un poste équipé** : refaire la sonde (ouvrir, `OpenDoc6`, `SaveAs` png, écran
+**Effort** : COM lui-même **nul** (ça marche depuis un pane). Valider la chaîne CAO réelle
+demande **½ j sur un poste équipé** : refaire la sonde (ouvrir, relire, exporter en png, écran
 verrouillé compris).
 
 ---
@@ -314,7 +314,7 @@ Adaptations, par ordre de nécessité :
 | 7 | `processStartedAt` sous Windows ; `claudeCandidates` avec `.exe` | deux agents dans un même dossier ; bridge hors PATH | S |
 | 8 | Install : Bun via `bun.sh/install.ps1` (pour `bunx`), `core.autocrlf=false` ou `.gitattributes eol=lf` | build, SHA reproductibles | XS (doc) |
 | 9 | `HERDR_API.md` : `C-c` accepté en 0.9.5 ; doc Windows (named pipe, sessions, piège du PATH) | — | XS |
-| — | Validation SolidWorks réelle sur un poste équipé | lever la dernière inconnue | ½ j |
+| — | Validation d'application CAO réelle sur un poste équipé | lever la dernière inconnue | ½ j |
 
 Total pour un nœud exploitable (1, 2, 3, 4, 5, 8) : environ **8 à 11 jours**. Rendre la suite de
 tests verte sous Windows (6, 7) ajoute environ 3 jours.
