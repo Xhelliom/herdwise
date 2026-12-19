@@ -531,6 +531,23 @@ export const project = defineMessages({
   },
   "project.share.offline": { en: "Offline", fr: "Hors ligne" },
   "project.share.readOnly": { en: "Read-only: {reason}", fr: "Lecture seule : {reason}" },
+  "project.share.askWhat": {
+    en: "What goes on the branch: cards and their specs, agent reports, comments and discussion images, names, git e-mail addresses and photos, and any local path written in that text.",
+    fr: "Ce qui part sur la branche : cartes et leurs specs, rapports d'agents, commentaires et images des discussions, noms, adresses e-mail git et photos, et les chemins locaux écrits dans ces textes.",
+  },
+  "project.share.public": {
+    en: "Public repository ({remote}): anyone can read everything the shared board sends.",
+    fr: "Dépôt public ({remote}) : n'importe qui peut lire tout ce que le board partagé envoie.",
+  },
+  "project.share.publicOther": {
+    en: "The other way: share to a private remote (add one with git, then pick it under “Remote”).",
+    fr: "L'autre voie : partager sur un remote privé (ajoute-le avec git, puis choisis-le dans « Remote »).",
+  },
+  "project.share.acceptPublic": { en: "I agree to make all of this public", fr: "J'accepte de rendre tout cela public" },
+  "project.share.unknown": {
+    en: "Visibility of {remote} unknown: check who can read it.",
+    fr: "Visibilité de {remote} inconnue : vérifie qui peut le lire.",
+  },
   "project.share.askOn": {
     en: "A backup of the board is taken first.",
     fr: "Une sauvegarde du board est prise d'abord.",

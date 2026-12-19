@@ -1168,6 +1168,8 @@ export interface RepoShare {
   remote: string | null;
   /** Whether `remote` already has a shared board — signalled only; null when it could not be asked. */
   branch: boolean | null;
+  /** Who can read `remote`, asked of GitHub; "unknown" when it cannot say. Older bridges omit it. */
+  visibility?: "public" | "private" | "unknown" | null;
   /** This clone was shared before: re-activating loses what was edited meanwhile (§ 6). */
   wasShared: boolean;
   identity: string;
@@ -1187,8 +1189,8 @@ export interface RepoShare {
 export const fetchRepoShare = (repo: string, remote?: string, signal?: AbortSignal): Promise<RepoShare> =>
   apiRequest(`/api/repos/share?repo=${encodeURIComponent(repo)}${remote ? `&remote=${encodeURIComponent(remote)}` : ""}`, { signal });
 /** Share on `remote`, or stop with null. The bridge refuses it to an agent pane. */
-export const setRepoShare = (path: string, remote: string | null, protectMain?: boolean): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
-  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote, protectMain }) });
+export const setRepoShare = (path: string, remote: string | null, protectMain?: boolean, acceptPublic?: boolean): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
+  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote, protectMain, acceptPublic }) });
 /** « Renvoyer mon journal »: every line this pair wrote, pushed again — idempotent. Refused to an agent pane. */
 export const resendJournal = (path: string): Promise<{ ok: true; lines: number }> =>
   apiRequest("/api/repos/share/resend", { method: "POST", body: JSON.stringify({ path }) });

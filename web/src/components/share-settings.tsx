@@ -17,6 +17,7 @@ export function ShareSettings({ repo }: { repo: string }) {
   const [picked, setPicked] = useState<string | undefined>();
   const [asking, setAsking] = useState<"on" | "off" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   // The box shown with the activation (ADR 0083): ticked unless the operator once unticked it.
   const [main, setMain] = useState<MainBranch | null>(null);
   const [protect, setProtect] = useState<boolean | null>(null);
@@ -30,6 +31,7 @@ export function ShareSettings({ repo }: { repo: string }) {
   }, [repo, picked]);
 
   useEffect(() => {
+    setAccepted(false);
     if (asking !== "on") return;
     const ac = new AbortController();
     setMain(null);
@@ -43,12 +45,18 @@ export function ShareSettings({ repo }: { repo: string }) {
   if (!info) return null;
   const shared = info.share !== null;
   const remote = info.remote;
+  const isPublic = info.visibility === "public";
 
   async function apply() {
     setBusy(true);
     try {
       // Unanswered box: nothing is sent, and the bridge applies its own default.
-      await setRepoShare(repo, asking === "on" ? remote : null, asking === "on" && main ? (protect ?? main.choice ?? true) : undefined);
+      await setRepoShare(
+        repo,
+        asking === "on" ? remote : null,
+        asking === "on" && main ? (protect ?? main.choice ?? true) : undefined,
+        asking === "on" && isPublic ? accepted : undefined,
+      );
       window.dispatchEvent(new Event(MAIN_BRANCH_CHANGED));
       setStatus(asking === "on" ? t("project.share.done", { remote: remote ?? "" }) : t("project.share.stopped"), "success", 2500);
       setInfo(await fetchRepoShare(repo, picked));
@@ -122,6 +130,13 @@ export function ShareSettings({ repo }: { repo: string }) {
             </select>
           </label>
         )}
+        {isPublic && (shared || asking === "on") && (
+          <div className="flex flex-col gap-1 rounded-sm border border-status-blocked/60 bg-status-blocked/10 p-2 text-xs">
+            <p className="font-medium">{t("project.share.public", { remote: remote ?? "" })}</p>
+            <p>{t("project.share.publicOther")}</p>
+          </div>
+        )}
+        {info.visibility === "unknown" && <p className="text-xs">{t("project.share.unknown", { remote: remote ?? "" })}</p>}
         {!shared && info.branch && <p className="text-xs">{t("project.share.branch", { remote: remote ?? "" })}</p>}
         {state && <p role="status" className="text-xs">{state}</p>}
         {sync?.outdated && <p className="rounded-sm border border-status-blocked/40 bg-status-blocked/10 p-2 text-xs">{t("project.share.outdated")}</p>}
@@ -145,10 +160,17 @@ export function ShareSettings({ repo }: { repo: string }) {
           <div role="alertdialog" aria-label={t("project.share.on")} className="flex flex-col gap-2 rounded-xl border border-status-blocked/40 bg-status-blocked/10 p-3 text-xs">
             {asking === "on" ? (
               <>
+                <p>{t("project.share.askWhat")}</p>
                 <p>{t("project.share.askOn")}</p>
                 {info.branch && <p>{t("project.share.askMerge")}</p>}
                 {info.wasShared && <p className="font-medium">{t("project.share.askReactivate")}</p>}
                 {main && <MainBranchCheck info={main} checked={protect ?? main.choice ?? true} disabled={busy} onChange={setProtect} />}
+                {isPublic && (
+                  <label className="flex items-start gap-2 font-medium">
+                    <input type="checkbox" checked={accepted} disabled={busy} onChange={(e) => setAccepted(e.target.checked)} />
+                    <span>{t("project.share.acceptPublic")}</span>
+                  </label>
+                )}
               </>
             ) : (
               <>
@@ -160,7 +182,12 @@ export function ShareSettings({ repo }: { repo: string }) {
               <button type="button" disabled={busy} onClick={() => setAsking(null)} className="rounded-sm border px-3 py-1.5">
                 {t("project.share.cancel")}
               </button>
-              <button type="button" disabled={busy} onClick={() => void apply()} className="rounded-sm bg-primary px-3 py-1.5 text-primary-foreground">
+              <button
+                type="button"
+                disabled={busy || (asking === "on" && isPublic && !accepted)}
+                onClick={() => void apply()}
+                className="rounded-sm bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-50"
+              >
                 {t("project.share.confirm")}
               </button>
             </div>

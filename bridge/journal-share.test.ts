@@ -8,6 +8,7 @@ import { handleBoardRoute } from "./board-routes.ts";
 import { BoardDb } from "./db.ts";
 import { Hlc } from "./journal.ts";
 import { FETCH_EVERY_MS, JournalSync, journalStatus } from "./journal-sync.ts";
+import { visibilityProbe } from "./remote-visibility.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
 // ADR 0048 §1 and §6: sharing a repo's board is the operator's gesture — activation on an absent and
@@ -188,6 +189,28 @@ describe("/api/repos/share — the operator's route", () => {
     const off = await call(pb.db, stateDir, "POST", "/api/repos/share", { path: b, remote: null });
     expect(off.body).toEqual({ ok: true, dropped: unsent });
     expect((await call(pb.db, stateDir, "GET", `/api/repos/share?repo=${encodeURIComponent(b)}`)).body).toMatchObject({ share: null, wasShared: true });
+  });
+
+  test("a public remote is shared only with the explicit agreement", async () => {
+    const { root, clones } = setup(1);
+    const a = clones[0]!;
+    const pa = install(a, A, { t: 1_000_000 });
+    const stateDir = mkdtempSync(join(root, "state-"));
+    const real = visibilityProbe.ask;
+    visibilityProbe.ask = async () => "public";
+    try {
+      expect((await call(pa.db, stateDir, "GET", `/api/repos/share?repo=${encodeURIComponent(a)}`)).body).toMatchObject({ visibility: "public" });
+      for (const acceptPublic of [undefined, "true", false]) {
+        const no = await call(pa.db, stateDir, "POST", "/api/repos/share", { path: a, remote: "origin", acceptPublic });
+        expect(no).toMatchObject({ status: 409, body: { ok: false, kind: "public" } });
+        expect(no.body.error).toContain("public");
+      }
+      expect(pa.db.repoShare(a)).toBeNull();
+      const yes = await call(pa.db, stateDir, "POST", "/api/repos/share", { path: a, remote: "origin", acceptPublic: true });
+      expect(yes.body).toMatchObject({ ok: true });
+    } finally {
+      visibilityProbe.ask = real;
+    }
   });
 
   test("« Renvoyer mon journal »: a force-push is signalled, holds the sends, and the resend restores it for every pair", async () => {
