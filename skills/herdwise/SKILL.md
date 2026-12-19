@@ -1053,6 +1053,11 @@ base GitHub announces for the PR. The refusal is one sentence, the PR stays open
 the PR stays allowed. A card you file with a protected `baseRef` gets the work branch (else the default base) instead (journaled
 `card.base_replaced`), and a PATCH aiming a card at one is refused. Do not try `gh pr merge` yourself on such a PR.
 
+The **main branch** (GitHub's default branch) has its own box, the user's too: ticked by sharing a project, off on
+projects shared before and on unshared ones. Ticked, it is a protected branch like the others; if GitHub cannot say
+its name, the board merges nothing there. `POST /api/repos/main-branch` with `{path, protect}` is refused from a pane
+The share gesture carries the box too.
+
 At the **end of every lot**, the board opens one **“docs(plan)” PR** that writes `docs/plan/roadmap.md` (= the
 `format=md` roadmap), `docs/plan/etapes.md` (= `format=steps`) and `docs/plan/lots/<lot>.md` (the lot's bilan) on
 the base. The user merges it; the board never pushes the base. Do not open that PR yourself, nor commit `docs/plan/`
@@ -1079,6 +1084,7 @@ curl -s "$B/api/repos" | jq '.repos[] | {path, gate}'        # gate = the comman
 curl -s "$B/api/repos/integration?repo=/abs/repo"           # {"integration":"pr"|"direct"}
 curl -s "$B/api/repos/plan-export?repo=/abs/repo"           # {"enabled":true|false} — the end-of-lot plan PR
 curl -s "$B/api/repos/merge-policy?repo=/abs/repo"          # {"protectedBranches":[…], "workBranch":name|null} — protected: never merged into by the board
+curl -s "$B/api/repos/main-branch?repo=/abs/repo"           # {"main":name|null,"protect":bool,"githubProtected":bool|null,…}
 curl -s "$B/api/repos/model?repo=/abs/repo" | jq '.harnesses[] | {kind, value}'  # value: {provider, model, effort} | null
 curl -s "$B/api/project/facts[?repo=/abs/repo]"                # per card, read off its journal: gate result, the lead's
                                                               # verdict and reason, review verdict, PR + auto-merge,
