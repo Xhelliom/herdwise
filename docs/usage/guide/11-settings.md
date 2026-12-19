@@ -15,7 +15,8 @@
 | **System** | **Updates**, **Backup**, **Connection**, **MCP server** |
 | **About** | bridge status: version, engine, service, push, copilot, lot |
 
-**Per-project** settings: the project's **Settings** tab (default model, autonomy, integration, offered environments).
+**Per-project** settings: the project's **Settings** tab (default model, autonomy, integration, offered environments;
+review, merge and sharing: [14](./14-team-review-and-release.md)).
 
 **Traps**
 - **Backup → Restore…** replaces the whole board (the bridge first exports the current state to `backups/`).
