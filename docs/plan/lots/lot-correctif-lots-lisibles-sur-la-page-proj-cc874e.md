@@ -20,7 +20,7 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/485
 > - Les cartes sont en retrait dans le cadre, avec un filet vertical ; le titre d'une carte passe en graisse normale (au lieu de medium).
 > - L'étiquette « Prêt » passe du vert à l'orange, pour que le vert reste réservé à « fait ».
 > - Toutes les actions sont là : Lancer ce lot / Reprendre, ⋯ (supprimer), Voir les cartes, Supprimer les vides, icônes carte et terminal, coût. Les signaux animés sont inchangés.
-> - Vérifié à 390 px sur CrewDesign A3 (capture publiée : lots-telephone.png). Types OK, 2269 tests web OK.
+> - Vérifié à 390 px sur le projet A (étape A3) (capture publiée : lots-telephone.png). Types OK, 2269 tests web OK.
 > 
 > Pas fait : pas de capture en thème sombre (les jetons de couleur d'état existent pour les deux thèmes).
 

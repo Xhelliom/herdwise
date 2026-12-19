@@ -817,7 +817,7 @@ export async function cleanupCard(
   // The board itself landed this card's work (a PR it opened was merged, or it was folded into its lot's
   // branch). What the branch still holds is what came AFTER — the agent's closing bilan committed past the
   // fold, or commits a squash-merge never makes ancestors — and "ahead and not pushed" would refuse
-  // that for ever, in silence: 28 finished CrewDesign lot cards kept their checkout this way.
+  // that for ever, in silence: 28 finished lot cards of one project kept their checkout this way.
   const landedByBoard = db.listEvents(card.id, 500).some((e) => e.type === "card.pr_merged" || e.type === "card.lot_merged");
   if (!opts.discard) {
     // `refusalFor` rather than `gate`, which would re-read the state we already have.

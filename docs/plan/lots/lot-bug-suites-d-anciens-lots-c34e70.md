@@ -44,5 +44,5 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/336
 > - La garde de fin de lot refuse une base `board/…`, pas toute base « autre que la branche par défaut » : une carte peut légitimement être posée sur une autre base (ex. `develop`), le champ est ouvert à la création.
 > - Tant que l'ancien lot tourne encore, une suite démarrée hors lot part toujours de sa branche de lot (elle a besoin de son code) ; seul un lot fini est remonté.
 > - Le correctif du pli sans branche de lot est dans le câblage des ports, sans test unitaire dédié.
-> - Rien réparé sur CrewDesign : le travail des PR #1019/#1024/#1026 reste à reporter sur master à la main.
+> - Rien réparé sur le projet A : le travail de trois PR reste à reporter sur la branche principale à la main.
 > - Pas de recette : reproduire demande un lot fini puis une suite, rien de vérifiable en quelques gestes.

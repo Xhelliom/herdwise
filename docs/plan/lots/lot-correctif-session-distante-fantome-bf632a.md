@@ -16,8 +16,8 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/522
 > 
 > ## Cause réelle (vérifiée sur le Dell, 2026-11-20)
 > - `GET /api/cards/310da804…/remote` → session t18. Le snapshot du pair donne pour t18 : agent claude, working,
->   cwd `C:\Users\steph\.herdr\worktrees\sw-to-crew\board-sw-mesh-rs-publier-les-parametres-des-toles-repe`,
->   et sa sortie montre la tâche de la carte (tôles, répétitions, symétries).
+>   cwd `C:\Users\steph\.herdr\worktrees\projet-f\board-une-carte`,
+>   et sa sortie montre la tâche de la carte.
 > - **t18 n'est donc PAS un pane réattribué** : c'est bien l'agent de la carte, relancé au 3ᵉ démarrage (t16 → t17 → t18).
 > - Vraie cause du blocage : remettre la carte au backlog fermait seulement une session *locale* ; la session
 >   distante (journal `card.remote_launched`) restait ouverte, donc chaque Démarrer répondait 409 « already running ».

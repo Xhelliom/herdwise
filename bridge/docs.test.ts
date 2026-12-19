@@ -139,7 +139,7 @@ describe("docBilan: the gaps to the convention", () => {
     return { docs, lines };
   };
 
-  test("an Overgate-shaped tree (socle + jeu module) has none", () => {
+  test("a game-shaped tree (socle + jeu module) has none", () => {
     const { docs, lines } = tree({
       "AGENTS.md": 5017,
       "CLAUDE.md": 40,
@@ -165,7 +165,7 @@ describe("docBilan: the gaps to the convention", () => {
     expect(docBilan(docs, lines, convention)).toEqual([]);
   });
 
-  test("a CrewDesign-shaped tree lists each gap once", () => {
+  test("a product-shaped tree lists each gap once", () => {
     const { docs, lines } = tree(
       {
         "AGENTS.md": 18_000,
@@ -175,7 +175,7 @@ describe("docBilan: the gaps to the convention", () => {
         "docs/adr/0001-postgres.md": 2000,
         "plan/decisions.md": 37_000,
         "plan/dette-technique.md": 140_000,
-        "specs/spec-assemblage.md": 12_000,
+        "specs/spec-export.md": 12_000,
         "docs/ops/backup.md": 3000,
         "docs/ops/deploy.md": 3000,
         "docs/ARCHITECTURE.md": 8000,

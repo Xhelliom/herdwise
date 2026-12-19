@@ -1567,7 +1567,7 @@
 
 ### Fixed
 
-- Carte « Mettre la doc aux normes » : parle du socle commun, ne cite plus Overgate dans chaque projet (6e27c75)
+- Carte « Mettre la doc aux normes » : parle du socle commun, ne cite plus projet B dans chaque projet (6e27c75)
 
 ## [0.277.6] - 2026-11-07
 
@@ -3317,7 +3317,7 @@
 
 ### Changed
 
-- Exemples neutres (plus de référence à Overgate) dans le prompt de suggestion de barrière et les commentaires (ae32307)
+- Exemples neutres (plus de référence à projet B) dans le prompt de suggestion de barrière et les commentaires (ae32307)
 
 ## [0.168.0] - 2026-10-10
 

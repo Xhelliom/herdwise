@@ -53,7 +53,7 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/278
 > Fait (commit d603ea8a8) :
 > - `bridge/docs.ts` : `docBilan` pur, calculé contre le bloc `doc-paths` de DOC_CONVENTION.md (ou celui du dépôt dans docs/README.md) — rubriques requises du socle et du module détecté, pas de module, AGENTS/CLAUDE > 15 Ko ou écrits plusieurs fois, `decisions.md` à côté des ADR, fichier > 30 Ko (hors CHANGELOG), fichiers de docs/ sans ligne Statut (groupés). `GET /api/docs` renvoie `bilan`.
 > - Page Documents : bandeau « Bilan de doc », un écart par ligne (fr/en), ✅ si conforme ; bouton « Mettre la doc aux normes » → carte via `POST /api/cards` (pas d'agent.start) dont la spec liste les écarts et demande : lire le dépôt, poser les questions (type, public, solo/équipe, existant) via une décision ouverte avec `cardId`, proposer une correspondance, PR par lot, rien supprimé ni déplacé hors PR.
-> - Tests bun : arbre type Overgate conforme (aucun écart), type CrewDesign (10 écarts), arbre sans module. Tests web : bandeau, carte créée, état conforme. SKILL.md documente `bilan`. Fragment bump: minor.
+> - Tests bun : arbre type projet B conforme (aucun écart), type projet A (10 écarts), arbre sans module. Tests web : bandeau, carte créée, état conforme. SKILL.md documente `bilan`. Fragment bump: minor.
 > 
 > Pas fait / limites :
 > - « Décisions à deux endroits » est une heuristique sur le nom `decisions.md` hors rubrique de module (le journal du GDD reste permis) : le contenu n'est pas comparé.

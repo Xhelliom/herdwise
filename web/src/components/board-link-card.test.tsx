@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { BoardLinkCard } from "./board-link-card";
 import { ROOT_ROUTE_ID } from "@/lib/loaders";
 
-const pane = (over: object) => ({ paneId: "t1", agent: "claude", status: "idle", cwd: "/home/u/git/boarding-pass", workspaceId: "hc", workspaceLabel: "hc", ...over });
+const pane = (over: object) => ({ paneId: "t1", agent: "claude", status: "idle", cwd: "/home/u/git/ticket-desk", workspaceId: "hc", workspaceLabel: "hc", ...over });
 
 function show(agent: object) {
   const router = createMemoryRouter([
@@ -16,7 +16,7 @@ function show(agent: object) {
 
 test("under hc the agent tile names the repo, not hc's one space", async () => {
   show(pane({}));
-  expect(await screen.findByText("boarding-pass")).toBeInTheDocument();
+  expect(await screen.findByText("ticket-desk")).toBeInTheDocument();
   expect(screen.queryByText("hc")).toBeNull();
 });
 

@@ -70,7 +70,7 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/327
 > - Objectif en pause/revendiqué/absent + autonomie éteinte : 403 inchangé.
 > - Test bun ajouté dans `bridge/resume.test.ts` (actif → 200, mis en pause → 403).
 > - ADR 0055 amendée, `skills/collie-board/SKILL.md` mis à jour, fragment `changes/` (patch).
-> - Non fait : pas de vérification en conditions réelles sur guard-messages (service à redémarrer après merge).
+> - Non fait : pas de vérification en conditions réelles sur le projet I (service à redémarrer après merge).
 
 ## Planifier un lot signale les cartes parallèles qui toucheront les mêmes fichiers
 

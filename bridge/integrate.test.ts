@@ -938,7 +938,7 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
 
   describe("a merge refused because the base moved on: the board updates the branch, then merges", () => {
     const BEHIND =
-      "X Pull request o/r#1004 is not mergeable: the head branch is not up to date with the base branch.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.";
+      "X Pull request o/r#12 is not mergeable: the head branch is not up to date with the base branch.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.";
 
     it("classifies GitHub's refusals: behind, conflict, anything else", () => {
       expect(classifyMergeRefusal(BEHIND)).toBe("behind");

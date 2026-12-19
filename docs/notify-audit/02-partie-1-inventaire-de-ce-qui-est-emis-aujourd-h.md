@@ -79,8 +79,8 @@ richesse :
 | Surface | Code | Titre | Corps | Sous-titre copilot |
 |---|---|---|---|---|
 | **Push OS** | `notifications.ts:226-251` (bridge) | `claude is done` | `label · titre` | oui, en second push silencieux |
-| **Toast in-app** | `use-transitions.ts:41-53` (web) | `claude is done · CrewDesign` | `titre de carte` | **non**, jamais (durée de vie trop courte) |
-| **Cloche** | `notification-bell.tsx:148-156` (web) | `claude is done · CrewDesign` | `subtitle ?? titre ?? cwd` | oui, rétro-patché |
+| **Toast in-app** | `use-transitions.ts:41-53` (web) | `claude is done · projet A` | `titre de carte` | **non**, jamais (durée de vie trop courte) |
+| **Cloche** | `notification-bell.tsx:148-156` (web) | `claude is done · projet A` | `subtitle ?? titre ?? cwd` | oui, rétro-patché |
 
 Le toast et la cloche partagent des helpers (`notifyVerb`, `notifyWhere`, `notifyWhat` dans
 `web/src/lib/types.ts:80-104`) qui séparent proprement **où** ça s'est passé et **quoi**. Le push,

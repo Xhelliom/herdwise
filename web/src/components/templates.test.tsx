@@ -114,12 +114,12 @@ describe("TemplatesControl", () => {
   it("imports the agent files you pick from a repo, and only those", async () => {
     const created: unknown[] = [];
     server.use(
-      http.get("*/api/repos", () => HttpResponse.json({ repos: [{ path: "/g/overgate", name: "overgate", source: "card" }], hiddenCount: 0 })),
+      http.get("*/api/repos", () => HttpResponse.json({ repos: [{ path: "/g/orchard", name: "orchard", source: "card" }], hiddenCount: 0 })),
       http.post("*/api/templates/import", () =>
         HttpResponse.json({
           candidates: [
-            { name: "ovg-implementer", description: "Implements a ticket", model: "sonnet", tools: "", brief: "Implement." },
-            { name: "ovg-reviewer", description: "Reviews", model: "opus", tools: "Read, Grep", brief: "Review." },
+            { name: "app-implementer", description: "Implements a ticket", model: "sonnet", tools: "", brief: "Implement." },
+            { name: "app-reviewer", description: "Reviews", model: "opus", tools: "Read, Grep", brief: "Review." },
           ],
         }),
       ),
@@ -130,14 +130,14 @@ describe("TemplatesControl", () => {
     );
     await openSheet();
     await userEvent.click(await screen.findByRole("button", { name: /Import from a repo/ }));
-    await userEvent.selectOptions(await screen.findByLabelText("Repository"), "/g/overgate");
+    await userEvent.selectOptions(await screen.findByLabelText("Repository"), "/g/orchard");
     await userEvent.click(screen.getByRole("button", { name: "Look for agent files" }));
     expect(await screen.findByText(/2 agent files found/)).toBeInTheDocument();
     expect(screen.getByText(/tools: Read, Grep \(not applied\)/)).toBeInTheDocument();
     expect(created).toHaveLength(0);
-    await userEvent.click(screen.getByRole("checkbox", { name: /ovg-reviewer/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /app-reviewer/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save 1 selected" }));
-    await waitFor(() => expect(created).toEqual([{ name: "ovg-reviewer", description: "Reviews", model: "opus", brief: "Review." }]));
+    await waitFor(() => expect(created).toEqual([{ name: "app-reviewer", description: "Reviews", model: "opus", brief: "Review." }]));
   });
 
   it("resets a shipped template and asks twice before deleting a custom one", async () => {

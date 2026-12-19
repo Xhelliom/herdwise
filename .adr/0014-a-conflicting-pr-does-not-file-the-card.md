@@ -18,7 +18,7 @@ The merge path does not have this problem, and the reason is written at the rout
 spot, the card stays open with its agent, and *Let the agent resolve it* hands the conflict to the
 agent that wrote the code. It is well used: 57 `card.merge_failed`, 44 `card.resolve_requested` on
 this repository's cards alone, in the board's journal on 2026-09-15. The PR path is used on other repositories (tablee 11 PRs,
-CrewDesign 8, boarding-pass 5) and its journal holds **no conflict at all** — not because there were
+project A 8, project C 5) and its journal holds **no conflict at all** — not because there were
 none, but because nothing could see them.
 
 A conflict on a PR arrives in one of two moments, and they do not have the same answer:

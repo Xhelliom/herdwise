@@ -13,7 +13,7 @@ const tmp = tmpdir();
 
 describe("gate (ADR 0020)", () => {
   it("parseGate splits on whitespace and refuses blank", () => {
-    expect(parseGate("  tools/ovg   gate ")).toEqual(["tools/ovg", "gate"]);
+    expect(parseGate("  tools/app   gate ")).toEqual(["tools/app", "gate"]);
     expect(parseGate("   ")).toBeNull();
     expect(parseGate(null)).toBeNull();
   });

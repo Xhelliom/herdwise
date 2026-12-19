@@ -55,7 +55,7 @@ L'arrêt « lead muet » est un **faux positif** : le lead n'avait reçu aucune 
 
 ### Le lead pendant ce temps (pane t16k)
 
-Les verdicts sur CrewDesign et sw-to-crew s'enchaînent normalement, de 16:56 à 20:22 (une quinzaine de
+Les verdicts sur le projet A et le projet F s'enchaînent normalement, de 16:56 à 20:22 (une quinzaine de
 `run.decision`, chacun moins de 30 s après son atterrissage). Ces dépôts n'ont **pas de porte**, donc rien
 ne les retient. Les fichiers de `lead/.board/prompts` du jour (16:25, 16:39, 19:44) concernent tous des
 cartes d'autres dépôts : aucune demande collie-board entre 14:40 et 20:15. Les `[board] pane t16k: prompt

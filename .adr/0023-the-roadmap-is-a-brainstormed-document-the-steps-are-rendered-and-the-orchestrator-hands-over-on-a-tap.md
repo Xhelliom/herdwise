@@ -6,7 +6,7 @@
 ## Context
 
 ADR 0021 gave a project a roadmap of *intents* — a name, a goal and a status per phase. The operator's
-way of running a project (Overgate) shows that is too thin: what made it work was a real brainstorm at
+way of running a project (project B) shows that is too thin: what made it work was a real brainstorm at
 the start that produced the whole plan — a vision, phases each with an objective, an end-of-phase demo,
 the risk it treats and why it comes where it does, a journal of decisions marked ✅ decided / 🟡 leaning /
 ❓ open — and then tickets written for the *next* phase only, because what a phase teaches changes how

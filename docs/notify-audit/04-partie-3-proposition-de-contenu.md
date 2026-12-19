@@ -47,12 +47,12 @@ Auditer la pertinence des notifica…     collie-board · 3 fichiers, +180 −12
 · Auditer la pertinence des notifi…
 
 claude needs you                        Needs you · Mesurer la lecture des dossiers
-Mesurer la lecture des dossiers et      CrewDesign · demande quel cache viser en priorité
+Mesurer la lecture des dossiers et      projet A · demande quel cache viser en priorité
 évalu · Mesurer la lecture des doss…
 
-claude is done                          Done · elber
-worktree-green-stone-90b3 ·             ~/.herdr/worktrees/elber · 2 fichiers, +40 −3
-~/.herdr/worktrees/elber/worktree-…
+claude is done                          Done · projet D
+worktree-green-stone-90b3 ·             ~/.herdr/worktrees/projet-d · 2 fichiers, +40 −3
+~/.herdr/worktrees/projet-d/worktree-…
 ```
 
 Ce que ça donne, champ par champ :
@@ -119,7 +119,7 @@ l'affiche déjà (`web/src/routes/card.tsx:431-432`). Pas le push.
 > sont maintenant réparées :
 >
 > > **Titre** = `1 question, 2 to review` — le décompte **par état**, pas par agent
-> > **Corps** = les **sujets** : `Auditer les notifications · Mesurer la lecture · elber`
+> > **Corps** = les **sujets** : `Auditer les notifications · Mesurer la lecture · projet D`
 >
 > Le titre lit le **même marqueur** que la notification solo (`notifyMarker`, `notify-content.ts`),
 > donc un `Review` isolé et un `to review` dans le digest ne peuvent pas désigner deux états

@@ -46,7 +46,7 @@ Pour un pane de carte, le workspace herdr a été créé avec `label: card.title
 ```
 
 L'hypothèse implicite du code — « `workspaceLabel` = le repo » — n'est vraie que pour les panes
-**hors carte** (`CrewDesign`, `elber`, `crosspatch` dans le snapshot). C'est précisément le cas où il
+**hors carte** (`projet A`, `projet D`, `crosspatch` dans le snapshot). C'est précisément le cas où il
 n'y a pas de carte. Autrement dit : **le repo n'est présent dans la notification que quand il n'y a
 rien d'autre à dire, et absent dès qu'il y a une carte.**
 

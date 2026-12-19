@@ -17,8 +17,8 @@ done · codé · https://github.com/Xhelliom/collie-board/pull/550
 > Fait : remesure par poste sur la semaine 20–27/11 contre la semaine 12–19/11, dans
 > docs/dev/couts-2026-11-apres-freins.md (lien ajouté depuis couts-2026-11.md), script rejouable
 > docs/dev/couts-mesure.py. Conclusions : lead −66 % (au-dessus de l'estimation), copilote à zéro,
-> socle des cartes −9 à −13 k (sous l'estimation), Opus 75 % → 40 % du board grâce à CrewDesign en
-> Sonnet. Frein 1 : à rouvrir pour collie-board (cartes Sonnet −37 % sur CrewDesign, +5 pts de
+> socle des cartes −9 à −13 k (sous l'estimation), Opus 75 % → 40 % du board grâce au projet A en
+> Sonnet. Frein 1 : à rouvrir pour collie-board (cartes Sonnet −37 % sur le projet A, +5 pts de
 > suivis). Frein 3 : renouvellement non (les compactions plafonnent déjà le contexte), passage en
 > Sonnet gardé en réserve après le frein 1.
 > 
