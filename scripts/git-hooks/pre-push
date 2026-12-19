@@ -52,8 +52,8 @@ if [ "${SKIP_TESTS:-}" = "1" ]; then
 fi
 
 # The same suites as the gate's `bun run test`, so a green here can stand in for it (scripts/tests-passed.sh).
-echo "pre-push: running backend test suite (bun test ./bridge ./scripts)…" >&2
-if ! (cd "$ROOT" && bun test ./bridge ./scripts); then
+echo "pre-push: running backend test suite (bun run test:bun)…" >&2
+if ! (cd "$ROOT" && bun run test:bun); then
   cat >&2 <<'EOF'
 ✗ pre-push: backend tests failed — push aborted.
   Fix the failing tests, or override once with: SKIP_TESTS=1 git push
