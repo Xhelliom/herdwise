@@ -70,6 +70,18 @@ describe("MergePolicySettings", () => {
     expect(screen.getByRole("radio", { name: "Après relecture" })).toBeChecked();
   });
 
+  it("names the PRs GitHub still merges on green", async () => {
+    setPreference("fr");
+    server.use(
+      http.get("/api/repos/merge-policy", () =>
+        HttpResponse.json({ protectedBranches: [], workBranch: null, mergeMode: "review", stillArmed: [{ title: "Ma carte", url: "https://gh/pull/1" }] }),
+      ),
+    );
+    render(<MergePolicySettings repo="/repo" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Auto-merge encore armé");
+    expect(screen.getByRole("link", { name: "Ma carte" })).toHaveAttribute("href", "https://gh/pull/1");
+  });
+
   it("says when nothing is protected", async () => {
     setPreference("fr");
     server.use(http.get("/api/repos/merge-policy", () => HttpResponse.json({ protectedBranches: [], workBranch: null })));

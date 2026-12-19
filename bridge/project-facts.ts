@@ -98,6 +98,9 @@ export function foldFacts(cardId: string, events: readonly BoardEvent[]): CardFa
       case "card.automerge_refused":
         if (f.pr) f.pr.autoMerge = e.type === "card.automerge_armed" ? "armed" : "refused";
         break;
+      case "card.automerge_disarmed":
+        delete f.pr?.autoMerge;
+        break;
       case "card.template":
         f.template = { name: str(e.payload, "name") ?? "", key: str(e.payload, "key"), model: str(e.payload, "model") };
         break;

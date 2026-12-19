@@ -120,6 +120,7 @@ import { exclusive, integrating } from "./integration-lock.ts";
 import { guardedBranches, handleMainBranchRoute } from "./main-branch.ts";
 import { handlePromoteRoute } from "./promote.ts";
 import { protectedRefusal, UNKNOWN_MAIN } from "./merge-policy.ts";
+import { disarmAutoMerge, stillArmed } from "./disarm.ts";
 import { prResolvePorts, resolvePrConflict } from "./pr-resolve.ts";
 import { providersUsage, usageTracker } from "./usage.ts";
 import { fileAsDone } from "./wrapup.ts";
@@ -149,6 +150,12 @@ const REPOS_INTEGRATION_ROUTE = "/api/repos/integration";
 const REPOS_PLAN_EXPORT_ROUTE = "/api/repos/plan-export";
 /** For where an agent may AIM a card: an unreadable main branch blocks merges, not every base. */
 const knownProtected = async (db: BoardDb, repo: string | null) => (await guardedBranches(db, repo)).filter((b) => b !== UNKNOWN_MAIN);
+
+/** The PRs GitHub would still merge on green on a repo set « after review »; nothing to say otherwise. */
+const armedUnderReview = (db: BoardDb, repo: string) => {
+  const prs = db.repoMergeMode(repo) === "review" ? stillArmed(db, repo) : [];
+  return prs.length ? { stillArmed: prs } : {};
+};
 
 /** `/api/repos/merge-policy` — the work branch, and the branches the board never merges into (merge-policy.ts). */
 const REPOS_MERGE_POLICY_ROUTE = "/api/repos/merge-policy";
@@ -720,7 +727,7 @@ async function route(
       if (denied) return denied;
       const repo = new URL(req.url).searchParams.get("repo");
       if (!repo) return ctx.text("repo required", 400);
-      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo), mergeMode: ctx.db.repoMergeMode(repo) });
+      return ctx.json({ protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo), mergeMode: ctx.db.repoMergeMode(repo), ...armedUnderReview(ctx.db, repo) });
     }
     if (req.method !== "POST") return ctx.text("method not allowed", 405);
     if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the merge policy is the operator's setting — an agent pane may not change them", 403);
@@ -745,7 +752,9 @@ async function route(
     if (mergeMode !== undefined) ctx.db.setRepoMergeMode(repo, mergeMode);
     const saved = { protectedBranches: ctx.db.repoProtectedBranches(repo), workBranch: ctx.db.repoWorkBranch(repo), mergeMode: ctx.db.repoMergeMode(repo) };
     ctx.audit.record({ action: "repo.merge_policy", session: ctx.session, device: ctx.device, detail: { path: repo, ...saved } });
-    return ctx.json({ ok: true, ...saved });
+    // After the setting is saved: GitHub down does not undo it (ADR 0085).
+    if (mergeMode === "review") await disarmAutoMerge(ctx.db, repo);
+    return ctx.json({ ok: true, ...saved, ...armedUnderReview(ctx.db, repo) });
   }
 
   // Whether a lot's end opens the « docs(plan) » PR (plan-export.ts). On by default; the operator's

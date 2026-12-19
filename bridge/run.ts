@@ -322,15 +322,19 @@ export function orphanedHalt(runId: string, events: BoardEvent[], ctx: { next?: 
 // A function, not a module-level constant: run.ts sits on an import cycle back to remote-launch.ts.
 const remoteWords = () => [REMOTE_IDLE, REMOTE_IDLE_CLEARED, REMOTE_LAUNCHED, REMOTE_ENDED];
 
-/** The newest proof a PR has landed or will: merged, or GitHub's auto-merge armed (ADR 0017 step 7). */
-const landing = (events: BoardEvent[]) => newest(events, (e) => e.type === "card.pr_merged" || e.type === "card.automerge_armed");
+/** The newest proof a PR has landed or will: merged, or GitHub's auto-merge armed (ADR 0017 step 7) and not disarmed since. */
+const landing = (events: BoardEvent[]) => {
+  const word = newest(events, (e) => e.type === "card.pr_merged" || e.type === "card.automerge_armed" || e.type === "card.automerge_disarmed");
+  return word?.type === "card.automerge_disarmed" ? null : word;
+};
 
 /**
- * A card filed on GitHub's auto-merge ARMED, whose merge nobody has journaled yet: its newest PR word
- * is the arming. Its successor must not start before the board has seen the merge (ADR 0036). Pure.
+ * A card filed on GitHub's auto-merge ARMED (or disarmed since, ADR 0085), whose merge nobody has
+ * journaled yet: its newest PR word is one of those. Its successor must not start before the board has seen the merge (ADR 0036). Pure.
  */
-export const awaitsMerge = (events: BoardEvent[]): boolean => newest(events, (e) => PR_WORDS.has(e.type))?.type === "card.automerge_armed";
-const PR_WORDS = new Set(["card.automerge_armed", "card.pr_opened", "card.pr_updated", "card.pr_merged", "card.pr_closed", "card.merged"]);
+export const awaitsMerge = (events: BoardEvent[]): boolean => UNSEEN.has(newest(events, (e) => PR_WORDS.has(e.type))?.type ?? "");
+const UNSEEN = new Set(["card.automerge_armed", "card.automerge_disarmed"]);
+const PR_WORDS = new Set([...UNSEEN, "card.pr_opened", "card.pr_updated", "card.pr_merged", "card.pr_closed", "card.merged"]);
 
 /** A check or re-check answer — the ones that move the card, not a triaged follow-up's. */
 const isVerdict = (e: BoardEvent) => {
@@ -669,12 +673,12 @@ export class RunCoordinator {
     await this.ports.refreshPr(pred);
     const word = newest(this.db.listEvents(pred.id, 200), (e) => PR_WORDS.has(e.type));
     if (word?.type === "card.pr_closed") return this.halt(run, card.id, `“${pred.title}”'s PR was closed without merging — its work is not in the base`);
-    if (word?.type !== "card.automerge_armed") return;
+    if (!word || !UNSEEN.has(word.type)) return;
     if (!said) {
       this.db.recordRunEvent(card.id, "run.decision", {
         runId: run.id,
         decision: "wait",
-        reason: `waiting for “${pred.title}”'s PR to merge (auto-merge armed) — started now, this card would fork from its unmerged branch`,
+        reason: `waiting for “${pred.title}”'s PR to merge (${word.type === "card.automerge_armed" ? "auto-merge armed" : "after review"}) — started now, this card would fork from its unmerged branch`,
       });
     }
   }

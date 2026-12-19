@@ -23,6 +23,7 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "journal.automerge.yourself": { en: "merge the PR yourself", fr: "fusionne la PR toi-même" },
   "journal.doubleLaunch": { en: "Also started by {who}, on a machine that still has to be updated — stop one of the two", fr: "Lancée aussi par {who}, sur une machine qui doit être mise à jour — arrête l'une des deux" },
   "journal.automerge.armed": { en: "Auto-merge armed — GitHub merges the PR once its checks pass", fr: "Auto-merge armé — GitHub fusionne la PR dès que ses contrôles passent" },
+  "journal.automerge.disarmed": { en: "Auto-merge disarmed — the PR now waits for a review", fr: "Auto-merge désarmé — la PR attend désormais une relecture" },
   "journal.automerge.refused": { en: "GitHub refused auto-merge — {hint}", fr: "GitHub a refusé l'auto-merge — {hint}" },
   "journal.lead.done": { en: "Lead: done", fr: "Lead : terminé" },
   "journal.lead.sentQuoted": { en: "Lead sent a follow-up: “{prompt}”", fr: "Le lead a renvoyé un message : « {prompt} »" },

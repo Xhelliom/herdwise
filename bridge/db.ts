@@ -4269,7 +4269,7 @@ export class BoardDb {
                         COALESCE(MAX(CASE WHEN type = 'card.pr_opened' THEN id END), MIN(id)) AS since
                    FROM event WHERE type IN ('card.pr_opened', 'card.pr_updated') GROUP BY card_id) o
              ON e.card_id = o.card_id AND e.id >= o.since
-         WHERE e.type IN ('card.pr_opened', 'card.pr_updated', 'card.pr_merged', 'card.pr_closed', 'card.automerge_armed', 'card.automerge_refused', 'card.pr_follow')
+         WHERE e.type IN ('card.pr_opened', 'card.pr_updated', 'card.pr_merged', 'card.pr_closed', 'card.automerge_armed', 'card.automerge_refused', 'card.automerge_disarmed', 'card.pr_follow')
          ORDER BY e.id`,
       )
       .all()

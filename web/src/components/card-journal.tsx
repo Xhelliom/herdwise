@@ -360,6 +360,8 @@ export function describeEvent(event: BoardEvent, ids?: RepoIdentities): string {
       return t("journal.doubleLaunch", { who: String(p.by) });
     case "card.automerge_armed":
       return t("journal.automerge.armed");
+    case "card.automerge_disarmed":
+      return t("journal.automerge.disarmed");
     case "card.automerge_refused":
       return t("journal.automerge.refused", { hint: autoMergeHint(String(p.error ?? "")) });
     case "card.template":
