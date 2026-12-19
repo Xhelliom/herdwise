@@ -20,3 +20,4 @@
 - Every action carries “by {name}”; filter by assignee.
 - **Discussion** and `@name` ([08](./08-discussion-mentions.md)). Sync ~1 min.
 - A lot is launched only by its creator.
+- Reviews, protected branches, releases, sharing the board: [14](./14-team-review-and-release.md).
