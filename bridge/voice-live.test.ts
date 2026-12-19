@@ -16,14 +16,16 @@ let agents: object[] = [orch];
 const typed: [string, string][] = [];
 const db = new BoardDb(":memory:");
 let sideband = "";
+let bridgeSent: { type: string; content?: string; event_id?: string }[] = [];
+let sock: { onmessage: ((e: { data: unknown }) => void) | null };
 const calls = new VoiceCalls({
   now: Date.now,
   after: () => () => {},
   connect: (url) => {
     sideband = url;
-    const sock = { send: () => {}, close: () => {}, onopen: null as null | (() => void), onmessage: null, onerror: null, onclose: null };
-    queueMicrotask(() => sock.onopen?.());
-    return sock;
+    const s = { send: (d: string) => void bridgeSent.push(JSON.parse(d)), close: () => {}, onopen: null as null | (() => void), onmessage: null, onerror: null, onclose: null };
+    queueMicrotask(() => s.onopen?.());
+    return (sock = s);
   },
 });
 let history: object[] = [];
@@ -421,5 +423,52 @@ describe("call journal and closing lines", () => {
     expect(liveSessionBody(repo, "v=0").session.instructions).toContain("Ne dis jamais les formules de clôture");
     expect(liveSessionBody(repo, "v=0").session.instructions).toContain("sans déléguer dans la même réponse");
     expect(liveSessionBody(repo, "v=0", undefined, "marin", [], undefined, "en").session.instructions).toContain("Never say the agent's written closing lines");
+  });
+});
+
+describe("the bridge hands the answer to the voice itself (ADR 0083)", () => {
+  const open = async (id: string, bridgeSays?: boolean) => {
+    globalThis.fetch = (async () => Response.json({ session: { id }, transport: { sdp: "v=0 answer" } }, { status: 201 })) as never;
+    await call("/api/voice/session", { repo, sdp: "v=0", bridgeSays });
+    const { cursor } = (await (await call(`/api/voice/replies?repo=${encodeURIComponent(repo)}&call=${id}`, null))!.json()) as { cursor: number };
+    bridgeSent = [];
+    return async () => ((await (await call(`/api/voice/replies?repo=${encodeURIComponent(repo)}&after=${cursor}&call=${id}`, null))!.json()) as { replies: object[] }).replies;
+  };
+  const answer = (say: string) => call("/api/voice/reply", { say }, { "x-herdwise-pane": "p-orch" });
+  const steps = async (id: string) =>
+    ((await (await call("/api/voice/journal", null))!.json()) as { calls: { call: string; turns: { who: string; text: string }[] }[] }).calls.find((c) => c.call === id)!.turns.filter((t) => t.who === "step").map((t) => t.text);
+
+  it("at once, and the phone is told it is said", async () => {
+    const polled = await open("live_says", true);
+    await answer("La PR est verte.");
+    expect(bridgeSent).toEqual([expect.objectContaining({ type: "session.commentary.append", content: "La PR est verte." })]);
+    expect(await polled()).toEqual([expect.objectContaining({ say: "La PR est verte.", said: true })]);
+    sock.onmessage!({ data: JSON.stringify({ type: "session.commentary.appended", client_event_id: bridgeSent[0]!.event_id }) });
+    expect(await steps("live_says")).toEqual(["voiced"]);
+    calls.hangUp("live_says");
+  });
+
+  it("refused by OpenAI, it is left to the phone — of that call only", async () => {
+    const polled = await open("live_refused", true);
+    await answer("Vert.");
+    sock.onmessage!({ data: JSON.stringify({ type: "error", error: { client_event_id: bridgeSent[0]!.event_id } }) });
+    const got = await polled();
+    expect(got).toHaveLength(2);
+    expect(got[1]).toMatchObject({ say: "Vert." });
+    expect(got[1]).not.toHaveProperty("said");
+    const { replies } = (await (await call(`/api/voice/replies?repo=${encodeURIComponent(repo)}&after=0&call=other`, null))!.json()) as { replies: { say: string }[] };
+    expect(replies.filter((r) => r.say === "Vert.")).toHaveLength(1);
+    calls.hangUp("live_refused");
+  });
+
+  it("an app cached from before says it itself: the bridge stays quiet", async () => {
+    const polled = await open("live_cached");
+    await answer("Vert.");
+    expect(bridgeSent).toEqual([]);
+    const got = await polled();
+    expect(got).toHaveLength(1);
+    expect(got[0]).not.toHaveProperty("said");
+    expect(await steps("live_cached")).toEqual(["handed"]);
+    calls.hangUp("live_cached");
   });
 });

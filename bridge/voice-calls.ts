@@ -1,6 +1,7 @@
 // What a live call lasts, and what stops it (ADR 0068). The bridge attaches to each GPT-Live session on
 // its sideband socket: it counts active and standby time, hangs up a call left 5 min on standby, holds the
 // day's cap, and journals the call on its repo when it closes. One-shot timers only — no poll.
+// It also hands the agent's answers to the voice on that socket (ADR 0083); without it, the phone does.
 
 import type { BoardDb } from "./db.ts";
 import { samePath } from "./paths.ts";
@@ -21,6 +22,11 @@ export const WARN_MS = 15_000;
 /** How long OpenAI has to answer `session.close` with the final usage before the bridge's own count stands. */
 const CLOSE_WAIT_MS = 10_000;
 const ATTACH_WAIT_MS = 10_000;
+/** A lost sideband is attached again: this many tries, this far apart, then the call ends — nothing would count it. */
+export const REATTACH_TRIES = 5;
+export const REATTACH_MS = 3000;
+/** One append holds 500 tokens; a `thinking` may be more. */
+const THINKING_PART = /[\s\S]{1,1500}/g;
 /** GPT-Live marks no end of a spoken answer: this long without a word of the voice, and it is over. */
 export const SPOKEN_MS = 2000;
 
@@ -51,13 +57,35 @@ const REAL: Deps = {
   },
 };
 
+/** What an agent answered: said aloud, or quiet context. */
+export interface Spoken {
+  say: string;
+  thinking: string;
+}
+/** An append OpenAI has not acknowledged; `back` leaves it to the phone. */
+interface Pending {
+  part: Spoken;
+  at: number;
+  back: (call: string, part: Spoken) => void;
+}
+
 interface Call {
   id: string;
+  key: string;
   repo: string;
   db: BoardDb;
   capMin: number;
   lang: VoiceLang;
   sock: Sock;
+  /** The sideband is attached. */
+  up: boolean;
+  /** This app knows the bridge hands the answers over; one cached from before says them itself. */
+  bridgeSays: boolean;
+  /** The client delegation an answer is about: the latest, as on the phone. */
+  delegation: string | null;
+  pending: Map<string, Pending>;
+  /** An attach replays the last 3 s: what was already read. */
+  seen: Set<string>;
   /** Where its journal goes, and whose call it is (voice-journal.ts); none: not journaled. */
   stateDir?: string;
   target?: string;
@@ -149,7 +177,23 @@ export class VoiceCalls {
   }
 
   /** Attaches to the session; false when the sideband cannot be had — a call nothing counts is not opened. */
-  async open({ id, repo, key, db, capMin, lang = "fr", stateDir, target, state, told = "" }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang; stateDir?: string; target?: string; state?: (snap: EngineSnapshot) => string; told?: string }): Promise<boolean> {
+  async open({ id, repo, key, db, capMin, lang = "fr", stateDir, target, state, told = "", bridgeSays = false }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang; stateDir?: string; target?: string; state?: (snap: EngineSnapshot) => string; told?: string; bridgeSays?: boolean }): Promise<boolean> {
+    const sock = await this.attach(id, key);
+    if (!sock) return false;
+    const now = this.deps.now();
+    const call: Call = {
+      id, key, repo, db, capMin, lang, sock, up: true, bridgeSays, delegation: null, pending: new Map(), seen: new Set(), stateDir, target, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false,
+      stopStandby: () => {}, stopCap: () => {}, heard: { at: now, text: "" }, spoken: { at: now, text: "" }, stopSpoken: () => {}, delegated: false, nudged: false, state, known: told, told,
+    };
+    this.open_.set(id, call);
+    if (stateDir && target) startJournal(stateDir, id, target, now);
+    this.listen(call, sock);
+    this.armStandby(call);
+    this.armCaps();
+    return true;
+  }
+
+  private async attach(id: string, key: string): Promise<Sock | null> {
     const sock = this.deps.connect(`wss://api.openai.com/v1/live/sessions/${encodeURIComponent(id)}/attach`, key);
     const attached = await new Promise<boolean>((resolve) => {
       const stop = this.deps.after(ATTACH_WAIT_MS, () => resolve(false));
@@ -157,23 +201,62 @@ export class VoiceCalls {
       sock.onopen = () => done(true);
       sock.onerror = sock.onclose = () => done(false);
     });
-    if (!attached) {
-      sock.close();
-      return false;
-    }
-    const now = this.deps.now();
-    const call: Call = {
-      id, repo, db, capMin, lang, sock, stateDir, target, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false,
-      stopStandby: () => {}, stopCap: () => {}, heard: { at: now, text: "" }, spoken: { at: now, text: "" }, stopSpoken: () => {}, delegated: false, nudged: false, state, known: told, told,
-    };
-    this.open_.set(id, call);
-    if (stateDir && target) startJournal(stateDir, id, target, now);
+    if (attached) return sock;
+    sock.close();
+    return null;
+  }
+
+  private listen(call: Call, sock: Sock): void {
+    call.sock = sock;
+    call.up = true;
     sock.onmessage = (e) => this.event(call, String(e.data));
     sock.onerror = () => {};
-    sock.onclose = () => this.finish(call);
-    this.armStandby(call);
-    this.armCaps();
-    return true;
+    sock.onclose = () => void this.lost(call);
+  }
+
+  /** The sideband dropped: the phone hands the answers over while the bridge attaches again. */
+  // shortcut: a session.paused missed meanwhile leaves the call counted active; OpenAI's final usage corrects it.
+  private async lost(call: Call): Promise<void> {
+    if (call.closing || this.open_.get(call.id) !== call) return this.finish(call);
+    call.up = false;
+    for (const id of [...call.pending.keys()]) this.giveBack(call, id);
+    for (let i = 0; i < REATTACH_TRIES; i++) {
+      if (i) await new Promise<void>((resolve) => void this.deps.after(REATTACH_MS, resolve));
+      if (this.open_.get(call.id) !== call) return;
+      const sock = await this.attach(call.id, call.key);
+      if (!sock) continue;
+      if (this.open_.get(call.id) !== call) return sock.close();
+      this.listen(call, sock);
+      if (call.closing) this.send(call, { type: "session.close" }); // hung up meanwhile
+      else this.tellState(call);
+      return;
+    }
+    this.finish(call);
+  }
+
+  /**
+   * Hands an agent's answer to the voice of every open call with this target; returns the calls it went to. `back`
+   * gets what OpenAI refused, or had not acknowledged when the socket dropped. Sent on standby too, as the phone
+   * does: the docs do not say what an append does then, and holding it would only be later.
+   */
+  deliver(target: string, { say, thinking }: Spoken, back: Pending["back"]): string[] {
+    const given: string[] = [];
+    for (const call of this.open_.values()) {
+      if (call.target !== target || !call.bridgeSays || !call.up || call.closing) continue;
+      given.push(call.id);
+      const parts = [...(thinking.match(THINKING_PART) ?? []).map((t) => ({ say: "", thinking: t })), ...(say ? [{ say, thinking: "" }] : [])];
+      for (const part of parts) {
+        const event_id = crypto.randomUUID();
+        call.pending.set(event_id, { part, at: this.deps.now(), back });
+        this.send(call, { type: part.say ? "session.commentary.append" : "session.thinking.append", event_id, delegation_id: call.delegation, content: part.say || part.thinking });
+      }
+    }
+    return given;
+  }
+
+  private giveBack(call: Call, eventId: string): void {
+    const p = call.pending.get(eventId);
+    if (p && call.pending.delete(eventId)) p.back(call.id, p.part);
   }
 
   live(): boolean {
@@ -194,7 +277,7 @@ export class VoiceCalls {
    * an append to a stopped timeline stays pending — so nothing is sent, and the newest state goes at the wake.
    */
   private tellState(call: Call): void {
-    if (call.paused || call.closing || call.known === call.told) return;
+    if (!call.up || call.paused || call.closing || call.known === call.told) return;
     call.told = call.known;
     this.send(call, { type: "session.thinking.append", event_id: `state-${this.deps.now()}`, delegation_id: null, content: call.known });
   }
@@ -248,11 +331,15 @@ export class VoiceCalls {
   }
 
   private event(call: Call, raw: string): void {
-    let ev: { type?: string; delta?: string; usage?: { active_seconds?: number; paused_seconds?: number } };
+    let ev: { type?: string; event_id?: string; client_event_id?: string; error?: { client_event_id?: string }; delegation?: { id?: string }; delta?: string; usage?: { active_seconds?: number; paused_seconds?: number } };
     try {
       ev = JSON.parse(raw);
     } catch {
       return;
+    }
+    if (ev.event_id) {
+      if (call.seen.has(ev.event_id)) return;
+      call.seen.add(ev.event_id);
     }
     const now = this.deps.now();
     if (ev.type === "session.input_transcript.delta" && ev.delta) {
@@ -266,7 +353,14 @@ export class VoiceCalls {
       call.spoken.text += ev.delta;
       call.stopSpoken();
       call.stopSpoken = this.deps.after(SPOKEN_MS, () => this.spokenOver(call));
-    } else if (ev.type === "session.delegation.created") call.delegated = true;
+    } else if (ev.type === "session.delegation.created") {
+      call.delegated = true;
+      call.delegation = ev.delegation?.id ?? null;
+    } else if (ev.type === "session.commentary.appended" || ev.type === "session.thinking.appended") {
+      const p = call.pending.get(ev.client_event_id ?? "");
+      call.pending.delete(ev.client_event_id ?? "");
+      if (p?.part.say) this.journal(call, { at: now, who: "step", text: "voiced", ms: now - p.at });
+    } else if (ev.type === "error") this.giveBack(call, ev.error?.client_event_id ?? "");
     if (ev.type === "session.paused") this.standby(call, true);
     else if (ev.type === "session.resumed" || (call.paused && ACTIVITY.has(ev.type ?? ""))) this.standby(call, false);
     else if (ev.type === "session.closed") this.finish(call, ev.usage);

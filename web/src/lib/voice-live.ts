@@ -1,7 +1,8 @@
 // A live call with the project's orchestrator, or any agent (ADR 0067). The browser holds the WebRTC connection to
 // OpenAI GPT-Live; the bridge only relays the SDP offer (it holds the key). A delegation the voice opens
-// is sent to the bridge as text and typed into that agent's pane; its answer rides
-// the app's poll tick back here and is handed to the voice — no poll of its own.
+// is sent to the bridge as text and typed into that agent's pane; the bridge hands its answer to the voice
+// itself (ADR 0083). The answer still rides the app's poll tick back here, to end the wait and to be said
+// from here when the bridge could not — no poll of its own.
 
 import { getLocale } from "@/i18n";
 import { apiRequest } from "@/lib/api";
@@ -124,6 +125,10 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
   };
   let owed = false; // the bridge's last word on whether an answer is due
   let progress = ""; // the agent's latest `thinking`, not yet spoken of
+  /** The answers since the last look; one look at a time, or an answer would be said twice. */
+  let pulling: Promise<void> | undefined;
+  let look = async () => {};
+  const pull = () => (pulling ??= look().finally(() => (pulling = undefined)));
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   const think = (on: boolean) => {
     if (on === (waitTimer !== undefined)) return;
@@ -136,13 +141,16 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     progress = "";
     let quiet = 0;
     const remind = (ms: number, first: boolean) => {
-      waitTimer = setTimeout(() => {
+      const mine = (waitTimer = setTimeout(async () => {
+        // On a hidden page nothing polls: the voice may have had the answer already.
+        await pull();
+        if (waitTimer !== mine || ended) return;
         if (first) tell({ say: words.wait });
         else if (progress) tell({ say: words.stillAt + progress.slice(0, 600) });
         else if (quiet++ < MAX_QUIET) tell({ say: words.still });
         progress = "";
         remind(WAIT_AGAIN_MS, false);
-      }, ms);
+      }, ms));
     };
     remind(FIRST_WAIT_MS, true);
   };
@@ -275,27 +283,27 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
   try {
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    const { sdp, call: id } = await apiRequest<{ sdp: string; call: string }>("/api/voice/session", { method: "POST", body: JSON.stringify({ ...to, sdp: offer.sdp }) }, 25_000);
+    const { sdp, call: id } = await apiRequest<{ sdp: string; call: string }>("/api/voice/session", { method: "POST", body: JSON.stringify({ ...to, sdp: offer.sdp, bridgeSays: true }) }, 25_000);
     call = id;
     // Hung up while the bridge was opening the session: it still has to be told.
     if (ended) void apiRequest("/api/voice/hangup", { method: "POST", body: JSON.stringify({ call }) }).catch(() => {});
     await pc.setRemoteDescription({ type: "answer", sdp });
     // The agent's answers since the call began, on each poll tick.
     let cursor = (await apiRequest<{ cursor: number }>(replies())).cursor;
-    stopPull = addTickPull(async () => {
-      const r = await apiRequest<{ cursor: number; replies: { say: string; thinking: string; more?: boolean }[]; ended?: string }>(replies(cursor)).catch(() => null);
-      if (!r || ended) return undefined;
+    look = async () => {
+      const r = await apiRequest<{ cursor: number; replies: { say: string; thinking: string; more?: boolean; said?: boolean }[]; ended?: string }>(replies(cursor)).catch(() => null);
+      if (!r || ended) return;
       cursor = r.cursor;
       for (const reply of r.replies) {
         if (reply.say) {
           think(false);
           think((owed = !!reply.more)); // a first answer: the wait starts over for the second
         } else progress = reply.thinking;
-        tell(reply);
+        if (!reply.said) tell(reply); // else the bridge gave it to the voice
       }
       if (r.ended) hangUp(undefined, r.ended);
-      return undefined;
-    });
+    };
+    stopPull = addTickPull(() => pull().then(() => undefined));
   } catch (err) {
     hangUp(err instanceof Error ? err.message : "error");
     throw err;

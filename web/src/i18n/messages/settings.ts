@@ -192,6 +192,7 @@ export const settings = defineMessages({
   "settings.callJournal.step.model": { en: "small model", fr: "petit modèle" },
   "settings.callJournal.step.typed": { en: "typed to the agent", fr: "tapée à l'agent" },
   "settings.callJournal.step.reply": { en: "agent", fr: "agent" },
+  "settings.callJournal.step.voiced": { en: "handed to the voice", fr: "remise à la voix" },
   "settings.callJournal.step.handed": { en: "handed to the phone", fr: "remise au téléphone" },
   "settings.speech.title": { en: "Reading aloud", fr: "Lecture à voix haute" },
   "settings.speech.openaiVoice": { en: "OpenAI voice (paid)", fr: "Voix OpenAI (payant)" },
