@@ -379,7 +379,8 @@ export function MarkdownText({
   /** Ends the last line when the text ends in a paragraph, else follows the blocks (a bubble's time). */
   tail?: ReactNode;
 }) {
-  const blocks = useMemo(() => parseMarkdown(text, !!chat), [text, !!chat]);
+  const breaks = !!chat;
+  const blocks = useMemo(() => parseMarkdown(text, breaks), [text, breaks]);
   const inline = blocks.at(-1)?.kind === "paragraph";
   return (
     <QueryContext.Provider value={query}>
