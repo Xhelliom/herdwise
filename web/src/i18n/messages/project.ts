@@ -20,6 +20,10 @@ export const project = defineMessages({
     en: "The board waits until another GitHub account (owner, member or collaborator) has approved the PR's last commit. A lot with one PR needs one review for the whole lot. Cards always go through a PR, even with “Merge without a PR” on.",
     fr: "Le board attend qu'un autre compte GitHub (propriétaire, membre ou collaborateur) ait approuvé le dernier commit de la PR. Un lot à une seule PR demande une relecture pour tout le lot. Les cartes passent toujours par une PR, même avec « Fusionner sans PR » activé.",
   },
+  "project.mergeMode.stillArmed": {
+    en: "Auto-merge still armed: GitHub merges these PRs on green, without a review. Turn it off on GitHub, or pick Automatic then After review to try again.",
+    fr: "Auto-merge encore armé : GitHub fusionnera ces PR au vert, sans relecture. Désactive-le sur GitHub, ou repasse par Automatique puis Après relecture pour réessayer.",
+  },
   "project.mergeMode.alone": {
     en: "Alone on this project? GitHub won't let you approve your own PR, and your agents push with your account: merge by hand, with the Merge button of the card or of its PR.",
     fr: "Seul sur ce projet ? GitHub refuse que tu approuves ta propre PR, et tes agents poussent avec ton compte : fusionne à la main, avec le bouton Merge de la carte ou de sa PR.",

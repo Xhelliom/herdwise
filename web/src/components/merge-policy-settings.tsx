@@ -15,6 +15,7 @@ export function MergePolicySettings({ repo }: { repo: string }) {
   const t = useT();
   const [list, setList] = useState<string[] | null>(null);
   const [mode, setMode] = useState<MergePolicy["mergeMode"]>();
+  const [armed, setArmed] = useState<NonNullable<MergePolicy["stillArmed"]>>([]);
   const [draft, setDraft] = useState("");
   const [work, setWork] = useState("");
   const [savedWork, setSavedWork] = useState("");
@@ -22,10 +23,12 @@ export function MergePolicySettings({ repo }: { repo: string }) {
   useEffect(() => {
     const ac = new AbortController();
     setList(null);
+    setArmed([]);
     fetchMergePolicy(repo, ac.signal)
       .then((r) => {
         setList(r.protectedBranches);
         setMode(r.mergeMode);
+        setArmed(r.stillArmed ?? []);
         setWork(r.workBranch ?? "");
         setSavedWork(r.workBranch ?? "");
       })
@@ -40,6 +43,7 @@ export function MergePolicySettings({ repo }: { repo: string }) {
       const r = await setMergePolicy(repo, change);
       setList(r.protectedBranches);
       setMode(r.mergeMode);
+      setArmed(r.stillArmed ?? []);
       if (change.workBranch !== undefined) {
         setWork(r.workBranch ?? "");
         setSavedWork(r.workBranch ?? "");
@@ -55,6 +59,24 @@ export function MergePolicySettings({ repo }: { repo: string }) {
     <div className="flex flex-col gap-1.5" role="group" aria-label={t("project.merge")}>
       <span className="font-medium">{t("project.merge")}</span>
       {mode && <MergeModeChoice mode={mode} onChange={(mergeMode) => void save({ mergeMode })} />}
+      {armed.length > 0 && (
+        <div role="alert" className="flex flex-col gap-1 text-xs text-destructive">
+          <p>{t("project.mergeMode.stillArmed")}</p>
+          <ul>
+            {armed.map((pr) => (
+              <li key={pr.url ?? pr.title}>
+                {pr.url ? (
+                  <a href={pr.url} target="_blank" rel="noreferrer" className="underline">
+                    {pr.title}
+                  </a>
+                ) : (
+                  pr.title
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {

@@ -1109,6 +1109,8 @@ export interface MergePolicy {
   workBranch: string | null;
   /** `review`: the board merges only once another account approved the PR (ADR 0084). Absent on an older bridge. */
   mergeMode?: "auto" | "review";
+  /** Under `review`: PRs the board armed that it could not disarm — GitHub still merges them on green. */
+  stillArmed?: { title: string; url: string | null }[];
 }
 /** « Protect the main branch » (ADR 0083). `main` null: GitHub did not say; `choice` null: never chosen. */
 export interface MainBranch {
