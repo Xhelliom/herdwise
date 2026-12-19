@@ -3,7 +3,7 @@
 // validated here as a plain integer and the repo must be one the board reads, or nothing is spawned.
 
 import type { BoardDb } from "./db.ts";
-import { mergeModesOf, prDiffText, prViewRaw, rerunFailed, updatePrBranch, type GitRunner, type MergeMode } from "./git.ts";
+import { mergeModesOf, prDiffText, prViewRaw, rerunFailed, updatePrBranch, viewerLogin, type GitRunner, type MergeMode } from "./git.ts";
 import { openPrsOf, reposOf } from "./prs.ts";
 import { guardedBranches } from "./main-branch.ts";
 import { isPromotionPr } from "./promote.ts";
@@ -52,6 +52,8 @@ export interface PrDetail {
   blocker: MergeBlocker | null;
   /** The work branch → protected branch PR (promote.ts): merged on GitHub only, no Merge button. */
   promotion?: boolean;
+  /** The operator opened it: GitHub refuses their review, the screen says so instead of the buttons. */
+  own?: boolean;
   files: { path: string; additions: number; deletions: number }[];
   checks: PrCheck[];
   diff: string;
@@ -139,7 +141,7 @@ export async function prDetail(
   if (!reposOf(db).has(repoPath)) return { ok: false, status: 403, error: "unknown repo" };
   const number = parsePrNumber(rawNumber);
   if (!number) return { ok: false, status: 400, error: "bad PR number" };
-  const [view, diff, modes] = await Promise.all([prViewRaw(repoPath, number, gh), prDiffText(repoPath, number, gh), mergeModesOf(repoPath, gh)]);
+  const [view, diff, modes, me] = await Promise.all([prViewRaw(repoPath, number, gh), prDiffText(repoPath, number, gh), mergeModesOf(repoPath, gh), viewerLogin(repoPath, gh)]);
   const parsed = view ? parsePrDetail(view) : null;
   const d = parsed && { ...parsed, blocker: mergeBlocker(parsed) };
   if (!d) return { ok: false, status: 404, error: "PR not readable on GitHub" };
@@ -150,7 +152,7 @@ export async function prDetail(
   const promotion = !!work && d.head === work && isPromotionPr(d.head, d.base, work, await guardedBranches(db, repoPath, gh));
   return {
     ok: true,
-    detail: { ...d, ...(promotion ? { promotion } : {}), modes, card: card ? { id: card.id, title: card.title, status: card.status } : null, diff: diff?.diff ?? "", diffTruncated: diff?.truncated ?? false },
+    detail: { ...d, ...(promotion ? { promotion } : {}), ...(me && me === d.author ? { own: true } : {}), modes, card: card ? { id: card.id, title: card.title, status: card.status } : null, diff: diff?.diff ?? "", diffTruncated: diff?.truncated ?? false },
   };
 }
 

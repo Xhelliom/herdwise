@@ -124,6 +124,7 @@ import { prResolvePorts, resolvePrConflict } from "./pr-resolve.ts";
 import { providersUsage, usageTracker } from "./usage.ts";
 import { fileAsDone } from "./wrapup.ts";
 import { prDetail, prRerun, prUpdateBranch } from "./pr-detail.ts";
+import { submitReview } from "./pr-review.ts";
 import { forgetPrRead, notePrOutcome, openPrs, prGesture } from "./prs.ts";
 import { listRepos, scanRootsFor, withDefaultBaseRef, withDefaultBranches } from "./repos.ts";
 import { handleShareRoute, journalStatus, readOnlyRefusal } from "./journal-sync.ts";
@@ -179,6 +180,7 @@ const BOARD_PRS_GESTURE = /^\/api\/board\/prs\/(merge|close)$/;
 const BOARD_PR_UPDATE = /^\/api\/board\/prs\/([^/]+)\/update-branch$/;
 const BOARD_PR_RESOLVE = /^\/api\/board\/prs\/([^/]+)\/resolve$/;
 const BOARD_PR_RERUN = /^\/api\/board\/prs\/([^/]+)\/rerun$/;
+const BOARD_PR_REVIEW = /^\/api\/board\/prs\/([^/]+)\/review$/;
 const BOARD_PR_SHEET = /^\/api\/board\/prs\/([^/]+)$/;
 
 /** `/api/backup` — the whole durable state as one JSON document (see backup.ts). */
@@ -960,6 +962,26 @@ async function route(
     const r = held.value;
     ctx.audit.record({ action: "pr.resolve", session: ctx.session, device: ctx.device, detail: { path: repo, number: n, ok: r.ok, ...(r.ok ? { cardId: r.card.id } : {}) } });
     return r.ok ? ctx.json({ ok: true, card: r.card }) : ctx.json({ error: r.error }, r.status);
+  }
+
+  // « Approve » / « Request changes » (pr-review.ts): a person's review, never a pane's.
+  const prReviewMatch = BOARD_PR_REVIEW.exec(pathname);
+  if (prReviewMatch) {
+    if (req.method !== "POST") return ctx.text("method not allowed", 405);
+    if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("reviewing a PR is the operator's gesture — an agent never approves", 403);
+    const denied = ctx.guard("write");
+    if (denied) return denied;
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return ctx.text("bad body", 400);
+    }
+    const { repo, action, text } = (body ?? {}) as { repo?: unknown; action?: unknown; text?: unknown };
+    if (typeof repo !== "string") return ctx.text("repo required", 400);
+    const r = await submitReview(ctx.db, repo, decodeURIComponent(prReviewMatch[1]!), { action, text });
+    ctx.audit.record({ action: "pr.review", session: ctx.session, device: ctx.device, detail: { path: repo, number: prReviewMatch[1], review: action, ok: r.ok } });
+    return r.ok ? ctx.json({ ok: true, delivery: r.delivery }) : ctx.json({ error: r.error }, r.status);
   }
 
   // Bring a PR's branch up to its base: the operator's tap, never a pane's.

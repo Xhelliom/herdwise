@@ -68,6 +68,8 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "journal.ran": { en: "Ran {command}", fr: "Lancé : {command}" },
   "journal.followUp": { en: "Follow-up instruction sent", fr: "Instruction de suivi envoyée" },
   "journal.specSent": { en: "Spec sent to the agent", fr: "Spec envoyée à l'agent" },
+  "journal.reviewSent": { en: "{who}'s change request sent to the agent", fr: "Demande de modification de {who} transmise à l'agent" },
+  "journal.reviewUnsent": { en: "Change request not delivered — {reason}", fr: "Demande de modification non transmise — {reason}" },
   "journal.operatorSaid": { en: "Told the agent: “{text}”", fr: "Dit à l'agent : « {text} »" },
   "journal.held": { en: "Taken in hand — the lead waits", fr: "Prise en main — le lead attend" },
   "journal.released": { en: "Given back to the lead", fr: "Rendue au lead" },

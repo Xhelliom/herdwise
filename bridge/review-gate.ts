@@ -9,7 +9,7 @@ import { runGh, type GitRunner } from "./git.ts";
 export type ReviewVerdict = { approved: true; head: string; by: string } | { approved: false; why: string };
 
 /** On a public repo anyone — a passer-by, a review bot — can approve: only these speak for the project. */
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+export const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 
 interface RawReview {
   author?: { login?: string };

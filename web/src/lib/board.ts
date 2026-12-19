@@ -1422,6 +1422,8 @@ export type MergeMode = "squash" | "merge" | "rebase";
 export interface PrDetail {
   /** The release PR (work → protected branch): merged on GitHub only. */
   promotion?: boolean;
+  /** Opened by the operator: no review buttons. */
+  own?: boolean;
   number: number;
   title: string;
   body: string;
@@ -1464,6 +1466,11 @@ export function rerunPrChecks(repo: string, number: number, runId: string): Prom
 /** Bring a PR's branch up to its base (merge, or rebase) — the operator's tap. */
 export function updatePrBranch(repo: string, number: number, mode?: "rebase"): Promise<{ ok: true }> {
   return apiRequest(`/api/board/prs/${number}/update-branch`, { method: "POST", body: JSON.stringify({ repo, mode }) }, INTEGRATION_TIMEOUT_MS);
+}
+
+/** The operator's review of a PR. `delivery`: what became of a change request for the card's agent. */
+export function reviewPr(repo: string, number: number, action: "approve" | "request_changes", text?: string): Promise<{ ok: true; delivery: "sent" | "no-agent" | "nothing" }> {
+  return apiRequest(`/api/board/prs/${number}/review`, { method: "POST", body: JSON.stringify({ repo, action, text }) }, INTEGRATION_TIMEOUT_MS);
 }
 
 /** Hand a conflicted PR to an agent: its card's own, or a card filed on the PR's branch — the operator's tap. */
