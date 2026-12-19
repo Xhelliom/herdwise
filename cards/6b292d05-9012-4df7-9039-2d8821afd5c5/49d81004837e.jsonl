@@ -3,3 +3,4 @@
 {"v":1,"hlc":"1797679591242.0002.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"template_id":"0971bbc3-7bd3-4786-9c53-ba347970f9d4"}}
 {"v":1,"hlc":"1797679591242.0003.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Partage du board : prévenir avant de publier sur un dépôt public","status":"backlog"},"ts":1797679588259}}
 {"v":1,"hlc":"1797679591243.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"36960b28-2ec4-421f-bb9a-95b2050f899f"}}
+{"v":1,"hlc":"1797686706893.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
