@@ -71,7 +71,12 @@ served only if its content matches its name, its type and the size cap.
 
 To keep it private:
 
-- Share only to a remote whose readers may see all of the above.
+- Share only to a remote whose readers may see all of the above. The project settings ask GitHub for
+  the remote's visibility (`gh repo view`, when the setting is opened or turned on, never on a poll):
+  sharing to a public repository is refused, by the bridge too, without an explicit second agreement,
+  and a project already shared on one shows the warning. A remote that is not on `github.com`, or that
+  `gh` cannot read, is said to be of unknown visibility and is not refused. A repository made public
+  later is only flagged when you open the settings.
 - Never `git push --mirror` (or push `refs/*`) from a checkout that has these refs: it publishes
   them even to a remote you did not share to.
 - Check a remote with `git ls-remote <remote> refs/heads/herdwise-board refs/heads/collie-board 'refs/collie-board/*'`.

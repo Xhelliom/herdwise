@@ -8,13 +8,13 @@ import type { RepoShare } from "@/lib/board";
 const base: RepoShare = { share: null, remotes: ["origin"], remote: "origin", branch: false, wasShared: false, identity: "me@t", sync: null };
 let answer: RepoShare = base;
 const fetchRepoShare = vi.fn(async (_r: string, _remote?: string) => answer);
-const setRepoShare = vi.fn(async (_p: string, _r: string | null, _m?: boolean) => ({ ok: true as const }));
+const setRepoShare = vi.fn(async (_p: string, _r: string | null, _m?: boolean, _a?: boolean) => ({ ok: true as const }));
 const resendJournal = vi.fn(async (_p: string) => ({ ok: true as const, lines: 4 }));
 
 vi.mock("@/lib/board", async (orig) => ({
   ...(await orig<typeof import("@/lib/board")>()),
   fetchRepoShare: (r: string, remote?: string) => fetchRepoShare(r, remote),
-  setRepoShare: (p: string, r: string | null, m?: boolean) => setRepoShare(p, r, m),
+  setRepoShare: (p: string, r: string | null, m?: boolean, a?: boolean) => setRepoShare(p, r, m, a),
   fetchMainBranch: async () => ({ main: "main", protect: false, choice: null, githubProtected: true, protectedBranches: [] }),
   resendJournal: (p: string) => resendJournal(p),
 }));
@@ -43,7 +43,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     expect(screen.getByText("Une sauvegarde du board est prise d'abord.")).toBeInTheDocument();
     expect(screen.getByText(/reconstruit ici/)).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Confirmer" }));
-    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, undefined);
   });
 
   it("warns of the loss before a re-activation", async () => {
@@ -60,7 +60,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     await click(sw);
     expect(screen.getByText("3 changements ne partiront pas.")).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Confirmer" }));
-    expect(setRepoShare).toHaveBeenCalledWith("/r/app", null, undefined);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", null, undefined, undefined);
   });
 
   it("shows read-only and up-to-date states", async () => {
@@ -88,5 +88,35 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
 
   it("cannot be turned on without a remote", async () => {
     expect(await show({ ...base, remotes: [], remote: null })).toBeDisabled();
+  });
+
+  it("says what goes, and asks a second agreement for a public remote", async () => {
+    await click(await show({ ...base, visibility: "public" }));
+    expect(screen.getByText(/rapports d'agents, commentaires.*e-mail/)).toBeInTheDocument();
+    expect(screen.getByText(/Dépôt public/)).toBeInTheDocument();
+    expect(screen.getByText(/remote privé/)).toBeInTheDocument();
+    const confirm = screen.getByRole("button", { name: "Confirmer" });
+    expect(confirm).toBeDisabled();
+    await click(screen.getByRole("checkbox", { name: /rendre tout cela public/ }));
+    await click(confirm);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, true);
+  });
+
+  it("warns on a project already shared on a public repo, without stopping it", async () => {
+    const sw = await show({ ...base, share: "origin", visibility: "public" });
+    expect(sw).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText(/Dépôt public/)).toBeInTheDocument();
+    expect(setRepoShare).not.toHaveBeenCalled();
+  });
+
+  it("says an unknown visibility as such", async () => {
+    await show({ ...base, visibility: "unknown" });
+    expect(screen.getByText(/Visibilité.*inconnue/)).toBeInTheDocument();
+    expect(screen.queryByText(/Dépôt public/)).toBeNull();
+  });
+
+  it("offers the remote choice when there are several", async () => {
+    await show({ ...base, remotes: ["origin", "private"] });
+    expect(screen.getByRole("combobox", { name: "Remote" })).toBeInTheDocument();
   });
 });

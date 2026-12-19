@@ -629,9 +629,9 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] connexion du bridge perdue : le téléphone prend le relais
   - [x] le journal montre la durée de remise
 
-### Lot — Partage · avertir sur un dépôt public (planned, one at a time)
+### Lot — Partage · avertir sur un dépôt public (launched, one at a time)
 
-- **Partage du board : prévenir avant de publier sur un dépôt public** — backlog
+- **Partage du board : prévenir avant de publier sur un dépôt public** — done
   - after: Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer
 
   Partager le board pousse tout son journal sur une branche du remote : specs, rapports d agents, commentaires, adresse e-mail des participants, chemins locaux. Si le dépôt est public, tout cela devient public, et l app ne le dit que pour les images d une discussion.
@@ -645,10 +645,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Contexte : ADR 0048, handleShareRoute de bridge/journal-sync.ts, bridge/git.ts, réglages du projet côté web/src. Code neuf dans un nouveau fichier avec un branchement. i18n en/fr, SECURITY.md, guide d usage, skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 étapes, capture 412 px.
 
-  - [ ] activer le partage vers un dépôt public demande un accord explicite qui dit ce qui part
-  - [ ] le bridge refuse cette activation sans l accord
-  - [ ] un projet déjà partagé sur un dépôt public affiche l avertissement
-  - [ ] visibilité inconnue dite telle quelle
+  - [x] activer le partage vers un dépôt public demande un accord explicite qui dit ce qui part
+  - [x] le bridge refuse cette activation sans l accord
+  - [x] un projet déjà partagé sur un dépôt public affiche l avertissement
+  - [x] visibilité inconnue dite telle quelle
 
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
