@@ -4,3 +4,6 @@
 {"v":1,"hlc":"1797068010912.0002.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.created","payload":{"title":"Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer","status":"backlog"},"ts":1797068010194}}
 {"v":1,"hlc":"1797068010916.0004.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"run_id":"835778ab-f42a-4f22-8d91-9e207faf959c"}}
 {"v":1,"hlc":"1797678227328.0000.49d81004837e","type":"card.claimed","by":"stephane.wetterwald@gmail.com","fields":{"pair":"49d81004837e","by":"stephane.wetterwald@gmail.com"}}
+{"v":1,"hlc":"1797678231102.0000.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"branch":"board/depot-partage-branche-principale-protegee-par-de"}}
+{"v":1,"hlc":"1797678231102.0001.49d81004837e","type":"card.set","by":"stephane.wetterwald@gmail.com","fields":{"status":"starting"}}
+{"v":1,"hlc":"1797678231103.0000.49d81004837e","type":"card.event","by":"stephane.wetterwald@gmail.com","fields":{"type":"card.status","payload":{"from":"backlog","to":"starting","reason":"card started"},"ts":1797678230469}}
