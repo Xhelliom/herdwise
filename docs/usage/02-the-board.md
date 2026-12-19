@@ -185,7 +185,9 @@ tools (not read-only): `reply_to_agent`, `create_card`, `launch_lot`, `finish_ca
   A repo's board shared over git (opt-in, [ADR 0048](../../.adr/0048-board-partage-par-git-pair-a-pair-multi-utilisateur.md))
   is the exception: an append-only journal on an orphan `herdwise-board` branch. **Protect that branch
   on the remote** (GitHub: block deletion and force-pushes) — a force-push to an older state drops
-  lines that only *Resend my journal*, in the project settings, puts back. What the journal exposes:
+  lines that only *Resend my journal*, in the project settings, puts back. Before turning it on, the
+  settings say what goes (cards, reports, comments, e-mail addresses); on a public GitHub repository
+  they ask a second agreement, and suggest a private remote instead. What the journal exposes:
   [`SECURITY.md`](../../SECURITY.md#the-shared-boards-journal).
   A board shared before the branch had this name moves by itself from `collie-board`, with its history.
   Update every machine: one left behind is still read, but does not see what the others write, and the

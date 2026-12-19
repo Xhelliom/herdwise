@@ -24,6 +24,7 @@ import {
 } from "./git.ts";
 import type { Hlc } from "./journal.ts";
 import { peopleOnDefaultBranch, type Person } from "./people.ts";
+import { PUBLIC_REFUSAL, visibilityProbe } from "./remote-visibility.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
 export const FETCH_EVERY_MS = 60_000;
@@ -439,7 +440,8 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
       share,
       remotes,
       remote: asked ?? null,
-      // On demand only (the settings fold opens): one ls-remote, never on the poll.
+      // On demand only (the settings fold opens): one ls-remote and one gh read, never on the poll.
+      visibility: asked && remotes.includes(asked) ? await visibilityProbe.ask(repo, asked) : null,
       branch: asked && remotes.includes(asked) ? await journalBranchOn(repo, asked) : null,
       wasShared: await journalWasShared(repo),
       identity: await gitUserEmail(repo),
@@ -451,7 +453,7 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
   const denied = ctx.guard("write");
   if (denied) return denied;
   const body: unknown = await req.json().catch(() => null);
-  const { path, remote, protectMain } = (body ?? {}) as { path?: unknown; remote?: unknown; protectMain?: unknown };
+  const { path, remote, protectMain, acceptPublic } = (body ?? {}) as { path?: unknown; remote?: unknown; protectMain?: unknown; acceptPublic?: unknown };
   if (typeof path !== "string" || !isAbsolute(path) || !existsSync(join(path, ".git"))) return ctx.text("path must be the root of a repository", 400);
   if (remote !== null && typeof remote !== "string") return ctx.text("remote must be a remote name or null", 400);
   if (!live) return ctx.json({ ok: false, error: "the journal sync is not running", kind: "disabled" }, 503);
@@ -459,6 +461,9 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
     const dropped = live.deactivate(path);
     ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote: null, dropped } });
     return ctx.json({ ok: true, dropped });
+  }
+  if (acceptPublic !== true && (await gitRemotes(path)).includes(remote) && (await visibilityProbe.ask(path, remote)) === "public") {
+    return ctx.json({ ok: false, error: PUBLIC_REFUSAL, kind: "public" }, 409);
   }
   const r = await live.activate(path, remote, () => writeSafetyBackup(ctx.db, ctx.cfg.stateDir), typeof protectMain === "boolean" ? protectMain : undefined);
   ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote, ok: r.ok } });
