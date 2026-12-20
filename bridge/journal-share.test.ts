@@ -7,7 +7,7 @@ import { gitFreeEnv } from "../scripts/test-env.ts";
 
 import { parseBackup, restoreBackup } from "./backup.ts";
 import { handleBoardRoute } from "./board-routes.ts";
-import { BoardDb } from "./db.ts";
+import { BoardDb, PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
 import { Hlc } from "./journal.ts";
 import { FETCH_EVERY_MS, JournalSync, journalStatus } from "./journal-sync.ts";
 import { visibilityProbe } from "./remote-visibility.ts";
@@ -139,6 +139,73 @@ describe("deactivation and re-activation (§ 6)", () => {
     expect(await pa.activate()).toMatchObject({ ok: true, existed: true, imported: 0 });
     expect(pa.backups.at(-1)).toContain("edited offline");
     expect(pa.db.getCard(card.id)!.title).toBe("shared");
+  });
+});
+
+describe("re-activation keeps the history the journal does not know", () => {
+  /** The history of a repo, ids included: a kept line is the same row, not a copy. */
+  const history = (db: BoardDb) => {
+    const d = db.dump() as Record<string, Record<string, unknown>[]>;
+    return { event: d.event!, review: d.review! };
+  };
+  const comment = (db: BoardDb, repo: string, body: string) => db.recordEvent(projectThreadKey(repo), PROJECT_COMMENT_EVENT, { body, author: { as: "person" } });
+
+  /** A card with a past from before the first share, one from while shared, and one from after the stop. */
+  async function past() {
+    const { root, bare, clones } = setup(1);
+    const a = clones[0]!;
+    const clock = { t: 1_000_000 };
+    const pa = install(a, A, clock);
+    const step = async (n: string) => {
+      pa.db.setStatus(card.id, n === "before" ? "ready" : n === "shared" ? "working" : "review", "test");
+      pa.db.recordEvent(card.id, "run.gate", { z: 1, a: { y: n, b: [1, 2] } });
+      pa.db.createReview({ cardId: card.id, verdict: n, notes: n });
+      comment(pa.db, a, n);
+    };
+    const card = pa.db.createCard({ title: "old", repoPath: a });
+    await step("before");
+    expect(await pa.activate()).toMatchObject({ ok: true });
+    await step("shared");
+    clock.t += FETCH_EVERY_MS;
+    await pa.tick();
+    expect(pa.db.journalUnsent(a)).toBe(0);
+    return { root, bare, a, clock, pa, card, step };
+  }
+  const tree = (bare: string) => sh(bare, "grep", "-h", "", "herdwise-board");
+
+  test("stop then re-activate, twice: every line stays, none is doubled, none is sent", async () => {
+    const { bare, a, clock, pa, card, step } = await past();
+    pa.sync.deactivate(a);
+    await step("stopped");
+    pa.db.patchCard(card.id, { title: "edited offline" });
+    const want = history(pa.db);
+    const remote = tree(bare);
+
+    for (let i = 0; i < 2; i++) {
+      clock.t += 1;
+      expect(await pa.activate()).toMatchObject({ ok: true, existed: true, imported: 0 });
+      expect(history(pa.db)).toEqual(want);
+      // The card's fields still follow the journal.
+      expect(pa.db.getCard(card.id)).toMatchObject({ title: "old", status: "working" });
+      expect(pa.db.journalUnsent(a)).toBe(0);
+      expect(tree(bare)).toBe(remote);
+      pa.sync.deactivate(a);
+    }
+  });
+
+  test("re-activate on another remote holding the same branch, without a stop", async () => {
+    const { root, bare, a, clock, pa, card } = await past();
+    const other = join(root, "other.git");
+    sh(root, "clone", "-q", "--bare", bare, other);
+    sh(a, "remote", "add", "other", other);
+    const want = history(pa.db);
+    const remote = tree(other);
+    clock.t += 1;
+    expect(await pa.sync.activate(a, "other", async () => "x")).toMatchObject({ ok: true, existed: true, imported: 0 });
+    expect(pa.db.repoShare(a)).toBe("other");
+    expect(history(pa.db)).toEqual(want);
+    expect(pa.db.getCard(card.id)!.title).toBe("old");
+    expect(tree(other)).toBe(remote);
   });
 });
 

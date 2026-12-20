@@ -218,7 +218,8 @@ export class JournalSync {
    * § 6: share a repo's board on `remote`. A backup first, then the WHOLE journal is fetched: absent,
    * every local entity is imported and the orphan branch created by the « import » commit; present,
    * the projection is rebuilt from it — the journal wins on what it knows, edits made here while
-   * unshared are lost (the backup keeps them) — then the entities it does not know are imported.
+   * unshared are lost (the backup keeps them) — then the entities it does not know are imported. The
+   * events, reviews and comments it does not know stay here, and are not sent.
    */
   async activate(repo: string, remote: string, backup: () => Promise<string>, protectMain?: boolean): Promise<Activation> {
     const s = states.get(repo) ?? fresh();
