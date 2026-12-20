@@ -278,7 +278,9 @@ partagé complet, sans le vivant des cartes de l'autre. Le **vivant** (§ 4) exi
   continuent ; l'effacer est un geste sur le remote, pas du board.
 - **Réactiver** est une activation : le journal fait foi pour les entités qu'il connaît, et les
   modifications locales faites pendant la coupure sur ces entités **sont perdues** (la sauvegarde
-  prise à l'activation les garde). Dit dans le geste, avant.
+  prise à l'activation les garde). Dit dans le geste, avant. Cela vaut pour les champs : les événements,
+  relectures et commentaires que le journal ne connaît pas (d'avant le premier partage, ou écrits
+  pendant la coupure) restent sur cette machine, et ne sont pas envoyés.
 
 **Écarté — rejouer à la réactivation le diff entre la base et la projection.** Il ferait gagner,
 avec un `hlc` d'aujourd'hui, des valeurs écrites il y a des semaines contre des modifications

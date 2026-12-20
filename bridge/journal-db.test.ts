@@ -148,6 +148,35 @@ describe("journal projection", () => {
     }
   });
 
+  test("a rebuild matches lines whatever their key order, keeps twins, adds what is missing — and is not quadratic", () => {
+    const db = board();
+    const card = db.createCard({ title: "c", repoPath: REPO });
+    for (let i = 0; i < 25_000; i++) db.recordEvent(card.id, "run.gate", { i, a: { x: 1, y: 2 } });
+    const before = db.listEventsOf(card.id, ["run.gate"]);
+    const [first, second] = before;
+    db.setRepoShare(REPO, "origin");
+    let n = 0;
+    const line = (payload: unknown, ts: number): JournalEntry => ({
+      entity: `cards/${card.id}`,
+      event: { v: 1, hlc: `0000000001000.${String(n++).padStart(4, "0")}.${B}`, type: "card.event", by: "b@x", fields: { ts, type: "run.gate", payload } },
+    });
+    const entries = [
+      line({ a: { y: 2, x: 1 }, i: 0 }, first!.ts), // here already, keys in another order
+      line({ a: { y: 2, x: 1 }, i: 1 }, second!.ts), // two real lines alike, one of them here
+      line({ a: { y: 2, x: 1 }, i: 1 }, second!.ts),
+      line({ i: "theirs" }, 5), // unknown here
+    ];
+    const started = performance.now();
+    for (let i = 0; i < 2; i++) {
+      db.rebuildJournal(REPO, entries, new Hlc(A));
+      const after = db.listEventsOf(card.id, ["run.gate"]);
+      expect(after.slice(0, before.length)).toEqual(before);
+      expect(after.slice(before.length).map((e) => e.payload)).toEqual([{ i: 1, a: { x: 1, y: 2 } }, { i: "theirs" }]);
+    }
+    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(outbox(db)).toEqual([]);
+  });
+
   test("last writer per field, a tombstone is final, a local write after reading wins", () => {
     const db = board();
     db.setRepoShare(REPO, "origin");
