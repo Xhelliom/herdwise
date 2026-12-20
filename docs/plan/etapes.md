@@ -684,6 +684,26 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Affichage sur grand écran inchangé
   - [x] Capture téléphone publiée sur la carte
 
+### Lot — Partage · activation avec gros livrables (launched)
+
+- **Activer le partage du board : ne plus échouer quand les livrables pèsent lourd** — done
+
+  Activer « Partager ce board sur git » échoue : `POST /api/repos/share failed: Out of memory`, après 55 s, avec un pic à près de 10 Go de mémoire pour le service.
+  
+  Cause : `activate()` (`bridge/journal-sync.ts`) commence par `writeSafetyBackup` (`bridge/backup.ts`), qui charge tout le dossier d'état en mémoire, encode les fichiers en base64 et sérialise le tout en une seule chaîne JSON. Avec 2,1 Go de livrables, ça ne passe plus. L'échec arrive avant toute modification : rien n'est perdu, mais le partage est impossible.
+  
+  Correction attendue, la plus petite : la sauvegarde prise avant un partage ne contient que les tables (`db`, avec `files: []`). `rebuildJournal` et `importJournal` n'écrivent que dans la base : vérifier que c'est bien tout ce que l'activation modifie, et sinon inclure précisément ce qui l'est. Le fichier garde le format actuel, accepté par `parseBackup` et `restoreBackup` ; vérifier que restaurer un document sans fichiers n'efface aucun livrable.
+  La sauvegarde d'avant restauration (route de restauration, `bridge/board-routes.ts`) ne change pas ici : elle peut écraser des fichiers et doit les contenir.
+  
+  Si la sauvegarde échoue quand même, le partage reste coupé et l'app affiche une phrase claire (« La sauvegarde a échoué, rien n'a été partagé : <raison> ») plutôt qu'une erreur brute.
+  
+  Aucun essai sur le vrai dossier d'état ni sur un vrai remote : dossiers temporaires et dépôts git locaux seulement.
+
+  - [x] Activer le partage n'ouvre ni n'encode aucun livrable : un test le prouve avec un fichier présent dans le dossier d'état
+  - [x] La sauvegarde écrite est relue par parseBackup et restaure les tables sans toucher aux fichiers existants
+  - [x] Une sauvegarde qui échoue laisse le partage coupé, l'ancien état intact, et renvoie une phrase claire affichée dans l'app
+  - [x] La sauvegarde d'avant restauration contient toujours les fichiers
+
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
 Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.

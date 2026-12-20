@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { describe, expect, spyOn, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import * as fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitFreeEnv } from "../scripts/test-env.ts";
 
+import { parseBackup, restoreBackup } from "./backup.ts";
 import { handleBoardRoute } from "./board-routes.ts";
 import { BoardDb } from "./db.ts";
 import { Hlc } from "./journal.ts";
@@ -189,6 +191,52 @@ describe("/api/repos/share — the operator's route", () => {
     const off = await call(pb.db, stateDir, "POST", "/api/repos/share", { path: b, remote: null });
     expect(off.body).toEqual({ ok: true, dropped: unsent });
     expect((await call(pb.db, stateDir, "GET", `/api/repos/share?repo=${encodeURIComponent(b)}`)).body).toMatchObject({ share: null, wasShared: true });
+  });
+
+  test("the backup taken first holds the tables only: no deliverable is read, and restoring it touches none", async () => {
+    const { root, clones } = setup(1);
+    const a = clones[0]!;
+    const pa = install(a, A, { t: 1_000_000 });
+    const card = pa.db.createCard({ title: "before", repoPath: a });
+    const stateDir = mkdtempSync(join(root, "state-"));
+    const dir = join(stateDir, "deliverables", card.id);
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "shot.png");
+    writeFileSync(file, "deliverable bytes");
+
+    const read = spyOn(fsp, "readFile");
+    const on = await call(pa.db, stateDir, "POST", "/api/repos/share", { path: a, remote: "origin" });
+    const opened = read.mock.calls.map(([path]) => String(path));
+    read.mockRestore();
+    expect(on.body).toMatchObject({ ok: true });
+    expect(opened).not.toContain(file);
+    const parsed = parseBackup(JSON.parse(readFileSync(on.body.backup, "utf8")));
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.value.files).toEqual([]);
+
+    pa.db.patchCard(card.id, { title: "after" });
+    await restoreBackup(pa.db, stateDir, parsed.value);
+    expect(pa.db.getCard(card.id)!.title).toBe("before");
+    expect(pa.db.repoShare(a)).toBeNull();
+    expect(readFileSync(file, "utf8")).toBe("deliverable bytes");
+  });
+
+  test("a backup that fails shares nothing, changes nothing and says so", async () => {
+    const { root, bare, clones } = setup(1);
+    const a = clones[0]!;
+    const pa = install(a, A, { t: 1_000_000 });
+    pa.db.createCard({ title: "c", repoPath: a });
+    const before = pa.db.dump();
+    const stateDir = join(root, "not-a-dir"); // a file where the state dir should be: mkdir fails
+    writeFileSync(stateDir, "");
+
+    const r = await call(pa.db, stateDir, "POST", "/api/repos/share", { path: a, remote: "origin" });
+    expect(r).toMatchObject({ status: 409, body: { ok: false, kind: "backup" } });
+    expect(r.body.error).toMatch(/^The backup failed, nothing was shared: .*ENOTDIR/);
+    expect(pa.db.dump()).toEqual(before);
+    expect(branchOf(bare)).toBe("");
+    // Not left busy: the next gesture goes through.
+    expect(await pa.activate()).toMatchObject({ ok: true });
   });
 
   test("a public remote is shared only with the explicit agreement", async () => {

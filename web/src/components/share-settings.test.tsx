@@ -3,7 +3,9 @@ import { setPreference } from "@/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShareSettings } from "./share-settings";
+import { ApiError } from "@/lib/api";
 import type { RepoShare } from "@/lib/board";
+import { setStatus } from "@/lib/status";
 
 const base: RepoShare = { share: null, remotes: ["origin"], remote: "origin", branch: false, wasShared: false, identity: "me@t", sync: null };
 let answer: RepoShare = base;
@@ -18,6 +20,8 @@ vi.mock("@/lib/board", async (orig) => ({
   fetchMainBranch: async () => ({ main: "main", protect: false, choice: null, githubProtected: true, protectedBranches: [] }),
   resendJournal: (p: string) => resendJournal(p),
 }));
+
+vi.mock("@/lib/status", async (orig) => ({ ...(await orig<typeof import("@/lib/status")>()), setStatus: vi.fn() }));
 
 const show = async (a: RepoShare) => {
   answer = a;
@@ -44,6 +48,15 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     expect(screen.getByText(/reconstruit ici/)).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Confirmer" }));
     expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, undefined);
+  });
+
+  it("says in plain words that the backup failed and nothing was shared", async () => {
+    setRepoShare.mockRejectedValueOnce(new ApiError("The backup failed, nothing was shared: ENOSPC: disk full", 409, "backup"));
+    const sw = await show(base);
+    await click(sw);
+    await click(screen.getByRole("button", { name: "Confirmer" }));
+    expect(setStatus).toHaveBeenCalledWith("La sauvegarde a échoué, rien n'a été partagé : ENOSPC: disk full", "error", null);
+    expect(sw).toHaveAttribute("aria-checked", "false");
   });
 
   it("warns of the loss before a re-activation", async () => {
