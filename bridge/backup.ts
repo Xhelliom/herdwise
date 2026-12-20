@@ -101,13 +101,14 @@ export async function buildBackup(
   db: BoardDb,
   stateDir: string,
   now: number = Date.now(),
+  tablesOnly = false,
 ): Promise<Backup> {
   return {
     kind: BACKUP_KIND,
     version: BACKUP_VERSION,
     exportedAt: new Date(now).toISOString(),
     db: db.dump(),
-    files: await collectFiles(stateDir),
+    files: tablesOnly ? [] : await collectFiles(stateDir),
   };
 }
 
@@ -187,13 +188,17 @@ export function parseBackup(v: unknown): { ok: true; value: Backup } | { ok: fal
  * The safety net, taken before a restore overwrites anything. Written on the HOST, not downloaded:
  * a file the browser may or may not have finished saving is not a net. Owner-only, like everything
  * else in the state dir. A failure here is fatal to the import by design — see the route.
+ *
+ * `tablesOnly` is for a caller that overwrites no file (sharing a board): the deliverables can weigh
+ * gigabytes, and encoding them into one string runs out of memory. `files: []` restores no file.
  */
 export async function writeSafetyBackup(
   db: BoardDb,
   stateDir: string,
   now: number = Date.now(),
+  tablesOnly = false,
 ): Promise<string> {
-  const backup = await buildBackup(db, stateDir, now);
+  const backup = await buildBackup(db, stateDir, now, tablesOnly);
   const dir = join(stateDir, BACKUPS_DIR);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   // `:` is legal here but not on Windows, and this file is meant to be copied off the host.

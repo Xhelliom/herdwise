@@ -53,7 +53,8 @@ with `jq` when what you actually need is one card's spec back. A backup from an 
 restores fine (unknown tables and columns are skipped on both sides); one from a *newer* version is
 refused rather than half-applied. Treat the file as sensitive: it carries card specs, the audit log
 and push subscription keys, exactly like the 0700 state dir it came from — and `backups/` beneath
-that state dir holds the same, one file per import.
+that state dir holds the same, one file per import. Turning on board sharing writes one there too,
+with the tables only (`"files": []`): sharing overwrites no file.
 
 ## Stop or uninstall
 
