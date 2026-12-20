@@ -344,7 +344,7 @@ export const Entry = memo(function Entry({ entry: e, defaultOpen, onChange }: { 
 
   if (!unfolded) {
     return (
-      <article className={cn("flex min-w-0 items-center gap-3 rounded-xl border bg-card p-2.5", STATE_EDGE[e.state], validated && "bg-status-done/5")}>
+      <article className={cn("flex min-w-0 flex-wrap items-center gap-3 rounded-xl sm:flex-nowrap border bg-card p-2.5", STATE_EDGE[e.state], validated && "bg-status-done/5")}>
         <button
           type="button"
           tabIndex={-1}
@@ -361,14 +361,17 @@ export const Entry = memo(function Entry({ entry: e, defaultOpen, onChange }: { 
           {notes}
           {asideLine}
         </div>
-        <AsideButton entry={e} onChange={onChange} />
-        <button
-          type="button"
-          onClick={() => setUnfolded(true)}
-          className={cn(buttonVariants({ variant: "secondary", size: "sm" }), FOCUS)}
-        >
-          {t("recette.verify")}
-        </button>
+        {/* On a phone the two buttons take a line of their own, under a full-width text. */}
+        <div className="flex w-full justify-end gap-3 sm:contents">
+          <AsideButton entry={e} onChange={onChange} />
+          <button
+            type="button"
+            onClick={() => setUnfolded(true)}
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), FOCUS)}
+          >
+            {t("recette.verify")}
+          </button>
+        </div>
       </article>
     );
   }

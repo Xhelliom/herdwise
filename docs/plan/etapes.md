@@ -665,6 +665,25 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Les limites réelles sont dites : seul sur le projet, sa propre PR, visibilité du dépôt inconnue
   - [x] Aucun fichier de code modifié
 
+### Lot — Recette · défilement sur téléphone (launched)
+
+- **Recette sur téléphone : défilement réparé et lignes lisibles** — done
+
+  Sur téléphone, la page Recette se retrouve coupée : la liste n'occupe plus que le tiers haut, les onglets ont disparu et tout le bas est vide.
+  
+  Cause mesurée (Chrome headless, 412×870) : dès qu'une entrée située loin dans la liste est dépliée, le document passe de 870 à 9317 px de haut et se met à défiler en plus de la liste. `<main>` défile (`overflow-y-auto`) mais n'est pas positionné ; les `sr-only` de `StepIcon` (`web/src/components/recette-entry.tsx`) sont en `position:absolute`, échappent donc à `<main>` et agrandissent la page. Avec `position: relative` sur `<main>`, le document revient à 870 px et ne défile plus.
+  
+  1. Corriger à la racine : une règle partagée pour tous les `<main>` défilants (par exemple `main { position: relative }` dans la couche base de `web/src/index.css`) plutôt que route par route ; la même structure existe dans `recette.tsx`, `recette-session.tsx`, `prs.tsx`, `pr.tsx`, `documents.tsx`, `settings.tsx`, `repo-settings.tsx`. Vérifier qu'aucun enfant absolu ne dépendait d'un parent plus haut.
+  2. Ligne repliée (`recette-entry.tsx`, bloc `!unfolded`) : sur téléphone, « Mettre de côté » et « Vérifier » prennent la moitié de la largeur et écrasent le texte. Sous `sm`, les passer sur une ligne à eux, sous le texte, qui prend toute la largeur. Les deux boutons restent visibles avec leur libellé ; écran large inchangé.
+  
+  Mesurer dans un vrai navigateur au format téléphone, avant et après : jsdom ne calcule pas la mise en page. Publier une capture après correction, avec des données de démonstration, sans nom de projet privé.
+
+  - [x] À 412×870, une entrée dépliée loin dans la liste : la hauteur du document reste égale à celle de la fenêtre, et seule la liste défile
+  - [x] Les onglets restent en place et la liste va jusqu'à la barre du bas
+  - [x] Sous 640 px, le texte d'une ligne repliée prend toute la largeur ; « Mettre de côté » et « Vérifier » restent visibles dessous
+  - [x] Affichage sur grand écran inchangé
+  - [x] Capture téléphone publiée sur la carte
+
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
 Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.

@@ -383,6 +383,11 @@
     font-variant-numeric: tabular-nums;
     overscroll-behavior-y: none;
   }
+  /* A scrolling <main> must contain its absolute children (`sr-only` labels): unpositioned, they
+     escape it and stretch the document, which then scrolls on top of the list. */
+  main {
+    position: relative;
+  }
   /* Typographic finish, globally (R5): no orphan word at the end of a paragraph, and headings break
      into even lines instead of a long line plus a stub. Both degrade to normal wrapping where
      unsupported. `pre` is excluded on purpose — the terminal mirror and code blocks must not rewrap. */
