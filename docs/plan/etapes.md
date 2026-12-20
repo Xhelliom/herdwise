@@ -704,6 +704,26 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] Une sauvegarde qui échoue laisse le partage coupé, l'ancien état intact, et renvoie une phrase claire affichée dans l'app
   - [x] La sauvegarde d'avant restauration contient toujours les fichiers
 
+### Lot — Partage · garder l'historique au repartage (launched)
+
+- **Repartager un board : garder l'historique des cartes d'avant le premier partage** — done
+
+  Réactiver le partage d'un board (après un arrêt, ou vers un autre remote) efface localement l'historique que le journal partagé ne connaît pas. Mesuré sur une copie d'une vraie base, avec un remote local : 788 cartes intactes, mais 23 300 événements → 17 291 et 625 relectures → 243. Ce qui part : créations, changements de statut, PR ouvertes et fusionnées, verdicts du lead, gates, relectures des cartes d'avant le premier partage.
+  
+  Cause : `rebuildJournal` (`bridge/db.ts`) supprime tous les événements non locaux et toutes les relectures de chaque carte citée par le journal, puis ne réinsère que ce que le journal contient. Or le premier partage n'importe que les entités (`importJournal`), pas les événements ni les relectures déjà là : ils n'existent donc que sur cette machine. `activate()` et tout autre appelant de `rebuildJournal` sont concernés : les relire tous.
+  
+  Correction : une reconstruction ne supprime que ce que le journal sait remettre. Les événements et relectures locaux absents du journal restent en place, sans doublon avec ceux qu'il réinsère (comparer carte, type, horodatage et contenu JSON normalisé, l'ordre des clés pouvant changer). Ils restent sur cette machine : ne pas les envoyer au remote, ce serait une autre décision. Les champs des cartes continuent de suivre le journal, comme aujourd'hui. Même règle pour les commentaires du fil du projet.
+  
+  Deux activations de suite doivent donner le même résultat. Attention au temps : environ 23 000 événements, pas de comparaison quadratique.
+  
+  Essais sur des bases temporaires et des dépôts git locaux seulement.
+
+  - [x] Test : une carte avec des événements et des relectures antérieurs au premier partage les garde tous après arrêt puis réactivation
+  - [x] Test : aucun doublon d'événement, de relecture ou de commentaire après deux réactivations de suite
+  - [x] Test : réactiver vers un autre remote contenant la même branche garde l'historique local
+  - [x] Les champs des cartes suivent toujours le journal
+  - [x] Rien de cet historique local n'est ajouté à l'envoi
+
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
 Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.

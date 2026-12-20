@@ -3920,22 +3920,42 @@ export class BoardDb {
   /**
    * Rebuild a repo's projection from its whole journal (§ 6: activation, or doubt). The outbox not yet
    * pushed is part of it — those are events too, and would otherwise be overwritten here and win there.
-   * Entities the journal does not know are left as they are.
+   * Entities the journal does not know are left as they are, and so are the events, reviews and comments
+   * it cannot put back (those from before the first share, or from a stop): nothing is deleted, a line
+   * already here is recognised by its content instead of being inserted again. They are not sent either.
    */
   rebuildJournal(repoPath: string, entries: JournalEntry[], clock: Hlc): void {
     const all = [...entries, ...this.journalOutbox(repoPath, clock, "self")];
     this.muted(() => {
       this.db.query("DELETE FROM journal_field WHERE repo_path = ?").run(repoPath);
-      // shortcut: a card's shared lines are dropped and re-inserted with new ids, so a bell tailing the journal would see them again; lot 2 rebuilds before the tailer starts.
-      const cards = new Set(all.filter((e) => e.entity.startsWith("cards/")).map((e) => e.entity.slice("cards/".length)));
-      for (const id of cards) {
-        if (!this.db.query("SELECT 1 FROM card WHERE id = ? AND repo_path = ?").get(id, repoPath)) continue;
-        this.db.query(`DELETE FROM event WHERE card_id = ? AND NOT ${LOCAL_EVENT_SQL}`).run(id);
-        this.db.query("DELETE FROM review WHERE card_id = ?").run(id);
+      const here = new Map<string, number>();
+      const rows = this.db
+        .query<EventRow, [string, string]>("SELECT * FROM event WHERE card_id = ? OR card_id IN (SELECT id FROM card WHERE repo_path = ?)")
+        .iterate(projectThreadKey(repoPath), repoPath);
+      for (const e of rows) {
+        const key = eventKey(e.card_id!, e.type, e.payload, e.ts);
+        here.set(key, (here.get(key) ?? 0) + 1);
       }
-      if (all.some((e) => e.entity === "project")) this.db.query("DELETE FROM event WHERE card_id = ? AND type = ?").run(projectThreadKey(repoPath), PROJECT_COMMENT_EVENT);
-      this.applyJournal(repoPath, all, clock);
+      this.eventsHere = here;
+      try {
+        this.applyJournal(repoPath, all, clock);
+      } finally {
+        this.eventsHere = null;
+      }
     });
+  }
+
+  /** During a rebuild only: how many of each event are here and not yet matched by a line of the journal. */
+  private eventsHere: Map<string, number> | null = null;
+
+  /** Insert an event the journal brings, unless a rebuild finds it already here — each line matches one row. */
+  private insertJournaled(cardId: string, type: string, payload: string | null, ts: number): void {
+    if (this.eventsHere) {
+      const key = eventKey(cardId, type, payload, ts);
+      const left = this.eventsHere.get(key) ?? 0;
+      if (left > 0) return void this.eventsHere.set(key, left - 1);
+    }
+    this.db.query("INSERT INTO event (card_id, type, payload, ts) VALUES (?, ?, ?, ?)").run(cardId, type, payload, ts);
   }
 
   /**
@@ -3974,7 +3994,7 @@ export class BoardDb {
       const { payload, ts } = e.fields;
       if (e.type !== PROJECT_COMMENT_EVENT || typeof ts !== "number" || typeof payload !== "object" || payload === null) return;
       if (this.db.query("SELECT 1 FROM journal_field WHERE repo_path = ? AND entity = 'project' AND field = ?").get(repoPath, `@${e.hlc}`)) return;
-      this.db.query("INSERT INTO event (card_id, type, payload, ts) VALUES (?, ?, ?, ?)").run(projectThreadKey(repoPath), PROJECT_COMMENT_EVENT, JSON.stringify(payload), ts);
+      this.insertJournaled(projectThreadKey(repoPath), PROJECT_COMMENT_EVENT, JSON.stringify(payload), ts);
       return this.recordField(repoPath, entity, `@${e.hlc}`, e.hlc);
     }
     const [folder, id = repoPath, extra] = entity.split("/");
@@ -4035,9 +4055,7 @@ export class BoardDb {
     } else if (kind === "card" && e.type === "card.event") {
       const { type, payload, ts } = e.fields;
       if (won(`@${e.hlc}`) || typeof type !== "string" || typeof ts !== "number" || !ensure()) return;
-      this.db
-        .query("INSERT INTO event (card_id, type, payload, ts) VALUES (?, ?, ?, ?)")
-        .run(id, type, payload === null || payload === undefined ? null : JSON.stringify(payload), ts);
+      this.insertJournaled(id, type, payload === null || payload === undefined ? null : JSON.stringify(payload), ts);
       this.recordField(repoPath, entity, `@${e.hlc}`, e.hlc);
     } else if (kind === "card" && e.type === "card.review") {
       const f = e.fields;
@@ -4303,8 +4321,7 @@ export class BoardDb {
 
   /**
    * Every comment past its thread's read mark, with the thread's repo. By id, not ts: a colleague's line
-   * synced in after the thread was opened is still news. shortcut: rebuildJournal re-inserts shared lines
-   * with new ids, so they read as unread again after one — rare, a reopen clears them.
+   * synced in after the thread was opened is still news.
    */
   unreadComments(): { key: string; repo: string | null; payload: unknown }[] {
     return this.db
@@ -4406,6 +4423,13 @@ const toEvent = (r: EventRow): BoardEvent => ({
   payload: r.payload === null ? null : safeJson(r.payload),
   ts: r.ts,
 });
+
+/** What makes two events the same line: card, type, time and JSON content, whatever the order of its keys. */
+function eventKey(cardId: string, type: string, payload: string | null, ts: number): string {
+  const sorted = (_: string, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v;
+  return JSON.stringify([cardId, type, ts, payload === null ? null : safeJson(payload)], sorted);
+}
 
 function safeJson(raw: string): unknown {
   try {
