@@ -9,6 +9,38 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [0.403.0] - 2026-12-20
+
+### Added
+
+- Ask a member (or any other one) to review, at a lot's launch or on an open PR of a project in review mode. (43eb942)
+- The reviewer's board shows the request and rings; it clears once the PR is reviewed, merged or closed. (43eb942)
+- Optional `github` field in `people.toml`: the request also names the reviewer on the PR. (43eb942)
+- « Protect the main branch » box in Review and merge: ticked when a project is shared, with a warning when GitHub does not protect it. (7c129bc)
+- Discussions render Markdown (bold, italic, code, lists, headings, code blocks) like an agent's thread; cited cards, mentions, images and line breaks stay as before. (11af389)
+- Per-project setting “Merge: automatic | after review” (Review and merge). After review, the board merges a PR only once another member's account has approved its last commit; until then the lot shows “awaiting a review” and takes no slot. Automatic stays the default. (318a63a)
+- Sharing a board on git says what goes; a public GitHub remote needs a second agreement, and the bridge refuses without it. (e32d409)
+- A board already shared on a public repository shows the warning in its settings; unknown visibility is said as such. (e32d409)
+- « Prepare the release PR » (project page, Review and merge settings): one work branch → protected branch PR listing the cards merged since the last one. The app offers no Merge button on it. (68091df)
+- Shared board: a discussion's images, and the card deliverables its messages cite, reach your colleagues and your other machines with the message (b1e89af)
+- The discussion box says when an image will stay in the git remote's history (b1e89af)
+- Call journal: how long handing the answer to the voice took (529c6af)
+- Live call: the voice knows the board's state (lots, agents, blocked cards, deliveries, what waits on you) and answers about it at once (976cce0)
+- Live call: a long answer comes in two steps, a first sentence then the result (976cce0)
+- Call journal: how long each step of a request took (976cce0)
+- Approve a pull request or request changes from its screen (never an agent, never your own PR). (048c6a8)
+- A change request on a card's PR is passed to the card's agent, quoted with its author, once. (048c6a8)
+
+### Changed
+
+- Docs, comments and tests no longer name private projects. (79656a5)
+
+### Fixed
+
+- Switching a project to “After review” now turns off the auto-merges the board had armed; any GitHub keeps armed is named in the settings. (4311489)
+- A busy machine no longer fails the backend tests at random: 30 s per test instead of 5. (7ea0b94)
+- Live call: the agent's answer is spoken as soon as it arrives, even with the page hidden; the phone takes over if Herdwise loses its line to the call (529c6af)
+
 ## [0.402.0] - 2026-12-12
 
 ### Added
