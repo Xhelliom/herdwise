@@ -556,6 +556,10 @@ export const project = defineMessages({
     en: "A backup of the board is taken first.",
     fr: "Une sauvegarde du board est prise d'abord.",
   },
+  "project.share.backupFailed": {
+    en: "The backup failed, nothing was shared: {reason}",
+    fr: "La sauvegarde a échoué, rien n'a été partagé : {reason}",
+  },
   "project.share.askMerge": {
     en: "The shared board is rebuilt here, then this repo's cards it does not know are added to it.",
     fr: "Le board partagé est reconstruit ici, puis les cartes de ce dépôt qu'il ne connaît pas y sont ajoutées.",

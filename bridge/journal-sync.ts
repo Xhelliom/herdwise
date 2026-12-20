@@ -125,7 +125,7 @@ let live: JournalSync | null = null;
 
 export type Activation =
   | { ok: true; backup: string; existed: boolean; imported: number; pushed: boolean; error: string | null }
-  | { ok: false; error: string };
+  | { ok: false; error: string; kind?: "backup" };
 
 /** How many pushes a claim tries while other pairs keep moving the branch under it. */
 const CLAIM_ATTEMPTS = 3;
@@ -227,7 +227,13 @@ export class JournalSync {
     states.set(repo, s);
     s.busy = true;
     try {
-      const saved = await backup();
+      let saved: string;
+      try {
+        saved = await backup();
+      } catch (err) {
+        // The app translates this sentence on its `kind` (share-settings.tsx), keeping the reason.
+        return { ok: false, kind: "backup", error: `The backup failed, nothing was shared: ${(err as Error).message}` };
+      }
       await this.git.forget(repo);
       const r = await this.git.receive(repo, remote);
       // Nothing is shared when the journal cannot be read: activating blind would import over it.
@@ -465,7 +471,8 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
   if (acceptPublic !== true && (await gitRemotes(path)).includes(remote) && (await visibilityProbe.ask(path, remote)) === "public") {
     return ctx.json({ ok: false, error: PUBLIC_REFUSAL, kind: "public" }, 409);
   }
-  const r = await live.activate(path, remote, () => writeSafetyBackup(ctx.db, ctx.cfg.stateDir), typeof protectMain === "boolean" ? protectMain : undefined);
+  // Tables only: an activation writes the database and, at most, adds thread images; it overwrites no file.
+  const r = await live.activate(path, remote, () => writeSafetyBackup(ctx.db, ctx.cfg.stateDir, Date.now(), true), typeof protectMain === "boolean" ? protectMain : undefined);
   ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote, ok: r.ok } });
   return ctx.json(r, r.ok ? 200 : 409);
 }

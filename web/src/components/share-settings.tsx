@@ -4,6 +4,7 @@ import { MAIN_BRANCH_CHANGED, MainBranchCheck } from "@/components/main-branch-p
 import { useT } from "@/i18n";
 import { Switch } from "@/components/ui/switch";
 import { boardErrorMessage, fetchMainBranch, fetchRepoShare, resendJournal, setRepoShare, type MainBranch, type RepoShare } from "@/lib/board";
+import { ApiError } from "@/lib/api";
 import { setStatus } from "@/lib/status";
 
 // Sharing a repo's board over git (ADR 0048 §1, §6). Off by default; turning it on or off is the
@@ -61,7 +62,9 @@ export function ShareSettings({ repo }: { repo: string }) {
       setStatus(asking === "on" ? t("project.share.done", { remote: remote ?? "" }) : t("project.share.stopped"), "success", 2500);
       setInfo(await fetchRepoShare(repo, picked));
     } catch (e) {
-      setStatus(boardErrorMessage(e), "error", null);
+      const why = boardErrorMessage(e);
+      const backup = e instanceof ApiError && e.kind === "backup";
+      setStatus(backup ? t("project.share.backupFailed", { reason: why.replace("The backup failed, nothing was shared: ", "") }) : why, "error", null);
     } finally {
       setBusy(false);
       setAsking(null);

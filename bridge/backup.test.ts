@@ -289,6 +289,7 @@ describe("POST /api/backup/restore", () => {
     const dir = await tempDir();
     const db = new BoardDb(":memory:");
     db.createCard({ title: "what's on the board now" });
+    await writeFile(join(dir, "snooze.json"), '{"until":1}');
     const backup: Backup = {
       kind: "collie-board-backup",
       version: 1,
@@ -308,6 +309,8 @@ describe("POST /api/backup/restore", () => {
     expect((netted.db.card as { title: string }[]).map((c) => c.title)).toEqual([
       "what's on the board now",
     ]);
+    // Files too: this restore overwrites them.
+    expect(netted.files).toEqual([{ path: "snooze.json", encoding: "utf8", content: '{"until":1}' }]);
     db.close();
   });
 
