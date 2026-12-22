@@ -9,6 +9,20 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.0.0] - 2026-12-21
+
+### Changed
+
+- Herdwise 1.0: first stable release under the Herdwise name (583dfc6)
+
+### Fixed
+
+- Turning on “Share this board on git” no longer runs out of memory: the backup taken first holds the board's tables, not its deliverables. (126aaef)
+- When that backup fails, the app says so plainly and nothing is shared. (126aaef)
+- On a phone, a long list no longer gets cut to the top third: the page itself does not scroll any more. (66ed6b4)
+- On a phone, a folded Testing row gives its text the full width, with its two buttons underneath. (66ed6b4)
+- Sharing a board again, after a stop or on another remote, no longer erases the history that was only on this machine: events, reviews and project comments. (dda90bd)
+
 ## [0.403.0] - 2026-12-20
 
 ### Added

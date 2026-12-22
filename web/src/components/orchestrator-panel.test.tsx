@@ -191,6 +191,18 @@ describe("OrchestratorPanel", () => {
     ]);
   });
 
+  // The Enter that attached a pasted image, still held, repeats in the field once it has the focus back.
+  it("does not send on a held Enter's repeats", async () => {
+    let sent = 0;
+    server.use(http.post("*/api/pane/w1%3Ap2/reply", () => (sent++, HttpResponse.json({ ok: true }))));
+    mount("/g/app", { paneId: "w1:p2", running: true });
+    const box = await screen.findByLabelText("Message à l'orchestrateur");
+    await userEvent.type(box, "salut");
+    expect(fireEvent.keyDown(box, { key: "Enter", repeat: true })).toBe(false);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sent).toBe(0);
+  });
+
   it("keeps the text that arrives while a message is on its way, and never sends that message twice", async () => {
     const sent: string[] = [];
     let answer = () => {};

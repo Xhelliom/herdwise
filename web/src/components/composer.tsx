@@ -95,9 +95,6 @@ interface ComposerProps {
 // The message's own « … » closes a cut name, so the cut adds none.
 const shortName = (name: string) => (name.length > 20 ? name.slice(0, 20).trimEnd() : name);
 
-/** The send shortcut's modifier as this keyboard prints it. Either key sends (onKeyDown). */
-const SEND_MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
-
 // The composer cluster at the bottom of the pane view — everything a phone keyboard can't do on its
 // own: quick actions, an agent-aware slash-command palette, an inline key tray (via
 // `pane.send_keys`), image upload, display prefs, and the reply Send (with a destructive-command
@@ -582,10 +579,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              onSendClick();
-            }
+            // As in the orchestrator panel: Enter (with Ctrl/⌘ too) sends, Shift+Enter keeps its newline.
+            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            // A held key must not confirm a destructive input; a send in flight must not arm one.
+            if (!e.repeat && !sending) onSendClick();
           }}
           onPaste={onPaste}
           placeholder={
@@ -642,7 +640,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 </Button>
               )}
               {/* A physical keyboard is the norm only from `lg` up. */}
-              <span className="hidden text-[11px] text-muted-foreground lg:inline">{tr("pane.input.hint", { mod: SEND_MOD })}</span>
+              <span className="hidden text-[11px] text-muted-foreground lg:inline">{tr("pane.input.hint")}</span>
             </>
           }
           send={

@@ -1,6 +1,7 @@
 import { setPreference } from "@/i18n";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { server } from "@/test/setup";
@@ -34,6 +35,22 @@ describe("NewCardSheet — clipboard image paste", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Attach" })); // the preview's Attach
 
     await waitFor(() => expect(box).toHaveValue("[Image #1]"));
+  });
+
+  // The preview opens over the sheet here: focus has to cross both, there and back.
+  it("paste then Enter attaches and returns to the dump", async () => {
+    server.use(http.post(/\/api\/pane\/[^/]+\/upload$/, () => HttpResponse.json({ ok: true, path: "/tmp/shot.png" })));
+    const box = renderSheet();
+    box.focus();
+    const file = new File(["x"], "shot.png", { type: "image/png" });
+
+    fireEvent.paste(box, { clipboardData: { items: [{ kind: "file", type: "image/png", getAsFile: () => file }] } });
+    const attach = await screen.findByRole("button", { name: "Attach" });
+    await waitFor(() => expect(document.activeElement).toBe(attach));
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(box).toHaveValue("[Image #1]"));
+    await waitFor(() => expect(document.activeElement).toBe(box));
   });
 
   it("uploads a picked image and appends its path to the dump", async () => {

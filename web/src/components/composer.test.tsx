@@ -316,6 +316,60 @@ describe("Composer — browser spellchecker", () => {
   });
 });
 
+describe("Composer — Enter key", () => {
+  function typed(value: string) {
+    const sent: string[] = [];
+    server.use(replyHandler((t) => sent.push(t)));
+    renderComposer();
+    const box = screen.getByPlaceholderText(/type a reply/i);
+    fireEvent.change(box, { target: { value } });
+    return { box, sent };
+  }
+
+  it.each([["Enter", {}], ["Ctrl+Enter", { ctrlKey: true }], ["Cmd+Enter", { metaKey: true }]])("%s sends", async (_name, mods) => {
+    const { box, sent } = typed("looks good");
+    expect(fireEvent.keyDown(box, { key: "Enter", ...mods })).toBe(false); // no newline typed
+    await waitFor(() => expect(box).toHaveValue(""));
+    expect(sent).toEqual(["looks good"]);
+  });
+
+  it("leaves Shift+Enter and IME composition to the field", () => {
+    const { box, sent } = typed("looks good");
+    expect(fireEvent.keyDown(box, { key: "Enter", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(box, { key: "Enter", isComposing: true })).toBe(true);
+    expect(box).toHaveValue("looks good");
+    expect(sent).toEqual([]);
+  });
+
+  it("does nothing on an empty field", () => {
+    const { box, sent } = typed("  ");
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+    expect(box).toHaveValue("  ");
+    expect(sent).toEqual([]);
+  });
+
+  it("asks to confirm a destructive input, which a held key never does", async () => {
+    const { box, sent } = typed("rm -rf node_modules");
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.keyDown(box, { key: "Enter", repeat: true });
+    expect(screen.getByRole("button", { name: /really send/i })).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(box).toHaveValue(""));
+    expect(sent).toEqual(["rm -rf node_modules"]);
+  });
+
+  it("neither sends again nor arms a confirm while a send is in flight", async () => {
+    const { box, sent } = typed("looks good");
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.change(box, { target: { value: "rm -rf node_modules" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(screen.queryByRole("button", { name: /really send/i })).toBeNull();
+    await waitFor(() => expect(sent).toEqual(["looks good"]));
+  });
+});
+
 describe("Composer — destructive-input confirm", () => {
   it("holds a destructive command for a second tap, then sends", async () => {
     const user = userEvent.setup();
