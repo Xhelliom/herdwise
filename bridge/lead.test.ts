@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CALM_SETTINGS } from "./cards.ts";
 import { BUILTIN_ADAPTERS } from "./adapters.ts";
 
 import {
@@ -330,7 +331,7 @@ describe("each request of the lead starts from an empty context, on Sonnet unles
     const { l, typed, started } = launched();
     await l.check(input);
     await l.check(input);
-    expect(started).toEqual([["--model", "sonnet"]]);
+    expect(started).toEqual([["--model", "sonnet", "--settings", CALM_SETTINGS]]);
     expect(typed).toEqual(["request", "/clear", "request"]);
   });
 
@@ -338,7 +339,7 @@ describe("each request of the lead starts from an empty context, on Sonnet unles
     const { l, typed, started } = launched((repo) => (repo === "/o" ? "opus" : null));
     await l.check(input);
     await l.check({ ...input, repoPath: "/o" });
-    expect(started).toEqual([["--model", "sonnet"]]);
+    expect(started).toEqual([["--model", "sonnet", "--settings", CALM_SETTINGS]]);
     expect(typed).toEqual(["request", "/clear", "/model opus", "request"]);
   });
 });

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Database } from "bun:sqlite";
 
 import { canSymlink } from "../scripts/test-env.ts";
-import { startCard } from "./cards.ts";
+import { CALM_SETTINGS, startCard } from "./cards.ts";
 import { handleBoardRoute } from "./board-routes.ts";
 import type { Config } from "./config.ts";
 import { BoardDb, type AgentTemplate } from "./db.ts";
@@ -20,6 +20,8 @@ import {
   resolveTemplate,
   toTemplateDraft,
 } from "./templates.ts";
+
+const CALM = ["--settings", CALM_SETTINGS];
 
 const tpl = (o: Partial<AgentTemplate> & { id: string }): AgentTemplate => ({
   key: null,
@@ -178,7 +180,7 @@ describe("startCard with a template (ADR 0026)", () => {
     const { client, started, prompts } = fakeHerdr();
     const res = await startCard(db, client as never, cfg, card.id, { sleep: async () => {} });
     expect(res.ok).toBe(true);
-    expect(started).toEqual([{ kind: "claude", args: ["--model", "opus"] }]);
+    expect(started).toEqual([{ kind: "claude", args: ["--model", "opus", ...CALM] }]);
     expect(prompts[0]!.startsWith("ROLE BRIEF\n\n---\n\n")).toBe(true);
     expect(prompts[0]).toContain("do it");
     expect(db.listEvents(card.id).find((e) => e.type === "card.template")!.payload).toMatchObject({ name: "Rev", kind: "claude", args: ["--model", "opus"], model: "opus" });
@@ -193,17 +195,17 @@ describe("startCard with a template (ADR 0026)", () => {
       await startCard(db, h.client as never, cfg, card.id, { sleep: async () => {} });
       return h.started;
     };
-    expect(await start({})).toEqual([{ kind: "claude", args: undefined }]);
+    expect(await start({})).toEqual([{ kind: "claude", args: CALM }]);
     db.setRepoModel("/repo", "claude", { provider: null, model: "sonnet", effort: "medium" });
     expect(db.repoModel("/repo", "claude")).toEqual({ provider: null, model: "sonnet", effort: "medium" });
-    expect(await start({})).toEqual([{ kind: "claude", args: ["--model", "sonnet", "--effort", "medium"] }]);
+    expect(await start({})).toEqual([{ kind: "claude", args: ["--model", "sonnet", "--effort", "medium", ...CALM] }]);
     const bare = db.createTemplate({ name: "Bare", brief: "B" });
-    expect(await start({ templateId: bare.id })).toEqual([{ kind: "claude", args: ["--model", "sonnet", "--effort", "medium"] }]);
+    expect(await start({ templateId: bare.id })).toEqual([{ kind: "claude", args: ["--model", "sonnet", "--effort", "medium", ...CALM] }]);
     const opus = db.createTemplate({ name: "Op", brief: "B", model: "opus" });
-    expect(await start({ templateId: opus.id })).toEqual([{ kind: "claude", args: ["--model", "opus"] }]);
+    expect(await start({ templateId: opus.id })).toEqual([{ kind: "claude", args: ["--model", "opus", ...CALM] }]);
     db.setRepoModel("/repo", "claude", null);
     expect(db.dump().repo_pref).toHaveLength(0);
-    expect(await start({})).toEqual([{ kind: "claude", args: undefined }]);
+    expect(await start({})).toEqual([{ kind: "claude", args: CALM }]);
     db.close();
   });
 
@@ -223,16 +225,16 @@ describe("startCard with a template (ADR 0026)", () => {
     const b = db.createCard({ title: "b", repoPath: "/repo", baseRef: "main", status: "ready", phaseId: phase.id, agentKind: "claude" });
     const second = fakeHerdr();
     await startCard(db, second.client as never, cfg, b.id, { sleep: async () => {} });
-    expect(second.started).toEqual([{ kind: "claude", args: ["--model", "opus"] }]);
+    expect(second.started).toEqual([{ kind: "claude", args: ["--model", "opus", ...CALM] }]);
     db.close();
   });
 
-  it("a card with no template starts exactly as before: no args, the plain prompt", async () => {
+  it("a card with no template starts with no flag of its own, the plain prompt", async () => {
     const db = new BoardDb(":memory:");
     const card = db.createCard({ title: "plain", spec: "s", repoPath: "/repo", baseRef: "main", status: "ready" });
     const { client, started, prompts } = fakeHerdr();
     await startCard(db, client as never, cfg, card.id, { sleep: async () => {} });
-    expect(started).toEqual([{ kind: "claude", args: undefined }]);
+    expect(started).toEqual([{ kind: "claude", args: CALM }]);
     expect(prompts[0]).not.toContain("---");
     expect(db.listEvents(card.id).some((e) => e.type === "card.template")).toBe(false);
     db.close();

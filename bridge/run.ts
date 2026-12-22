@@ -37,6 +37,7 @@ import { advancePipeline, currentStep, nextRole, pipelineOf, sendBackToWorker, w
 import { fileAsDone } from "./wrapup.ts";
 import type { OutboundPeer } from "./pairing.ts";
 import { REMOTE_IDLE, REMOTE_IDLE_CLEARED } from "./remote-idle.ts";
+import { owedPrompt, resendPrompt, type OwedPrompt } from "./start-prompt.ts";
 import { REMOTE_ENDED, REMOTE_LAUNCHED, remoteSessionFor, startOnPeer } from "./remote-launch.ts";
 
 const LAND_EVERY_MS = 30_000;
@@ -58,6 +59,8 @@ export interface RunPorts {
   start(cardId: string): Promise<Outcome>;
   /** `promptAndConfirm` to the worker's pane. */
   prompt(paneId: string, text: string): Promise<void>;
+  /** The first prompt that never went out, to the agent already open (start-prompt.ts). Throws: the lot halts. */
+  resendPrompt(cardId: string, paneId: string, owed: OwedPrompt): Promise<void>;
   /** ADR 0041, a `lot` run: the lot branch exists and the card will fork from it. Called before each start. */
   prepareLot(run: Run, card: Card): Promise<Outcome>;
   /** ADR 0041: the card's branch into the lot's, locally. "busy": the lot moved under it — ask again next tick. */
@@ -113,6 +116,7 @@ export interface RunPorts {
 /** What a member needs next, read from the card, its journal and its pane. Null: nothing, for now. */
 export type Step =
   | { kind: "start" }
+  | { kind: "resend"; owed: OwedPrompt }
   | { kind: "predecessor" }
   | { kind: "gate" }
   | { kind: "check" }
@@ -198,6 +202,10 @@ export function stepFor(
   const held = holding(events, run.id);
   // `run.moved`: the branch changed after the lead's verdict — a landing nobody has judged, like the first.
   const landed = newest(events, (e) => (e.type === "card.status" && (e.payload as { to?: string }).to === "review") || (e.type === "run.moved" && isRun(e, run.id)));
+
+  // Its first prompt failed and the operator resumed since: the agent is still waiting for it.
+  const owed = ctx.session && !held && (ctx.pane === "idle" || ctx.agentGone) ? owedPrompt(events) : null;
+  if (owed && (newest(events, (e) => e.type === "run.resumed" && isRun(e, run.id))?.id ?? 0) > owed.id) return { kind: "resend", owed };
 
   if (STARTABLE.has(card.status)) {
     // A halt on a card never started (its start failed) holds until the operator moves it, or resumes the run.
@@ -565,6 +573,9 @@ export class RunCoordinator {
         if (!r.ok && r.error.kind !== "busy" && r.error.kind !== "blocked-by") this.halt(run, card.id, `start failed: ${r.error.message}`);
         return;
       }
+      case "resend":
+        if (this.shells.has(session!.paneId!)) return this.halt(run, card.id, AGENT_GONE_REASON);
+        return this.ports.resendPrompt(card.id, session!.paneId!, step.owed);
       case "gate":
         return this.gate(run, card, session);
       case "check":
@@ -936,6 +947,7 @@ export function runHook(
       return r.ok ? { ok: true } : { ok: false, error: { kind: r.kind === "peer" ? "peer" : "remote", message: r.error } };
     },
     prompt: async (paneId, text) => void (await promptAndConfirm(herdr, paneId, text)),
+    resendPrompt: (cardId, paneId, owed) => resendPrompt(db, herdr, cardId, paneId, owed),
     prepareLot: async (run, card) => {
       const r = await prepareLot(db, run, card);
       return r.ok ? { ok: true } : { ok: false, error: { kind: r.kind, message: r.error } };

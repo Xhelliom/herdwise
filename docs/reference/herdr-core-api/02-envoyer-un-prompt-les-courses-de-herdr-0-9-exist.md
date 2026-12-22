@@ -133,3 +133,19 @@ Texte brut, écran + historique (`--lines N`, `--lines 0` = écran seul). Marche
 (flux brut) pour garder notre rendu ANSI.
 
 ---
+
+## Écran d'accueil animé : l'envoi attend un écran calme **[mesuré, 22/12/2026, hc 0.1.23, Claude Code 2.1.356]**
+
+Claude Code affiche une neige animée à l'accueil (« /snow to turn off »). Il se déclare `idle` aussitôt,
+mais `terminal.send` attend que la sortie se stabilise :
+
+| terminal | envoi | réponse |
+|---|---|---|
+| neige, ~4 s après le lancement | 5,0 s | `unavailable` : « t2d8 is still starting: its output has not settled », indice « nothing was typed » |
+| neige, ~11 s après le lancement | 18,4 s | `started: true` |
+| neige, ~11 s après le lancement, client qui raccroche à 20 s | — | rien n'est tapé dans les 10 s qui suivent, `turn` reste à 0 |
+| `--settings` avec `prefersReducedMotion: true` | 0,2 s | `started: true` |
+
+Le bridge lance donc Claude avec ce réglage (session seule, `CALM_SETTINGS`), réessaie « still starting »,
+et compare `turn` avant de renvoyer une consigne jamais reçue (`bridge/start-prompt.ts`). À proposer à
+herdr-core : ne compter que les frappes d'une personne, pas la sortie du programme, dès qu'il se déclare `idle`.

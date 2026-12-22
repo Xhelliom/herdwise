@@ -150,8 +150,15 @@ describe("StuckCards — asking the agent", () => {
         await flush();
       }
     };
-    return { sent, keys, run };
+    return { db, card, sent, keys, run };
   }
+
+  it("never asks an agent whose first prompt failed: the question would be its whole brief", async () => {
+    const w = world([]);
+    w.db.recordEvent(w.card.id, "card.start_failed", { stage: "agent.prompt", prompt: "P", turn: 0 });
+    await w.run("idle", 0, 180);
+    expect(w.sent).toHaveLength(0);
+  });
 
   it("asks an idle agent once, after an hour, outside any lot", async () => {
     const w = world([]);

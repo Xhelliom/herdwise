@@ -8,6 +8,7 @@
 
 import { whileLaunching } from "./mention-wake.ts";
 import { leanArgs } from "./lean-launch.ts";
+import { promptFailed } from "./start-prompt.ts";
 import { join } from "node:path";
 
 import { agentNameFor, cardTab, initialPrompt, launchAgent, promptAndConfirm } from "./cards.ts";
@@ -151,7 +152,7 @@ async function swapRoleNow(
     await promptAndConfirm(herdr, created.paneId, text, wait, { firstAfterLaunch: true });
   } catch (err) {
     // The agent IS up; only the prompt failed — recoverable by hand, as in `startCard`: keep the session.
-    db.recordEvent(card.id, "card.start_failed", { stage: "agent.prompt", error: (err as Error).message });
+    db.recordEvent(card.id, "card.start_failed", promptFailed(err, text));
     throw new Error(`agent started but the prompt failed: ${(err as Error).message}`);
   }
   db.setStatus(card.id, "working", `pipeline: ${role.name}`);

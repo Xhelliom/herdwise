@@ -8,6 +8,7 @@ import { gitFreeEnv } from "../scripts/test-env.ts";
 
 import { HC_NO_NOTIFY_HINT } from "./mux/hc.ts";
 import {
+  CALM_SETTINGS,
   agentNameFor,
   commitRequestPrompt,
   isAgentGone,
@@ -958,7 +959,7 @@ describe("startCard", () => {
     (client as { promptAgent: (o: { text: string }) => Promise<void> }).promptAgent = async (o) => ((text = o.text), promptAgent());
     const res = await startCard(store, client as never, { ...startCfg, transcriptRoot: root }, card.id, { sleep: async () => {} });
     expect(res.ok).toBe(true);
-    expect(args).toEqual(["--resume", id]);
+    expect(args).toEqual(["--resume", id, "--settings", CALM_SETTINGS]);
     expect(text).toBe(RESUME_PROMPT);
     expect(store.openSessionFor(card.id)!.agentSessionId).toBe(id);
   });
@@ -974,7 +975,7 @@ describe("startCard", () => {
     (client as { startAgent: (o: { args?: string[] }) => Promise<void> }).startAgent = async (o) => ((args = o.args), startAgent());
     const res = await startCard(store, client as never, { ...startCfg, transcriptRoot: mkdtempSync(join(tmpdir(), "none-")) }, card.id, { sleep: async () => {} });
     expect(res.ok).toBe(true);
-    expect(args).toBeUndefined();
+    expect(args).toEqual(["--settings", CALM_SETTINGS]);
   });
 
   it("enforces the concurrency semaphore from the DATABASE, so a restart doesn't forget", async () => {
@@ -1214,9 +1215,11 @@ describe("startCard — the pane isn't a shell yet", () => {
 });
 
 describe("isTransientHerdrError", () => {
-  it("recognises the two 'not yet' codes and nothing else", () => {
+  it("recognises the 'not yet' answers and nothing else", () => {
     expect(isTransientHerdrError(new Error("herdr agent.start: agent_pane_busy: …"))).toBe(true);
     expect(isTransientHerdrError(new Error("herdr agent.prompt: agent_not_ready: …"))).toBe(true);
+    expect(isTransientHerdrError(new Error("hc terminal.send: unavailable: t5 is still starting: its output has not settled"))).toBe(true);
+    expect(isTransientHerdrError(new Error("hc terminal.send: unavailable: something else"))).toBe(false);
     expect(isTransientHerdrError(new Error("herdr agent.start: invalid_agent_name: …"))).toBe(false);
     expect(isTransientHerdrError(new Error("timed out after 5000ms"))).toBe(false);
     expect(isTransientHerdrError("agent_not_ready")).toBe(false);
