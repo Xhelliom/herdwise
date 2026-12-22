@@ -13,6 +13,7 @@ import type { BoardDb } from "./db.ts";
 import type { Mux } from "./mux/mux.ts";
 import { findOrchestrator } from "./orchestrator.ts";
 import { promptAndConfirm } from "./cards.ts";
+import { owedPrompt } from "./start-prompt.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
 /** How long a card's pane may sit blocked, idle or gone before the orchestrator hears of it. */
@@ -144,7 +145,8 @@ export class StuckCards {
       const { next, fire } = stuckStep(prev, state && `${card.updatedAt}|${pane.paneId}|${state}`, now, this.nudgeAfter, seed);
       if (next) this.nudges.set(card.id, next);
       else this.nudges.delete(card.id);
-      if (!fire) continue;
+      // Its first prompt never went out: "where are you?" would be its whole brief. The lot's halt says so.
+      if (!fire || owedPrompt(this.db.listEvents(card.id, 200))) continue;
       const working = pane.status === "working";
       console.log(`[stuck] asking ${pane.paneId} (card ${card.id}, ${working ? "working, screen frozen" : "idle"} 1 h)`);
       void (working ? this.herdr.sendPaneKeys(pane.paneId, ["Escape"]).then(() => this.wait(2000)) : Promise.resolve())

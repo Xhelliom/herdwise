@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import { CALM_SETTINGS } from "./cards.ts";
 import { BoardDb } from "./db.ts";
 import { ASLEEP_MS, classify, lastTurn, LostAgentResumer, recapLine, RESUMED_EVENT, verdictWhy } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
@@ -130,7 +131,7 @@ describe("LostAgentResumer — one pass", () => {
 
     const out = await resumer.scan(snap(panes));
     expect(out).toEqual({ resume: ["en cours"], finished: ["fini"], asleep: [expect.stringMatching(/^orch-repo/)] });
-    expect(starts).toEqual(["t1 claude --resume aaaaaaaa-0000-4000-8000-000000000001"]);
+    expect(starts).toEqual([`t1 claude --resume aaaaaaaa-0000-4000-8000-000000000001 --settings ${CALM_SETTINGS}`]);
     expect(db.openSessionFor(working.id)!.agentSessionId).toBe("aaaaaaaa-0000-4000-8000-000000000001");
     const recaps = db.eventsAfter(0).filter((e) => e.type === RESUMED_EVENT);
     expect(recaps.map((e) => (e.payload as { line: string }).line)).toEqual(["Terminaux perdus : 1 agent repris"]);
@@ -163,7 +164,7 @@ describe("LostAgentResumer — one pass", () => {
     db.setRepoModel("/wt/a", "claude", { provider: null, model: "sonnet", effort: null });
     db.setRepoModel("/wt/a", "orchestrator", { provider: null, model: "opus", effort: null });
     await resumer.scan(snap([shell("t3", "/wt/a", { paneLabel: "orchestrator-a" })]));
-    expect(starts).toEqual(["t3 claude --model opus --resume aaaaaaaa-0000-4000-8000-000000000001"]);
+    expect(starts).toEqual([`t3 claude --model opus --resume aaaaaaaa-0000-4000-8000-000000000001 --settings ${CALM_SETTINGS}`]);
   });
 
   it("a card just started is a shell waiting for its agent, not a lost one", async () => {

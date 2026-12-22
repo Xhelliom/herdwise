@@ -890,7 +890,8 @@ code.
   alike. Never launch a lot that is not this pair's, nor one holding a card assigned to someone else.
   Its coarse state is shared (`launchedAt`, `finished`/`finishedAt`); its current step is not.
 - `POST /api/runs/<id>/resume` — lifts a lot's halts (`run.halted`): each halted card picks up at the
-  step it stopped on (a triage is asked again, its worker is not relaunched). The user's, and refuses
+  step it stopped on (a triage is asked again, its worker is not relaunched; a first prompt that never went out is sent
+  again, once, to the agent already open). The user's, and refuses
   your `x-herdwise-pane`; when a lot is halted (`GET /api/runs` gives the reason in `halted`, the
   count in `haltedCards`), tell the user why and let them resume it — a `resume_lot {runId}` button
   says « Reprendre le lot « nom » — N cartes arrêtées : raison » and asks for confirmation.

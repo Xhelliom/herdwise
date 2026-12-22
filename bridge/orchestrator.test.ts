@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync, mkdirSync, mkdtempSync, utimesSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CALM_SETTINGS } from "./cards.ts";
 import { AuditLog } from "./audit.ts";
 import { handleBoardRoute, isBoardPath } from "./board-routes.ts";
 import { BoardDb, PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
@@ -152,7 +153,7 @@ describe("startOrchestrator", () => {
 
     const f = fakeHerdr();
     await startOrchestrator({ ...deps, herdr: f.herdr }, "/g/app");
-    expect(f.calls[1]).toMatch(new RegExp(`^start claude orch-app-\\S+ --resume ${orch}$`));
+    expect(f.calls[1]).toMatch(new RegExp(`^start claude orch-app-\\S+ --resume ${orch} --settings ${CALM_SETTINGS}$`));
     expect(f.calls.filter((c) => c.startsWith("prompt"))).toEqual([]); // the conversation already holds it
 
     // A renewal wants a fresh one.
@@ -178,7 +179,7 @@ describe("startOrchestrator", () => {
     const f = fakeHerdr();
     const deps = { herdr: f.herdr, cfg, snapshot: () => snap(), wait: noWait, modelArgs: (r: string, k: string) => orchestratorModelArgs(db, r, k) };
     await startOrchestrator(deps, "/g/app");
-    expect(f.calls[1]).toEndWith("--model opus --effort high");
+    expect(f.calls[1]).toEndWith(`--model opus --effort high --settings ${CALM_SETTINGS}`);
 
     const root = mkdtempSync(join(tmpdir(), "collie-orch-model-"));
     mkdirSync(join(root, mangleProjectDir("/g/app")));
@@ -187,7 +188,7 @@ describe("startOrchestrator", () => {
     writeFileSync(join(root, mangleProjectDir("/g/app"), `${id}.jsonl`), [line("user", `${orchestratorMarker("/g/app")} dans Herdwise.`), line("assistant", "ok", { stop_reason: "end_turn" })].join("\n"));
     const g = fakeHerdr();
     await startOrchestrator({ ...deps, herdr: g.herdr, transcripts: new ClaudeTranscriptSource(root) }, "/g/app");
-    expect(g.calls[1]).toEndWith(`--model opus --effort high --resume ${id}`);
+    expect(g.calls[1]).toEndWith(`--model opus --effort high --resume ${id} --settings ${CALM_SETTINGS}`);
   });
 
   it("two taps at once make one agent", async () => {

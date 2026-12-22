@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { BUILTIN_ADAPTERS } from "./adapters.ts";
-import { outOfSight, reconcile } from "./cards.ts";
+import { CALM_SETTINGS, outOfSight, reconcile } from "./cards.ts";
 import { BoardDb } from "./db.ts";
 import { isHerdr09Pane, migrateBlock, migrateToHc, migrationIdentity } from "./migrate-hc.ts";
 import { findOrchestrator, isOrchestratorAgent } from "./orchestrator.ts";
@@ -88,7 +88,7 @@ describe("migrateToHc", () => {
       "h9.tab w1 /wt/carte",
       "h9.close w1:p1",
       "hc.shell /wt/carte",
-      "hc.start hc-1 claude --resume uuid-1",
+      `hc.start hc-1 claude --resume uuid-1 --settings ${CALM_SETTINGS}`,
       "h9.close h9-1",
     ]);
     const after = db.getSession(session.id)!;
@@ -137,9 +137,9 @@ describe("migrateToHc", () => {
       "h9.tab w1 /wt/carte",
       "h9.close w1:p1",
       "hc.shell /wt/carte",
-      "hc.start hc-1 claude --resume uuid-1",
+      `hc.start hc-1 claude --resume uuid-1 --settings ${CALM_SETTINGS}`,
       "hc.close hc-1",
-      "h9.start h9-1 claude --resume uuid-1",
+      `h9.start h9-1 claude --resume uuid-1 --settings ${CALM_SETTINGS}`,
     ]);
     expect(db.getSession(session.id)!.paneId).toBe("h9-1");
     // Back in reconcile's sight: the 0.9 pane drives the card again.
@@ -190,7 +190,7 @@ describe("migrating a pane no card owns", () => {
     const res = await migrateToHc({ db: new BoardDb(":memory:"), herdr: fakeMux("h9", calls), hc, pane: orch, ...migrationIdentity(orch, null), sleep: noSleep });
 
     expect(res).toEqual({ ok: true, paneId: "t9" });
-    expect(calls).toContain("hc.start t9 claude --resume uuid-1");
+    expect(calls).toContain(`hc.start t9 claude --resume uuid-1 --settings ${CALM_SETTINGS}`);
     expect(shells[0]!.show).toEqual({ tab: "orch-app", title: "app · orchestrateur" });
     expect(findOrchestrator(snap([after()]), "/g/app")).toBe("t9");
     expect(isOrchestratorAgent(after())).toBe(true);

@@ -77,6 +77,7 @@ function world(
       return r;
     },
     prompt: async (pane, text) => void calls.push(`prompt ${pane} ${text}`),
+    resendPrompt: async (_id, pane) => void calls.push(`resend ${pane}`),
     openPr: async (c) => {
       calls.push(`pr ${c.title}`);
       if (pr.ok) db.recordEvent(c.id, "card.pr_opened", {});
