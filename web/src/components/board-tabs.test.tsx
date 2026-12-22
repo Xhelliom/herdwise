@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { PAGE_TABS_EVENT } from "@/lib/docs";
 import { __setListedRepos } from "@/lib/listed-repos";
 import { ThreadRoute } from "@/routes/thread";
 import { server } from "@/test/setup";
@@ -174,5 +175,57 @@ describe("BoardTabs and RepoTitle", () => {
     render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <ThreadRoute /> }], { initialEntries: ["/board/thread?repo=%2Fr%2Fapp"] })} />);
     await openPicker();
     await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All projects", "app", "web", "pinson", "Add a project…"]));
+  });
+});
+
+// jsdom has no widths and no ResizeObserver: without both, nothing is ever measured and these prove nothing.
+describe("BoardTabs, when the measured row gets shorter", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** Every tab (and « More ») 80 px wide, in a row of `room` px; /r/app has one page tab until `untick`. */
+  function setup(room: number) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(room);
+    let ticked = ["plan.html"];
+    server.use(http.get("/api/docs/page-tabs", ({ request }) => HttpResponse.json({ tabs: new URL(request.url).searchParams.get("repo") === "/r/app" ? ticked : [], showcase: null })));
+    const router = createMemoryRouter([{ path: "*", element: <BoardTabs /> }], { initialEntries: ["/board/settings?repo=%2Fr%2Fapp"] });
+    render(<RouterProvider router={router} />);
+    const untick = () => {
+      ticked = [];
+      act(() => void window.dispatchEvent(new Event(PAGE_TABS_EVENT)));
+    };
+    return { router, untick };
+  }
+  const links = () => [...screen.getByRole("navigation").querySelectorAll("a")].map((a) => a.textContent);
+
+  it("survives a change to a project without page tabs", async () => {
+    const { router } = setup(2000);
+    await screen.findByRole("link", { name: "plan" });
+    await act(() => router.navigate("/board/settings?repo=%2Fr%2Fweb"));
+    expect(screen.queryByRole("link", { name: "plan" })).toBeNull();
+    expect(links()).toHaveLength(8);
+  });
+
+  it("survives unticking a shown page tab, the current tab shown and the hidden ones under « More »", async () => {
+    // Five places of 80 px: « More » and four tabs, the current « Settings » among them.
+    const { untick } = setup(400);
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
+    await screen.findByRole("menuitem", { name: "plan" });
+    untick();
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "plan" })).toBeNull());
+    expect(links().slice(0, 4)).toEqual(["Project", "Cards", "Discussion", "Settings"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Testing", "Roadmap", "Open PRs", "Documents"]);
+  });
+
+  it("survives unticking a page tab that was in the row", async () => {
+    const { untick } = setup(2000);
+    await screen.findByRole("link", { name: "plan" });
+    untick();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "plan" })).toBeNull());
+    expect(links()).toHaveLength(8);
   });
 });
