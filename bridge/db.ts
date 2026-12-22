@@ -872,6 +872,10 @@ interface RunRow {
   created_pair: string | null;
 }
 
+/** The card half of identities(); exported so its query plan is tested. */
+export const IDENTITY_COLUMNS_SQL =
+  "SELECT created_by AS v FROM card WHERE repo_path = ?1 AND created_by IS NOT NULL UNION SELECT assignee FROM card WHERE repo_path = ?1 AND assignee IS NOT NULL";
+
 function toRun(r: RunRow): Run {
   return {
     id: r.id,
@@ -2008,6 +2012,9 @@ export class BoardDb {
     }
     // Here, not in SCHEMA: an old card table only has run_id once the loop above added it. runMembers per lot.
     this.db.exec("CREATE INDEX IF NOT EXISTS card_run_idx ON card(run_id)");
+    // Covering: identities() runs per open session and thread (mention-wake.ts) and must not scan card.
+    this.db.exec("CREATE INDEX IF NOT EXISTS card_created_by_idx ON card(repo_path, created_by)");
+    this.db.exec("CREATE INDEX IF NOT EXISTS card_assignee_idx ON card(repo_path, assignee)");
     // The Claude-only default (model, effort) becomes Claude's entry in `models`; idempotent, the old columns end NULL.
     this.db.exec(
       `UPDATE repo_pref SET models = json_set(COALESCE(models, '{}'), '$.claude', json_object('provider', NULL, 'model', model, 'effort', effort)), model = NULL, effort = NULL
@@ -3787,9 +3794,7 @@ export class BoardDb {
     for (const { path } of this.sharedRepos()) {
       const me = this.peerIdentities.get(path) ?? null;
       const cols = this.db
-        .query<{ v: string }, [string]>(
-          "SELECT created_by AS v FROM card WHERE repo_path = ?1 AND created_by IS NOT NULL UNION SELECT assignee FROM card WHERE repo_path = ?1 AND assignee IS NOT NULL",
-        )
+        .query<{ v: string }, [string]>(IDENTITY_COLUMNS_SQL)
         .all(path)
         .map((r) => r.v);
       const roster = this.repoPeople.get(path) ?? [];
