@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitFreeEnv } from "../scripts/test-env.ts";
 
-import { parseBackup, restoreBackup } from "./backup.ts";
+import { openBackup, restoreBackup } from "./backup.ts";
 import { handleBoardRoute } from "./board-routes.ts";
 import { BoardDb, PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
 import { Hlc } from "./journal.ts";
@@ -250,7 +250,7 @@ describe("/api/repos/share — the operator's route", () => {
 
     const on = await call(pb.db, stateDir, "POST", "/api/repos/share", { path: b, remote: "origin" });
     expect(on.body).toMatchObject({ ok: true, existed: true });
-    expect(JSON.parse(readFileSync(on.body.backup, "utf8")).kind).toBe("collie-board-backup");
+    expect((await openBackup(on.body.backup)).ok).toBe(true);
     expect(pb.db.listCards().map((c) => c.title)).toEqual(["c"]);
 
     pb.db.createCard({ title: "unsent", repoPath: b });
@@ -271,15 +271,15 @@ describe("/api/repos/share — the operator's route", () => {
     const file = join(dir, "shot.png");
     writeFileSync(file, "deliverable bytes");
 
-    const read = spyOn(fsp, "readFile");
+    const read = spyOn(fsp, "open");
     const on = await call(pa.db, stateDir, "POST", "/api/repos/share", { path: a, remote: "origin" });
     const opened = read.mock.calls.map(([path]) => String(path));
     read.mockRestore();
     expect(on.body).toMatchObject({ ok: true });
     expect(opened).not.toContain(file);
-    const parsed = parseBackup(JSON.parse(readFileSync(on.body.backup, "utf8")));
+    const parsed = await openBackup(on.body.backup);
     if (!parsed.ok) throw new Error(parsed.error);
-    expect(parsed.value.files).toEqual([]);
+    expect(readFileSync(on.body.backup, "utf8")).not.toContain('"file"');
 
     pa.db.patchCard(card.id, { title: "after" });
     await restoreBackup(pa.db, stateDir, parsed.value);

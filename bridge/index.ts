@@ -68,6 +68,7 @@ import {
 import { backfillBaseRefs, cardDiffSummary } from "./git.ts";
 import { ClaudeTranscriptSource, resolveWithoutSession, TranscriptStore } from "./transcript.ts";
 import { processStartedAt } from "./proc.ts";
+import { sweepBackupParts } from "./backup.ts";
 import { SWEEP_INTERVAL_MS, sweepUploads } from "./uploads.ts";
 import { sweepOrphanDeliverables } from "./deliverables.ts";
 import { sweepWorktrees } from "./worktree-sweep.ts";
@@ -503,6 +504,8 @@ void sweepUploads(uploadsDir).then((removed) => {
 void sweepOrphanDeliverables(cfg.stateDir, (id) => board.getCard(id) !== null).then((gone) => {
   if (gone.length) console.log(`[deliverables] removed ${gone.length} orphaned card store(s)`);
 });
+// A backup or a restore cut by the last stop leaves its temporary file, gigabytes of it.
+void sweepBackupParts(cfg.stateDir).catch(() => {});
 const sweepTimer = setInterval(() => {
   void sweepUploads(uploadsDir).then((removed) => {
     if (removed.length) console.log(`[uploads] swept ${removed.length} expired image(s)`);

@@ -1,36 +1,18 @@
 import { ApiError, withTimeout } from "./api";
 
-// The client half of the backup (bridge/backup.ts owns the format). The bridge can only dump what
-// it stores; the appearance and display preferences live in this browser's localStorage, so the
-// file is assembled HERE — fetch the server document, staple the `collie:` keys on, save it.
+// The client half of the backup (bridge/backup.ts owns the format). Neither direction holds the backup
+// in the page: it can weigh gigabytes and this may be a phone. Downloading, the bridge prepares a file —
+// this browser's `collie:` keys folded in — and the browser saves it like any other link. Restoring, the
+// file goes up in slices, and the bridge hands the `collie:` keys back.
 
 const BACKUP_PATH = "/api/backup";
-const RESTORE_PATH = "/api/backup/restore";
 
 /** Every browser-side preference is namespaced `collie:` — that prefix IS the selector. */
 const CLIENT_PREFIX = "collie:";
 
-/**
- * A backup can carry every uploaded image, so it gets a far longer leash than lib/api's 10 s GET
- * budget — which is why this fetches by hand rather than through `apiRequest`.
- */
-const BACKUP_TIMEOUT_MS = 60_000;
-
-export interface BackupFile {
-  path: string;
-  encoding: "utf8" | "base64";
-  content: string;
-}
-
-export interface Backup {
-  kind: string;
-  version: number;
-  exportedAt: string;
-  db: Record<string, unknown[]>;
-  files: BackupFile[];
-  /** This browser's prefs — added client-side, absent from the server's response. */
-  client?: Record<string, string>;
-}
+/** Under the bridge's 26 MB request cap, and small enough for the progress to move on a slow link. */
+export const SLICE_BYTES = 4 * 1024 * 1024;
+const SLICE_TIMEOUT_MS = 5 * 60_000;
 
 /** This browser's Collie preferences: theme, display prefs, push opt-out, board repo scope. */
 export function collectClientPrefs(): Record<string, string> {
@@ -45,48 +27,51 @@ export function collectClientPrefs(): Record<string, string> {
   return out;
 }
 
-/** `herdwise-backup-2026-08-05.json` — dated so successive backups don't overwrite each other. */
-export function backupFilename(exportedAt: string): string {
-  return `herdwise-backup-${exportedAt.slice(0, 10)}.json`;
-}
-
-/** Hand a blob to the browser's own download machinery. Kept apart so the rest stays testable. */
-function save(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  // In the DOM before the click, and the URL revoked a tick later — Safari cancels a download whose
-  // object URL is revoked in the same task.
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, 0);
-}
-
-/** Fetch the durable state, fold in this browser's prefs, and save it. Returns the filename. */
-export async function downloadBackup(): Promise<string> {
-  const res = await fetch(BACKUP_PATH, { signal: withTimeout(null, BACKUP_TIMEOUT_MS) });
-  if (!res.ok) throw new ApiError(`${BACKUP_PATH} → ${res.status}`, res.status);
-  const backup = (await res.json()) as Backup;
-  const doc: Backup = { ...backup, client: collectClientPrefs() };
-  const filename = backupFilename(backup.exportedAt);
-  save(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" }), filename);
-  return filename;
-}
-
-/** The restore route refuses in text (400) and fails in JSON (422/500) — read whichever came. */
-async function failureText(res: Response): Promise<string> {
+/** The bridge refuses in text (400) and fails in JSON (422/500) — read whichever came. */
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(BACKUP_PATH + path, init);
+  if (res.ok) return (await res.json()) as T;
   const body = await res.text().catch(() => "");
+  let message = body || `${BACKUP_PATH}${path} → ${res.status}`;
   try {
     const parsed = JSON.parse(body) as { error?: unknown };
-    if (typeof parsed.error === "string") return parsed.error;
+    if (typeof parsed.error === "string") message = parsed.error;
   } catch {
     /* not JSON — it's the plain-text refusal */
   }
-  return body || `${RESTORE_PATH} → ${res.status}`;
+  throw new ApiError(message, res.status);
+}
+
+/** Roughly what a backup will weigh, and how much of the data is deliverables, in bytes. */
+export interface BackupSize {
+  bytes: number;
+  deliverables: number;
+}
+export const fetchBackupSize = (signal?: AbortSignal): Promise<BackupSize> => call("/size", { signal });
+
+export interface PreparedBackup {
+  id: string;
+  filename: string;
+  bytes: number;
+  /** Files that changed or vanished while being copied, so are not in it. */
+  skipped: number;
+}
+
+/** Have the bridge prepare the file, then hand its link to the browser's own download machinery. */
+export async function downloadBackup(): Promise<PreparedBackup> {
+  // No timeout: the bridge writes the whole file before it answers.
+  const prepared = await call<PreparedBackup>("/prepare", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ client: collectClientPrefs() }),
+  });
+  const a = document.createElement("a");
+  a.href = `${BACKUP_PATH}?id=${encodeURIComponent(prepared.id)}`;
+  a.download = prepared.filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return prepared;
 }
 
 export interface RestoreResult {
@@ -114,26 +99,35 @@ export function applyClientPrefs(client: Record<string, string> | undefined): nu
 }
 
 /**
- * Restore from a backup file: the bridge takes the durable half (after exporting the current state
- * as a safety net), this browser takes its own prefs back. The caller reloads to see them applied.
+ * Restore from a backup file: send it in slices (`onProgress`: 0 to 1), then the bridge validates it,
+ * exports the current state as a safety net and restores; this browser takes its own prefs back. The
+ * caller reloads to see them applied.
  */
-export async function restoreBackup(file: File): Promise<RestoreResult> {
-  const text = await file.text();
-  let doc: Backup;
+export async function restoreBackup(file: File, onProgress: (sent: number) => void): Promise<RestoreResult> {
+  let id = "";
   try {
-    doc = JSON.parse(text) as Backup;
-  } catch {
-    throw new Error("That file isn't valid JSON.");
+    let offset = 0;
+    do {
+      const slice = file.slice(offset, offset + SLICE_BYTES);
+      const sent = await call<{ id: string }>(`/upload?offset=${offset}${id && `&id=${id}`}`, {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: slice,
+        signal: withTimeout(null, SLICE_TIMEOUT_MS),
+      });
+      id = sent.id;
+      offset += SLICE_BYTES;
+      onProgress(Math.min(1, offset / file.size));
+    } while (offset < file.size);
+    // No timeout: validating, exporting and restoring gigabytes takes minutes.
+    const { client, ...result } = await call<Omit<RestoreResult, "clientPrefs"> & { client?: Record<string, string> }>(
+      `/restore?upload=${id}`,
+      { method: "POST" },
+    );
+    return { ...result, clientPrefs: applyClientPrefs(client) };
+  } catch (err) {
+    // The bridge erases an abandoned upload by itself; this only frees its disk sooner.
+    if (id) void fetch(`${BACKUP_PATH}/upload?id=${id}`, { method: "DELETE" }).catch(() => {});
+    throw err;
   }
-  const res = await fetch(RESTORE_PATH, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    // Re-serialise the parsed document, minus `client`: the browser's prefs are the browser's, and
-    // the bridge has no business storing them.
-    body: JSON.stringify({ ...doc, client: undefined }),
-    signal: withTimeout(null, BACKUP_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new ApiError(await failureText(res), res.status);
-  const result = (await res.json()) as Omit<RestoreResult, "clientPrefs">;
-  return { ...result, clientPrefs: applyClientPrefs(doc.client) };
 }

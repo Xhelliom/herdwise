@@ -5,47 +5,58 @@ import { readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { buildBackup } from "./backup.ts";
+import { backupLines } from "./backup.ts";
 import { BoardDb } from "./db.ts";
 
 // The backup is only as good as its coverage, and a gap is found the day you restore. This pins the
 // two inventories against it so a new persisted source cannot be forgotten silently:
-//   1. every table board.db really holds is in `backup.db`;
+//   1. every table board.db really holds has its lines in the backup;
 //   2. every bridge module that writes data is either listed below with where its data lands (and
 //      that place is in the backup), or the suite fails naming the module.
 
 /** Modules that write, and why the backup already covers (or may ignore) what they write. */
 const PERSISTENCE: Record<string, string> = {
-  "audit.ts": "state dir file (audit.log) — walked by collectFiles",
+  "audit.ts": "state dir file (audit.log) — walked by walkFiles",
   "backup.ts": "the backup itself: safety exports under backups/, restored files",
+  "backup-routes.ts": "backups/*.part — the file being downloaded or restored, erased after use",
   "copilot.ts": "scratch request files under the copilot's work dir, deleted when the request ends — nothing to restore",
-  "context-window.ts": "state dir file — walked by collectFiles",
+  "context-window.ts": "state dir file — walked by walkFiles",
   "db.ts": "board.db — row dump via dump()",
-  "deliverables.ts": "deliverables/<cardId>/ under the state dir — walked by collectFiles",
+  "deliverables.ts": "deliverables/<cardId>/ under the state dir — walked by walkFiles",
   "git.ts": "a repo's .git/info/exclude — the operator's repo, not Collie state",
   "speech.ts": "stateless relay to OpenAI TTS / summary — nothing stored (the key is transcribe-openai.ts's)",
   "test-server.ts": "test harness only — a throwaway web dir under tmp, nothing the bridge persists",
   "transcribe-openai.ts": "the OpenAI dictation key and switch live in the state dir (openai-dictation.json) by design: a secret, not backed up or synced — re-enter it on a restore",
   "transcribe.ts": "a temp dir holding the audio for one whisper run, removed right after — nothing to restore",
   "lean-launch.ts": "lean-launch/*.json under the state dir — derived from repo_pref (in board.db) and Claude's own files, rewritten at each launch",
-  "journal.ts": "state dir file (pair-id) — walked by collectFiles",
-  "notify-prefs.ts": "state dir file — walked by collectFiles",
+  "journal.ts": "state dir file (pair-id) — walked by walkFiles",
+  "notify-prefs.ts": "state dir file — walked by walkFiles",
   "cards.ts": "~/.claude.json trust flag for a launched checkout — Claude Code's file, not Collie state",
   "pairing.ts": "node.toml / peers.toml — the peers' secrets, kept out of the backup on purpose (ADR 0049)",
   "opencode-transcript.ts": "reads opencode's own database, read-only",
   "model-file.ts": "opencode.json beside a repo's worktrees — derived from repo_pref (in board.db) and rewritten at each card launch",
   "opencode-usage.ts": "reads opencode's own database, read-only",
   "opencode-store.ts": "reads opencode's own database, read-only",
-  "push.ts": "state dir file — walked by collectFiles",
+  "push.ts": "state dir file — walked by walkFiles",
   "rollback.ts": "update-target in the plugin config dir, consumed and deleted by the next update — nothing to restore",
-  "server.ts": "uploads/ under the state dir — walked by collectFiles",
-  "snooze.ts": "state dir file — walked by collectFiles",
-  "thread-images.ts": "thread-images/<repo>/ under the state dir — walked by collectFiles",
-  "update.ts": "state dir file — walked by collectFiles",
-  "voice-persona.ts": "state dir file (voice-persona.json) — walked by collectFiles",
-  "voice-preview.ts": "voice-previews/ under the state dir — a regenerable audio cache, skipped by collectFiles",
-  "voice-journal.ts": "voice-journal/ under the state dir — call transcripts kept 7 days on this machine only, skipped by collectFiles on purpose",
+  "server.ts": "uploads/ under the state dir — walked by walkFiles",
+  "snooze.ts": "state dir file — walked by walkFiles",
+  "thread-images.ts": "thread-images/<repo>/ under the state dir — walked by walkFiles",
+  "update.ts": "state dir file — walked by walkFiles",
+  "voice-persona.ts": "state dir file (voice-persona.json) — walked by walkFiles",
+  "voice-preview.ts": "voice-previews/ under the state dir — a regenerable audio cache, skipped by walkFiles",
+  "voice-journal.ts": "voice-journal/ under the state dir — call transcripts kept 7 days on this machine only, skipped by walkFiles on purpose",
 };
+
+/** What a backup of `dir` holds, under `key`: "table" or "file". */
+async function backedUp(db: BoardDb, dir: string, key: "table" | "file"): Promise<string[]> {
+  const out = new Set<string>();
+  for await (const line of backupLines(db, dir)) {
+    const name = (JSON.parse(line) as Record<string, string>)[key];
+    if (name) out.add(name);
+  }
+  return [...out];
+}
 
 const dirs: string[] = [];
 afterAll(async () => {
@@ -66,7 +77,7 @@ test("every table of board.db is in the backup", async () => {
     .map((t) => t.name);
   real.close();
 
-  const backed = Object.keys((await buildBackup(db, dir)).db);
+  const backed = await backedUp(db, dir, "table");
   db.close(); // an open handle keeps board.db locked on win32, and the cleanup rm fails EBUSY
   const missing = tables.filter((t) => !backed.includes(t));
   expect(missing, `table(s) in board.db but not in the backup: ${missing.join(", ")}`).toEqual([]);
@@ -78,7 +89,7 @@ test("every file a state-dir writer creates is in the backup", async () => {
   const names = ["audit.log", "pair-id", "notify-prefs.json", "push-subscriptions.json", "snooze.json", "update-state.json"];
   for (const n of names) await writeFile(join(dir, n), "{}");
   const db = new BoardDb(join(dir, "board.db"));
-  const backed = (await buildBackup(db, dir)).files.map((f) => f.path);
+  const backed = await backedUp(db, dir, "file");
   db.close(); // released before the cleanup rm, which win32 refuses on an open file
   const missing = names.filter((n) => !backed.includes(n));
   expect(missing, `file(s) written to the state dir but not in the backup: ${missing.join(", ")}`).toEqual([]);
