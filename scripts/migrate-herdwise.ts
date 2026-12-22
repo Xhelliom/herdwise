@@ -31,6 +31,10 @@ export interface MigrateDeps {
   /** Runs an argv (never a shell); its exit code. Best effort: a failure is reported, never fatal. */
   run: (argv: string[]) => number;
   log: (line: string) => void;
+  /** The three below are only given by the tests; the real ones otherwise. */
+  rename?: (from: string, to: string) => void;
+  sleep?: (ms: number) => void;
+  alive?: (pid: number) => boolean;
 }
 
 /** Old → new, for every directory that carried the name. The first one holds the plugin .env. */
@@ -55,6 +59,54 @@ const isLink = (p: string) => {
   }
 };
 
+const pidAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM"; // there, but not ours to signal
+  }
+};
+
+const EXIT_WAIT_MS = 5000;
+const EXIT_POLL_MS = 100;
+const RETRIES = 5;
+const RETRY_MS = 500;
+
+/** Windows refuses to move what a process (one just killed, an antivirus) still has open: try again a few times. */
+function retrying(d: MigrateDeps, op: () => void) {
+  for (let left = RETRIES; ; left--) {
+    try {
+      return op();
+    } catch (e) {
+      if (!left || !["EPERM", "EBUSY", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
+      (d.sleep ?? Bun.sleepSync)(RETRY_MS);
+    }
+  }
+}
+
+const rename = (d: MigrateDeps, from: string, to: string) => retrying(d, () => (d.rename ?? renameSync)(from, to));
+
+/** All of `pairs` or none: a refused rename puts back those already done, then throws. */
+function renameTogether(d: MigrateDeps, pairs: [string, string][]) {
+  const done: [string, string][] = [];
+  try {
+    for (const [from, to] of pairs) {
+      rename(d, from, to);
+      done.push([from, to]);
+    }
+  } catch (e) {
+    for (const [from, to] of done.reverse()) {
+      try {
+        rename(d, to, from);
+      } catch (back) {
+        d.log(`error: ${to} could not go back to ${from} — move it there by hand before starting: ${(back as Error).message}`);
+      }
+    }
+    throw e;
+  }
+}
+
 const SQLITE = ["board.db", "board.db-wal", "board.db-shm"];
 const size = (p: string) => (existsSync(p) ? statSync(p).size : 0);
 
@@ -62,34 +114,40 @@ const size = (p: string) => (existsSync(p) ? statSync(p).size : 0);
  * Move `from` to `to` and leave a link at `from`. When `to` already exists (Herdr creates the new config
  * dir as soon as it is asked for it), each entry `to` lacks is moved in; an entry both hold stays in
  * `from`, and then no link is made — that one needs a person. The board's database is the exception:
- * when both hold one, the bigger stays in use and the other is renamed aside, never deleted.
+ * when both hold one, the bigger stays in use and the other is renamed aside, never deleted; and its three
+ * files move first and together, so a locked one leaves the whole board at the old path.
  * True when it moved something.
  */
-export function moveDir(from: string, to: string, log: (line: string) => void): boolean {
+export function moveDir(from: string, to: string, d: MigrateDeps): boolean {
   if (isLink(from) || !existsSync(from)) return false;
   if (!existsSync(to)) {
     mkdirSync(resolve(to, ".."), { recursive: true });
-    renameSync(from, to);
+    rename(d, from, to);
   } else {
-    if (existsSync(join(from, "board.db")) && existsSync(join(to, "board.db"))) {
+    // Where an update stands, not data: the new one is the update running now.
+    const step = join(from, "update-step");
+    if (existsSync(step) && existsSync(join(to, "update-step"))) retrying(d, () => rmSync(step));
+    const sqliteIn = (dir: string) => SQLITE.filter((f) => existsSync(join(dir, f)));
+    if (sqliteIn(from).length && sqliteIn(to).length) {
       const [keep, aside] = size(join(from, "board.db")) > size(join(to, "board.db")) ? [from, to] : [to, from];
       const stamp = `.aside-${Date.now()}`;
-      for (const f of SQLITE) if (existsSync(join(aside, f))) renameSync(join(aside, f), join(to, f + stamp));
-      log(`warn: two board databases — kept the bigger one from ${keep}, the other is ${join(to, "board.db" + stamp)}`);
+      renameTogether(d, sqliteIn(aside).map((f) => [join(aside, f), join(to, f + stamp)]));
+      d.log(`warn: two board databases — kept the bigger one from ${keep}, the other is ${join(to, "board.db*" + stamp)}`);
     }
+    renameTogether(d, sqliteIn(from).map((f) => [join(from, f), join(to, f)]));
     const clash = readdirSync(from).filter((name) => existsSync(join(to, name)));
-    for (const name of readdirSync(from)) if (!clash.includes(name)) renameSync(join(from, name), join(to, name));
+    for (const name of readdirSync(from)) if (!clash.includes(name)) rename(d, join(from, name), join(to, name));
     if (clash.length) {
-      log(`warn: ${from} and ${to} both hold ${clash.join(", ")} — kept in ${from}, merge them by hand`);
+      d.log(`warn: ${from} and ${to} both hold ${clash.join(", ")} — kept in ${from}, merge them by hand`);
       return true;
     }
-    rmdirSync(from);
+    retrying(d, () => rmdirSync(from));
   }
   try {
     symlinkSync(to, from, "junction"); // `junction`: a Windows link that needs no Developer Mode; ignored elsewhere
-    log(`moved ${from} → ${to} (a link stays at the old path)`);
+    d.log(`moved ${from} → ${to} (a link stays at the old path)`);
   } catch (e) {
-    log(`moved ${from} → ${to} (no link left at the old path: ${(e as Error).message})`);
+    d.log(`moved ${from} → ${to} (no link left at the old path: ${(e as Error).message})`);
   }
   return true;
 }
@@ -157,24 +215,30 @@ export function migrate(d: MigrateDeps): boolean {
   const unitFile = join(d.home, ".config", "systemd", "user", `${OLD_UNIT}.service`);
   const unitWas = d.platform !== "win32" && existsSync(unitFile);
   if (unitWas) d.run(["systemctl", "--user", "disable", "--now", OLD_UNIT]);
+  const killed: number[] = [];
   for (const [from] of dirs) {
     const pid = join(from, "collie.pid"); // the no-systemd fallback (and Windows' supervisor)
     if (!isLink(from) && existsSync(pid)) {
       const n = readFileSync(pid, "utf8").trim();
-      if (/^\d+$/.test(n)) d.run(d.platform === "win32" ? ["taskkill", "/PID", n, "/T", "/F"] : ["kill", n]);
+      if (/^\d+$/.test(n)) {
+        d.run(d.platform === "win32" ? ["taskkill", "/PID", n, "/T", "/F"] : ["kill", n]);
+        killed.push(Number(n));
+      }
       rmSync(pid, { force: true });
     }
   }
   if (d.platform === "win32") {
     d.run(["schtasks", "/End", "/TN", OLD_TASK]);
     d.run(["schtasks", "/Delete", "/TN", OLD_TASK, "/F"]);
+    // taskkill returns before the process is gone, and its open files hold the directories until then.
+    for (let waited = 0; waited < EXIT_WAIT_MS && killed.some(d.alive ?? pidAlive); waited += EXIT_POLL_MS) (d.sleep ?? Bun.sleepSync)(EXIT_POLL_MS);
   }
 
   let ok = true;
   const moved: [string, string][] = [];
   for (const [from, to] of pending) {
     try {
-      if (moveDir(from, to, d.log)) moved.push([from, to]);
+      if (moveDir(from, to, d)) moved.push([from, to]);
       if (existsSync(from) && !isLink(from)) ok = false; // a clash kept something at the old path
     } catch (e) {
       ok = false;
@@ -202,6 +266,7 @@ export function migrate(d: MigrateDeps): boolean {
     d.log(`warn: kept the old unit file ${unitFile} (disabled) until the move above is sorted out`);
   }
   d.log(ok ? `✓ migrated — how to go back: ${join(configDir, NOTE)}` : `⚠ migrated in part — see the lines above, and ${join(configDir, NOTE)}`);
+  if (!ok) d.log(`To finish: close whatever still holds the old directory (or merge the files named above), then run the update again: herdr plugin action invoke update --plugin ${NEW_PLUGIN_ID}`);
   return ok;
 }
 
