@@ -1,18 +1,18 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Loader2, Upload } from "lucide-react";
 
 import { Rich } from "@/i18n/rich";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { downloadBackup, restoreBackup, type RestoreResult } from "@/lib/backup";
+import { downloadBackup, fetchBackupSize, restoreBackup, type BackupSize, type PreparedBackup, type RestoreResult } from "@/lib/backup";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
 import { isReadOnly } from "@/lib/types";
 import type { DeviceAuth } from "@/lib/types";
 import { boardErrorMessage } from "@/lib/board";
 
-// "Backup" — one file with everything Herdwise persists: the board's cards and their history,
-// the server-side preferences, and this browser's own (see lib/backup.ts). Both directions live in
+// "Backup" — one file with everything Herdwise persists: the board's cards and their history, the
+// deliverables, the server-side preferences, and this browser's own (see lib/backup.ts). Both directions live in
 // one card because they are one subject, and because the restore's first move is an export anyway.
 //
 // Restoring REPLACES the board, so it takes the same two-tap confirm as Kill and /clear, after the
@@ -20,16 +20,35 @@ import { boardErrorMessage } from "@/lib/board";
 // Read-only devices get neither: both routes are write-gated on the bridge, so say why rather than
 // let the tap 403.
 
+/** "2.7 GB" / « 2,7 Go », in the units a file manager shows. */
+function formatBytes(bytes: number, locale: string): string {
+  const units = ["kilobyte", "megabyte", "gigabyte"];
+  const i = bytes >= 1e9 ? 2 : bytes >= 1e6 ? 1 : 0;
+  return new Intl.NumberFormat(locale, { style: "unit", unit: units[i], maximumFractionDigits: 1 }).format(bytes / 1000 ** (i + 1));
+}
+
 export function BackupControl({ device, restartCommand }: { device: DeviceAuth | undefined; restartCommand?: string }) {
   const t = useT();
+  const locale = useLocale();
   const [busy, setBusy] = useState<"export" | "import" | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<PreparedBackup | null>(null);
+  const [size, setSize] = useState<BackupSize | null>(null);
+  /** How much of the file has reached the bridge, 0 to 1; at 1 the bridge is restoring. */
+  const [sent, setSent] = useState(0);
   const [restored, setRestored] = useState<RestoreResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const { pending, confirm, reset } = usePendingConfirm(6000);
   const readOnly = isReadOnly(device);
+
+  useEffect(() => {
+    if (readOnly) return;
+    const abort = new AbortController();
+    // Without it the card still says what the file holds, only not its size.
+    fetchBackupSize(abort.signal).then(setSize, () => {});
+    return () => abort.abort();
+  }, [readOnly]);
 
   function clearResult() {
     setError(null);
@@ -42,8 +61,8 @@ export function BackupControl({ device, restartCommand }: { device: DeviceAuth |
     setBusy("export");
     try {
       setSaved(await downloadBackup());
-    } catch {
-      setError(t("settings.backup.failed"));
+    } catch (err) {
+      setError(t("settings.backup.failed", { error: boardErrorMessage(err) }));
     } finally {
       setBusy(null);
     }
@@ -67,9 +86,10 @@ export function BackupControl({ device, restartCommand }: { device: DeviceAuth |
     if (!file) return;
     if (!confirm("restore")) return; // first tap arms; this is the second
     clearResult();
+    setSent(0);
     setBusy("import");
     try {
-      setRestored(await restoreBackup(file));
+      setRestored(await restoreBackup(file, setSent));
       setFile(null);
     } catch (err) {
       setError(t("settings.backup.restoreFailed", { error: boardErrorMessage(err) }));
@@ -88,6 +108,11 @@ export function BackupControl({ device, restartCommand }: { device: DeviceAuth |
             <p className="text-sm text-muted-foreground">
               {t("settings.backup.hint")}
             </p>
+            {size && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("settings.backup.size", { size: formatBytes(size.bytes, locale), deliverables: formatBytes(size.deliverables, locale) })}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -114,7 +139,9 @@ export function BackupControl({ device, restartCommand }: { device: DeviceAuth |
             {busy === "import" ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
-                {t("settings.backup.restoring")}
+                {sent < 1
+                  ? t("settings.backup.sending", { percent: Math.floor(sent * 100) })
+                  : t("settings.backup.restoring")}
               </>
             ) : pending === "restore" ? (
               t("settings.backup.confirm")
@@ -146,7 +173,10 @@ export function BackupControl({ device, restartCommand }: { device: DeviceAuth |
         )}
         {!busy && error && <span className="text-xs text-destructive">{error}</span>}
         {!busy && !error && saved && (
-          <span className="truncate text-xs text-muted-foreground">{t("settings.backup.saved", { name: saved })}</span>
+          <span className="min-w-0 text-xs break-words text-muted-foreground">
+            {t("settings.backup.saved", { name: saved.filename, size: formatBytes(saved.bytes, locale) })}
+            {saved.skipped > 0 && ` ${t("settings.backup.skipped", { n: saved.skipped })}`}
+          </span>
         )}
       </div>
 

@@ -421,6 +421,7 @@ export function startServer(opts: {
             return secure(conditionalJson(data, req));
           },
           text,
+          holdOpen: () => server.timeout(req, 0),
         });
         if (boardRes) return boardRes;
       }
