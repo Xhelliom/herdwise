@@ -1,6 +1,6 @@
 {
   "name": "herdwise",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "license": "MIT",
   "description": "Herdwise — durable Kanban cards over your Herdr agent herd, served over Tailscale",

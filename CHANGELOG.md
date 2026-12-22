@@ -9,6 +9,17 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.1.0] - 2026-12-22
+
+### Changed
+
+- In an agent's conversation, Enter now sends and Shift+Enter adds a line, as in the orchestrator panel. (f42bbe6)
+
+### Fixed
+
+- Board tabs no longer crash when the row gets shorter (project switch, page unticked) (4ba6fe7)
+- Paste an image, press Enter: it is attached, without reaching for the mouse. (225290a)
+
 ## [1.0.0] - 2026-12-21
 
 ### Changed
