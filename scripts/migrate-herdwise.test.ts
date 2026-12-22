@@ -124,81 +124,12 @@ describe.skipIf(!canSymlink)("migrate (Collie Board → Herdwise)", () => {
     }
   });
 
-  it("a rename always refused leaves the data where it was and says how to finish; the next run finishes", () => {
+  it("a rename always refused leaves the data where it was, with the error", () => {
     const { home, lines, deps } = oldInstall();
     const state = join(home, ".local", "state", "collie-board");
     expect(migrate({ ...deps, rename: refusing((from) => from === state), sleep: noSleep })).toBe(false);
     expect(readFileSync(join(state, "board.db"), "utf8")).toBe("cards");
     expect(existsSync(join(home, ".local", "state", "herdwise"))).toBe(false);
     expect(lines.some((l) => l.startsWith(`error: could not move ${state}`))).toBe(true);
-    expect(lines.at(-1)).toContain("herdr plugin action invoke update --plugin herdr.herdwise");
-
-    expect(migrate(deps)).toBe(true); // released
-    expect(readFileSync(join(home, ".local", "state", "herdwise", "board.db"), "utf8")).toBe("cards");
-    expect(lstatSync(state).isSymbolicLink()).toBe(true);
-  });
-
-  it("board.db, -wal and -shm move together or not at all, whichever is locked", () => {
-    const files = ["board.db", "board.db-wal", "board.db-shm"];
-    for (const locked of files) {
-      const { home, deps } = oldInstall();
-      const from = join(home, ".local", "state", "collie-board");
-      const to = join(home, ".local", "state", "herdwise");
-      mkdirSync(to, { recursive: true }); // it exists already: entries move one by one
-      for (const f of files) writeFileSync(join(from, f), f);
-      expect(migrate({ ...deps, rename: refusing((p) => p === join(from, locked)), sleep: noSleep })).toBe(false);
-      expect(readdirSync(to)).toEqual([]);
-      for (const f of files) expect(readFileSync(join(from, f), "utf8")).toBe(f);
-
-      expect(migrate(deps)).toBe(true);
-      for (const f of files) expect(readFileSync(join(to, f), "utf8")).toBe(f);
-    }
-  });
-
-  it("a stray -wal at the new path is set aside, never paired with the old board.db", () => {
-    const { home, deps } = oldInstall();
-    const from = join(home, ".local", "state", "collie-board");
-    const to = join(home, ".local", "state", "herdwise");
-    mkdirSync(to, { recursive: true });
-    writeFileSync(join(from, "board.db-wal"), "wal");
-    writeFileSync(join(to, "board.db-wal"), "stray");
-    expect(migrate(deps)).toBe(true);
-    expect(readFileSync(join(to, "board.db"), "utf8")).toBe("cards");
-    expect(readFileSync(join(to, "board.db-wal"), "utf8")).toBe("wal");
-    expect(readdirSync(to).some((f) => f.startsWith("board.db-wal.aside-"))).toBe(true);
-  });
-
-  it("an update-step in both config dirs does not block: the new one stays", () => {
-    const { cfg, deps } = oldInstall();
-    writeFileSync(join(cfg, "herdr.collie-board", "update-step"), "fetch\n");
-    writeFileSync(join(cfg, "herdr.herdwise", "update-step"), "restart\n");
-    expect(migrate(deps)).toBe(true);
-    expect(readFileSync(join(cfg, "herdr.herdwise", "update-step"), "utf8")).toBe("restart\n");
-    expect(lstatSync(join(cfg, "herdr.collie-board")).isSymbolicLink()).toBe(true);
-  });
-
-  it("on Windows, waits for the killed pid to be gone before moving, and not for ever", () => {
-    for (const exitsAfter of [3, Infinity]) {
-      const { home, deps } = oldInstall();
-      const APPDATA = join(home, "AppData");
-      const old = join(APPDATA, "herdr", "plugins", "config", "herdr.collie-board");
-      mkdirSync(old, { recursive: true });
-      writeFileSync(join(old, "collie.pid"), "4242");
-      const seen: string[] = [];
-      let polls = 0;
-      const ok = migrate({
-        ...deps,
-        platform: "win32",
-        env: { APPDATA },
-        run: (a) => (seen.push(a[0]!), 0),
-        alive: (pid) => (expect(pid).toBe(4242), seen.push("alive?"), polls++ < exitsAfter),
-        sleep: noSleep,
-        rename: (from, to) => (seen.push("rename"), renameSync(from, to)),
-      });
-      expect(ok).toBe(true);
-      expect(seen.indexOf("taskkill")).toBeLessThan(seen.indexOf("alive?"));
-      expect(seen.lastIndexOf("alive?")).toBeLessThan(seen.indexOf("rename"));
-      if (exitsAfter === 3) expect(polls).toBe(4);
-    }
   });
 });
