@@ -110,7 +110,8 @@ export function BoardTabs({ counts = {} }: { counts?: Partial<Record<(typeof TAB
     ro.observe(measure);
     return () => ro.disconnect();
   }, [sig, activeIndex]);
-  const visible = shown ?? items.map((_, i) => i);
+  // `shown` is from the previous measure: a list that just got shorter no longer has its last indices.
+  const visible = shown?.filter((i) => i < items.length) ?? items.map((_, i) => i);
   const rest = items.filter((_, i) => !visible.includes(i));
 
   return (
