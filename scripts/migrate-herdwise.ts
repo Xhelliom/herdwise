@@ -31,6 +31,9 @@ export interface MigrateDeps {
   /** Runs an argv (never a shell); its exit code. Best effort: a failure is reported, never fatal. */
   run: (argv: string[]) => number;
   log: (line: string) => void;
+  /** Only given by the tests; the real ones otherwise. */
+  rename?: (from: string, to: string) => void;
+  sleep?: (ms: number) => void;
 }
 
 /** Old → new, for every directory that carried the name. The first one holds the plugin .env. */
@@ -55,6 +58,21 @@ const isLink = (p: string) => {
   }
 };
 
+const RETRIES = 5;
+const RETRY_MS = 500;
+
+/** `renameSync`, tried again a few times: Windows refuses to move what a process (one just killed, an antivirus) still has open. */
+function renameRetrying({ rename = renameSync, sleep = Bun.sleepSync }: Pick<MigrateDeps, "rename" | "sleep">, from: string, to: string) {
+  for (let left = RETRIES; ; left--) {
+    try {
+      return rename(from, to);
+    } catch (e) {
+      if (!left || !["EPERM", "EBUSY", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
+      sleep(RETRY_MS);
+    }
+  }
+}
+
 const SQLITE = ["board.db", "board.db-wal", "board.db-shm"];
 const size = (p: string) => (existsSync(p) ? statSync(p).size : 0);
 
@@ -65,20 +83,20 @@ const size = (p: string) => (existsSync(p) ? statSync(p).size : 0);
  * when both hold one, the bigger stays in use and the other is renamed aside, never deleted.
  * True when it moved something.
  */
-export function moveDir(from: string, to: string, log: (line: string) => void): boolean {
+export function moveDir(from: string, to: string, log: (line: string) => void, deps: Pick<MigrateDeps, "rename" | "sleep"> = {}): boolean {
   if (isLink(from) || !existsSync(from)) return false;
   if (!existsSync(to)) {
     mkdirSync(resolve(to, ".."), { recursive: true });
-    renameSync(from, to);
+    renameRetrying(deps, from, to);
   } else {
     if (existsSync(join(from, "board.db")) && existsSync(join(to, "board.db"))) {
       const [keep, aside] = size(join(from, "board.db")) > size(join(to, "board.db")) ? [from, to] : [to, from];
       const stamp = `.aside-${Date.now()}`;
-      for (const f of SQLITE) if (existsSync(join(aside, f))) renameSync(join(aside, f), join(to, f + stamp));
+      for (const f of SQLITE) if (existsSync(join(aside, f))) renameRetrying(deps, join(aside, f), join(to, f + stamp));
       log(`warn: two board databases — kept the bigger one from ${keep}, the other is ${join(to, "board.db" + stamp)}`);
     }
     const clash = readdirSync(from).filter((name) => existsSync(join(to, name)));
-    for (const name of readdirSync(from)) if (!clash.includes(name)) renameSync(join(from, name), join(to, name));
+    for (const name of readdirSync(from)) if (!clash.includes(name)) renameRetrying(deps, join(from, name), join(to, name));
     if (clash.length) {
       log(`warn: ${from} and ${to} both hold ${clash.join(", ")} — kept in ${from}, merge them by hand`);
       return true;
@@ -174,7 +192,7 @@ export function migrate(d: MigrateDeps): boolean {
   const moved: [string, string][] = [];
   for (const [from, to] of pending) {
     try {
-      if (moveDir(from, to, d.log)) moved.push([from, to]);
+      if (moveDir(from, to, d.log, d)) moved.push([from, to]);
       if (existsSync(from) && !isLink(from)) ok = false; // a clash kept something at the old path
     } catch (e) {
       ok = false;
