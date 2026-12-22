@@ -2,11 +2,12 @@
 // live probe on 2026-11-06), trimmed to the fields the engine reads. The transport is injected, so
 // nothing here dials a socket.
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 
 import type { DialHandlers, SockHandle } from "../dial.ts";
 import { MuxUnsupported, type Mux } from "./mux.ts";
 import { appSpaceId, decodeHcLine, Hc, hcAgent, hcFrame, hcKey, readHcFrames, hcSnapshot, hcStatus, nameAppTabs, shellLine, type HcTerminal } from "./hc.ts";
-import { launchAgent, promptAndConfirm } from "../cards.ts";
+import { CALM_SETTINGS, launchAgent, promptAndConfirm } from "../cards.ts";
 import type { GitRunner } from "../git.ts";
 import { normalizePath } from "../paths.ts";
 
@@ -309,10 +310,21 @@ function core(states: HcTerminal[], send: Record<string, unknown>) {
 }
 
 describe("launchAgent / promptAndConfirm on hc", () => {
+  it("launches Claude with its animations off, for that session only; a caller's own --settings is kept", async () => {
+    const { dial, written } = core([claudeIdle], { started: null, status: null, turn: 0 });
+    const hc = new Hc("/unused", "auto", dial);
+    await launchAgent(hc, "t5", "claude", "x", noWait);
+    await launchAgent(hc, "t5", "claude", "x", noWait, ["--settings", "/s.json"]);
+    await launchAgent(hc, "t5", "codex", "x", noWait);
+    const lines = written.filter((w) => w.method === "terminal.send").map((w) => w.params.text);
+    expect(lines).toEqual([shellLine(["claude", "--settings", CALM_SETTINGS]), "claude --settings /s.json", "codex"]);
+    expect(JSON.parse(readFileSync(CALM_SETTINGS, "utf8"))).toEqual({ prefersReducedMotion: true });
+  });
+
   it("launches by typing the agent into the shell, and waits for it to report itself", async () => {
     const { dial, written } = core([trustScreen, claudeIdle], { started: null, status: null, turn: 0 });
     await launchAgent(new Hc("/unused", "auto", dial), "t5", "claude", "x", noWait, ["--model", "opus"]);
-    expect(written[0]).toMatchObject({ method: "terminal.send", params: { terminal: "t5", text: "claude --model opus" } });
+    expect(written[0]).toMatchObject({ method: "terminal.send", params: { terminal: "t5", text: shellLine(["claude", "--model", "opus", "--settings", CALM_SETTINGS]) } });
     expect(written.filter((w) => w.method === "terminal.get")).toHaveLength(2);
   });
 
@@ -349,6 +361,14 @@ describe("launchAgent / promptAndConfirm on hc", () => {
     const idle3: HcTerminal = { ...claudeIdle, turn: 3 };
     const { dial } = core([idle3], { started: false, status: "idle", turn: 3 });
     expect(await promptAndConfirm(new Hc("/unused", "auto", dial), "t5", "lis le prompt", noWait)).toBe(false);
+  });
+
+  it("an animated welcome screen: « still starting » typed nothing, so the send is tried again", async () => {
+    const starting = '{"error":{"code":-32000,"data":{"hint":"nothing was typed; check hc read t5, then retry","kind":"unavailable"},"message":"t5 is still starting: its output has not settled"},"id":$ID,"jsonrpc":"2.0"}';
+    let sends = 0;
+    const { dial } = fakeDial((req) => (req.method === "terminal.get" ? reply(claudeIdle) : ++sends < 3 ? [starting] : reply({ started: true, status: "idle", turn: 0 })));
+    expect(await promptAndConfirm(new Hc("/unused", "auto", dial), "t5", "la consigne", noWait)).toBe(true);
+    expect(sends).toBe(3);
   });
 
   it("a blocked agent: hc refuses the send, and that is the caller's error", async () => {

@@ -17,6 +17,7 @@
 import { mentionNotice, mentionOwed, recordMentionTold, whileLaunching } from "./mention-wake.ts";
 import { threadImageFiles } from "./thread-images.ts";
 import { leanArgs } from "./lean-launch.ts";
+import { promptFailed } from "./start-prompt.ts";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -533,8 +534,18 @@ export function agentNameFor(branch: string): string {
 const HERDR_RETRY_ATTEMPTS = 6;
 const HERDR_RETRY_BACKOFF_MS = 1000;
 
-/** Herdr error codes that mean "not yet", as opposed to "no". */
-const TRANSIENT_CODES = ["agent_pane_busy", "agent_not_ready"];
+/**
+ * Error words that mean "not yet", as opposed to "no". The last is hc's, whose `unavailable` says more
+ * than one thing: an output still moving after 5 s, "nothing was typed" (measured, hc 0.1.23).
+ */
+const TRANSIENT_CODES = ["agent_pane_busy", "agent_not_ready", "is still starting"];
+
+/**
+ * Claude Code's animations off, for the sessions the board launches and no other: its animated welcome
+ * screen kept hc waiting for a quiet terminal until the first prompt expired. A file, not inline JSON:
+ * hc types the command into a shell.
+ */
+export const CALM_SETTINGS = join(import.meta.dir, "calm-settings.json");
 
 /**
  * How long to wait for a freshly launched agent's TUI to accept prompts.
@@ -552,7 +563,7 @@ const PROMPT_SETTLE_MS = 1500;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** True only for the two documented "not yet" codes above. Pure + exported for the test. */
+/** True only for the documented "not yet" answers above. Pure + exported for the test. */
 export function isTransientHerdrError(err: unknown): boolean {
   return err instanceof Error && TRANSIENT_CODES.some((code) => err.message.includes(code));
 }
@@ -751,6 +762,8 @@ export async function launchAgent(
   /** Extra CLI arguments for the agent — a template's model flag (ADR 0026). */
   args: string[] = [],
 ): Promise<void> {
+  // `leanArgs` already carries it, in its own settings file.
+  if (kind === "claude" && !args.includes("--settings")) args = [...args, "--settings", CALM_SETTINGS];
   await retryWhileNotReady(() => herdr.startAgent({ paneId, kind, name, ...(args.length ? { args } : {}) }), wait);
   await waitForAgentReady(herdr, paneId, wait);
 }
@@ -785,7 +798,9 @@ export async function promptAndConfirm(
   const turnBefore = (await read())?.turn;
   const landed = (a: Pick<WireAgent, "agent_status" | "turn"> | undefined) => promptLanded(a, turnBefore);
 
-  const started = await retryWhileNotReady(() => herdr.promptAgent({ target: paneId, text }), wait);
+  const started = await retryWhileNotReady(() => herdr.promptAgent({ target: paneId, text }), wait).catch((err) => {
+    throw Object.assign(err as Error, { turnBefore }); // read by start-prompt.ts: did a turn run since?
+  });
   if (started === true) return true;
   if (started !== undefined) {
     // hc said it did not take (HERDR_CORE_API.md §2b): the draft sits in the box. Enter submits it —
@@ -1074,7 +1089,7 @@ async function startCardNow(
   } catch (err) {
     // The agent IS up; only the prompt failed. That's recoverable by hand (or by POST …/prompt), so
     // don't tear anything down — say so and keep the session.
-    db.recordEvent(cardId, "card.start_failed", { stage: "agent.prompt", error: (err as Error).message });
+    db.recordEvent(cardId, "card.start_failed", promptFailed(err, text));
     return {
       ok: false,
       error: { kind: "herdr", message: `agent started but the prompt failed: ${(err as Error).message}` },

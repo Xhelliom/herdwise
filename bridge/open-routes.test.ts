@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
+import { CALM_SETTINGS } from "./cards.ts";
 import { handleBoardRoute } from "./board-routes.ts";
 import { BoardDb } from "./db.ts";
 import { CompositeMux } from "./mux/composite.ts";
@@ -79,12 +80,12 @@ describe("POST /api/project/open", () => {
   it("an agent: the board's default kind through launchAgent; a template gives its kind, model flag and brief", async () => {
     const { calls, db, post } = setup();
     expect((await post({ repoPath: repo, open: "agent" })).body?.ok).toBe(true);
-    expect(calls.slice(1)).toEqual(["start claude"]);
+    expect(calls.slice(1)).toEqual([`start claude --settings ${CALM_SETTINGS}`]);
 
     calls.length = 0;
     const tpl = db.createTemplate({ name: "Relecteur", agentKind: "claude", model: "opus", brief: "Relis." });
     expect((await post({ repoPath: repo, open: "agent", templateId: tpl.id })).status).toBe(200);
-    expect(calls.slice(1)).toEqual(["start claude --model opus", "prompt Relis."]);
+    expect(calls.slice(1)).toEqual([`start claude --model opus --settings ${CALM_SETTINGS}`, "prompt Relis."]);
 
     calls.length = 0;
     expect((await post({ repoPath: repo, open: "agent", agentKind: "codex" })).status).toBe(200);

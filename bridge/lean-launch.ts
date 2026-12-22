@@ -23,14 +23,14 @@ const pluginName = (id: string) => id.split("@")[0]!;
 /** The board's own MCP server; `collie-board` is the name it was registered under before Herdwise (ADR 0076). */
 const isBoardServer = (name: string) => name === "herdwise" || name === "collie-board";
 
-/** Pure: what the launch loads. `keep` names MCP servers or plugins; the board's own server is always there. */
-export function leanConfig(src: LeanSources, keep: readonly string[], boardServer: unknown): { mcp: Json; settings: Json | null } {
+/** Pure: what the launch loads, its animations off (`CALM_SETTINGS`, cards.ts). `keep` names MCP servers or plugins; the board's own server is always there. */
+export function leanConfig(src: LeanSources, keep: readonly string[], boardServer: unknown): { mcp: Json; settings: Json } {
   const kept = new Set(keep);
   const mcpServers: Json = { herdwise: boardServer };
   for (const [name, def] of Object.entries(src.mcpServers)) if (kept.has(name) && !isBoardServer(name)) mcpServers[name] = def;
   const off: Record<string, boolean> = {};
   for (const [id, on] of Object.entries(src.enabledPlugins)) if (on && !kept.has(pluginName(id)) && !kept.has(id)) off[id] = false;
-  return { mcp: { mcpServers }, settings: Object.keys(off).length ? { enabledPlugins: off } : null };
+  return { mcp: { mcpServers }, settings: { prefersReducedMotion: true, enabledPlugins: off } };
 }
 
 function readJson(file: string): Json {
@@ -85,13 +85,9 @@ export function leanArgs(kind: string, cfg: { stateDir: string; port: number }, 
     const key = createHash("sha1").update(`${where}\0${[...keep].sort().join(",")}`).digest("hex").slice(0, 12);
     const mcpFile = join(dir, `${key}.mcp.json`);
     writeFileSync(mcpFile, JSON.stringify(mcp, null, 2), { mode: 0o600 });
-    const args = ["--strict-mcp-config", "--mcp-config", mcpFile];
-    if (settings) {
-      const settingsFile = join(dir, `${key}.settings.json`);
-      writeFileSync(settingsFile, JSON.stringify(settings, null, 2), { mode: 0o600 });
-      args.push("--settings", settingsFile);
-    }
-    return args;
+    const settingsFile = join(dir, `${key}.settings.json`);
+    writeFileSync(settingsFile, JSON.stringify(settings, null, 2), { mode: 0o600 });
+    return ["--strict-mcp-config", "--mcp-config", mcpFile, "--settings", settingsFile];
   } catch (err) {
     console.warn(`[lean-launch] ${repoPath ?? "(no repo)"}: ${(err as Error).message}`);
     return [];

@@ -15,22 +15,22 @@ describe("leanConfig", () => {
   test("a repo with no setting: the board's server only, every enabled plugin off", () => {
     expect(leanConfig(src, [], board)).toEqual({
       mcp: { mcpServers: { herdwise: board } },
-      settings: { enabledPlugins: { "stripe@official": false, "linter@skillsmith": false } },
+      settings: { prefersReducedMotion: true, enabledPlugins: { "stripe@official": false, "linter@skillsmith": false } },
     });
   });
 
   test("a kept name keeps that server or plugin, and the board's own server always wins", () => {
     const { mcp, settings } = leanConfig(src, ["atelier", "stripe", "herdwise"], board);
     expect(mcp).toEqual({ mcpServers: { herdwise: board, atelier: { command: "c" } } });
-    expect(settings).toEqual({ enabledPlugins: { "linter@skillsmith": false } });
+    expect(settings).toEqual({ prefersReducedMotion: true, enabledPlugins: { "linter@skillsmith": false } });
   });
 
   test("the board's server registered under its old name is never loaded beside the new one", () => {
     expect(leanConfig(src, ["collie-board"], board).mcp).toEqual({ mcpServers: { herdwise: board } });
   });
 
-  test("nothing to turn off: no settings file", () => {
-    expect(leanConfig({ mcpServers: {}, enabledPlugins: {} }, [], board).settings).toBeNull();
+  test("nothing to turn off: the animations alone (their welcome screen held the first prompt back)", () => {
+    expect(leanConfig({ mcpServers: {}, enabledPlugins: {} }, [], board).settings).toEqual({ prefersReducedMotion: true, enabledPlugins: {} });
   });
 });
 
@@ -58,7 +58,7 @@ describe("readLeanSources / leanArgs", () => {
       const mcp = JSON.parse(readFileSync(args[2]!, "utf8"));
       expect(Object.keys(mcp.mcpServers)).toEqual(["herdwise", "atelier"]);
       expect(mcp.mcpServers.herdwise.env.HERDWISE_PORT).toBe("9999");
-      expect(JSON.parse(readFileSync(args[4]!, "utf8"))).toEqual({ enabledPlugins: { "stripe@official": false } });
+      expect(JSON.parse(readFileSync(args[4]!, "utf8"))).toEqual({ prefersReducedMotion: true, enabledPlugins: { "stripe@official": false } });
     } finally {
       if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
       else process.env.CLAUDE_CONFIG_DIR = prev;
