@@ -68,7 +68,7 @@ export const pane = defineMessages({
   "pane.images.failed": { en: "Couldn't read this session's images", fr: "Impossible de lire les images de cette session" },
   "pane.images.none": { en: "No images in this session", fr: "Aucune image dans cette session" },
   "pane.input.gone": { en: "Pane is gone", fr: "Le pane n'existe plus" },
-  "pane.input.hint": { en: "{mod} + Enter", fr: "{mod} + Entrée" },
+  "pane.input.hint": { en: "Enter", fr: "Entrée" },
   "pane.input.readOnly": { en: "Read-only — device not authorised", fr: "Lecture seule — appareil non autorisé" },
   "pane.input.reply": { en: "Type a reply…", fr: "Écris une réponse…" },
   "pane.input.replyTo": { en: "Reply to {name}…", fr: "Répondre à {name}…" },
