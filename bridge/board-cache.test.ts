@@ -1,7 +1,7 @@
 import { describe, expect, it, spyOn } from "bun:test";
 
 import { handleBoardRoute } from "./board-routes.ts";
-import { BoardDb } from "./db.ts";
+import { BoardDb, IDENTITY_COLUMNS_SQL } from "./db.ts";
 import { conditionalJson } from "./http-cache.ts";
 
 // The polled board reads rebuild only when a write moved the db — see `memoOn`.
@@ -89,6 +89,34 @@ describe("lot reads (perf audit 2026-11, P1 + P3)", () => {
     const raw = (db as unknown as { db: import("bun:sqlite").Database }).db;
     const plan = raw.query<{ detail: string }, []>("EXPLAIN QUERY PLAN SELECT * FROM card WHERE run_id = 'x'").all();
     expect(plan.map((p) => p.detail).join()).toContain("card_run_idx");
+  });
+
+  it("indexes identities()'s columns, on a new base and a migrated old one, and never scans card", () => {
+    const db = new BoardDb(":memory:");
+    const self = db as unknown as { db: import("bun:sqlite").Database; migrate(): void };
+    const plan = () => {
+      const sql = "EXPLAIN QUERY PLAN " + IDENTITY_COLUMNS_SQL;
+      // Finalized: a statement left open keeps the DROP INDEX below locked out.
+      const q = self.db.prepare<{ detail: string }, [string]>(sql);
+      const details = q.all("/r").map((p) => p.detail).join("\n");
+      q.finalize();
+      return details;
+    };
+    const check = () => {
+      expect(plan()).toContain("COVERING INDEX card_created_by_idx");
+      expect(plan()).toContain("COVERING INDEX card_assignee_idx");
+      expect(plan()).not.toContain("SCAN card");
+    };
+    check();
+    // An old card table: no such columns until migrate() adds them.
+    const triggers = self.db.query<{ name: string }, []>("SELECT name FROM sqlite_temp_master WHERE type = 'trigger' UNION SELECT name FROM sqlite_master WHERE type = 'trigger'");
+    for (const t of triggers.all()) self.db.exec(`DROP TRIGGER ${t.name}`);
+    for (const c of ["created_by", "assignee"]) {
+      self.db.exec(`DROP INDEX card_${c}_idx`);
+      self.db.exec(`ALTER TABLE card DROP COLUMN ${c}`);
+    }
+    self.migrate();
+    check();
   });
 
   it("runFinishedAt reads run.finished_at, and falls back to the event for a lot finished before the column", () => {
