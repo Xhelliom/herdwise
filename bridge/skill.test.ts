@@ -31,6 +31,9 @@ for (const m of SKILL.matchAll(/\/api\/[A-Za-z0-9/_<>.-]+/g)) documented.add(m[0
 /** Not for an agent: the operator's screens and settings, and the app's own plumbing. */
 const OPERATOR_ONLY: Record<string, string> = {
   "/api/backup": "the operator's backup screen",
+  "/api/backup/prepare": "the operator's backup screen",
+  "/api/backup/size": "the operator's backup screen",
+  "/api/backup/upload": "the operator's restore, sending its file in slices",
   "/api/backup/restore": "the operator's restore, which restarts the bridge",
   "/api/board/prefs": "the board's switches (settings screen)",
   "/api/board/usage": "the quota gauge",

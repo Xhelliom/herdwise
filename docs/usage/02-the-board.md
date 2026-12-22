@@ -127,8 +127,11 @@ GET    /api/board/usage                 Claude quota left; ?refresh=1
 GET    /api/repos                       the new-card picker's repo list (derived)
 POST   /api/repos/hide                  hide / unhide one repo from that list
 GET    /api/notifications/log           what asked for you — also the integration point for any consumer
-GET    /api/backup                      everything durable, as one JSON document (see Back up)
-POST   /api/backup/restore              read one back — safety-exports the current state first
+GET    /api/backup                      everything durable, deliverables included, one JSON value per line (see Back up)
+GET    /api/backup/size                 roughly what it will weigh
+POST   /api/backup/prepare              {client} — write the file first; GET /api/backup?id= then serves it
+POST   /api/backup/upload               ?offset=&id= — send a file to restore in slices (DELETE gives up)
+POST   /api/backup/restore              ?upload=<id>, or the file as the body — read one back, safety-exports the current state first
 ```
 
 Every write goes through the same `guard()` as typing into a pane, and is audited. The board is

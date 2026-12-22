@@ -6,15 +6,20 @@ Part of [`README.md`](../../README.md), which is its table of contents.
 
 ## Back up your data
 
-**Settings → Backup → Download backup** saves everything Herdwise persists as one JSON file,
-`herdwise-backup-YYYY-MM-DD.json`. No terminal, no `scp` — it downloads to the device you're
-holding. On the wire it's `GET /api/backup`, gated like a write (it hands over every durable byte
-the plugin owns, push subscription keys included), so a read-only device can't take one.
+**Settings → Backup → Download backup** saves everything Herdwise persists, **deliverables included**, as
+one file, `herdwise-backup-YYYY-MM-DD.json`. The screen says roughly how much it will weigh. No terminal,
+no `scp` — it downloads to the device you're holding. The bridge first writes the file under its state dir
+(`backups/`, so it needs that much free disk), then your browser saves it like any download: a cut one is
+reported as failed, never kept as a good file, and can be resumed for an hour. The temporary file goes
+after that hour, or when you take the next backup. From a script it's `GET /api/backup`, gated like a
+write (it hands over every durable byte the plugin owns, push subscription keys included), so a read-only
+device can't take one.
 
 **Settings → Backup → Restore…** reads one back: pick the file, then tap again to confirm — it
-replaces the board and every stored preference. Before it writes a single byte the bridge exports
-the CURRENT state to `<state dir>/backups/pre-import-<timestamp>.json` and names that file in the
-result; if that safety export fails, the import is abandoned rather than run without a net. The
+replaces the board and every stored preference. The file goes up in slices, with the progress on the
+button, to a temporary file the bridge always erases. The bridge then checks it from end to end — a
+truncated file or a forbidden path is refused with nothing written — and exports the CURRENT state to `<state dir>/backups/pre-import-<timestamp>.json` and names that file in the
+result, deliverables included; if that safety export fails (a full disk, say), the import is abandoned rather than run without a net. The
 restore is a merge, not a wipe: a table present in the file replaces that table, a table absent from
 it is left alone, files are overwritten by path and none are deleted. Cards are live immediately
 (the board reads SQLite per request), but snooze / notification prefs / push subscriptions were
@@ -26,27 +31,36 @@ herdr plugin action invoke restart --plugin herdr.herdwise
 
 (Under herdr-core alone, see [Under herdr-core](#under-herdr-core-hc) below.)
 
-The format, version `1`:
+The format, version `2`: one JSON value per line, written and read as it goes, so its size is not limited
+by memory.
 
 ```jsonc
-{
-  "kind": "collie-board-backup",
-  "version": 1,
-  "exportedAt": "2026-08-05T09:41:12.000Z",
-  // Every row of every table in board.db, keyed by table name: cards, sessions, reviews, the
-  // journal, repo preferences. Rows rather than the file's bytes — the database is open with WAL,
-  // so a byte copy taken mid-write would be torn. Read from `sqlite_master`, so a table added
-  // later is in the backup without anyone updating the exporter.
-  "db": { "card": [ … ], "session": [ … ], "review": [ … ], "event": [ … ], "repo_pref": [ … ] },
-  // Everything else under the state dir, walked recursively — notify-prefs.json, snooze.json,
-  // push-subscriptions.json, update-state.json, audit.log, the copilot's scratch, uploads.
-  // `.json`/`.log`/`.txt`/`.md`/`.toml` stay readable as `utf8`; anything else (images) is base64.
-  "files": [ { "path": "snooze.json", "encoding": "utf8", "content": "{…}" } ],
-  // This browser's preferences — theme, display prefs, push opt-out, board repo scope. They live
-  // in localStorage, never on the bridge, so the app staples them on before saving the file.
-  "client": { "collie:theme": "dark", "collie:display-prefs:v3": "{…}" }
-}
+{"kind":"collie-board-backup","version":2,"exportedAt":"2026-12-22T09:41:12.000Z"}
+// Every table of board.db, then each of its rows: cards, sessions, reviews, the journal, repo
+// preferences. Rows rather than the file's bytes — the database is open with WAL, so a byte copy
+// taken mid-write would be torn. A table added later is in the backup without anyone listing it.
+{"table":"card"}
+{"table":"card","row":{"id":"…","title":"…"}}
+// Everything else under the state dir — deliverables, uploads, notify-prefs.json, audit.log… — in
+// base64 pieces of 768 KB, closed by a line with the size. `"dropped":true` instead of a size: the
+// file changed while being read, forget the pieces before.
+{"file":"deliverables/<card>/shot.png","data":"iVBORw0…"}
+{"file":"deliverables/<card>/shot.png","size":48213}
+// This browser's preferences — theme, display prefs, push opt-out, board repo scope.
+{"client":{"collie:theme":"dark"}}
+// Always last. Without it the file is truncated, and refused.
+{"end":{"rows":1204,"files":87,"bytes":2147483648,"skipped":[]}}
 ```
+
+Left out: the raw database, `node.toml` and `peers.toml` (pairing secrets), `backups/`, `voice-previews/`
+and `voice-journal/`.
+
+```bash
+jq -r 'select(.table=="card" and .row.title=="My card").row.spec' herdwise-backup-….json    # one spec back
+jq -j 'select(.file=="snooze.json" and .data).data | @base64d' herdwise-backup-….json       # one text file
+```
+
+A version `1` backup (a single JSON document) still restores.
 
 JSON rather than a tarball on purpose: no dependency, nothing shelled out, and a backup you can read
 with `jq` when what you actually need is one card's spec back. A backup from an older Herdwise
@@ -54,7 +68,7 @@ restores fine (unknown tables and columns are skipped on both sides); one from a
 refused rather than half-applied. Treat the file as sensitive: it carries card specs, the audit log
 and push subscription keys, exactly like the 0700 state dir it came from — and `backups/` beneath
 that state dir holds the same, one file per import. Turning on board sharing writes one there too,
-with the tables only (`"files": []`): sharing overwrites no file.
+with the tables only: sharing overwrites no file.
 
 ## Stop or uninstall
 

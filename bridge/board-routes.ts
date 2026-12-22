@@ -14,7 +14,7 @@ import { isAbsolute, join } from "node:path";
 
 import type { AuditLog } from "./audit.ts";
 import { answerAutoHandoff } from "./auto-handoff.ts";
-import { buildBackup, parseBackup, restoreBackup, writeSafetyBackup } from "./backup.ts";
+import { handleBackupRoute } from "./backup-routes.ts";
 import {
   cardView,
   cardViews,
@@ -191,11 +191,6 @@ const BOARD_PR_RERUN = /^\/api\/board\/prs\/([^/]+)\/rerun$/;
 const BOARD_PR_REVIEW = /^\/api\/board\/prs\/([^/]+)\/review$/;
 const BOARD_PR_SHEET = /^\/api\/board\/prs\/([^/]+)$/;
 
-/** `/api/backup` — the whole durable state as one JSON document (see backup.ts). */
-const BACKUP_ROUTE = "/api/backup";
-/** `/api/backup/restore` — read one back, after exporting the current state as a safety net. */
-const BACKUP_RESTORE_ROUTE = "/api/backup/restore";
-
 /** `/api/runs` — the operator's "run these" gesture (ADR 0017). Records the set; starts nothing. */
 const RUNS_ROUTE = "/api/runs";
 
@@ -264,6 +259,8 @@ export interface BoardContext {
   /** JSON response; pass a status for the non-200 board errors (409 busy, 502 herdr). */
   json: (data: unknown, status?: number) => Response;
   text: (body: string, status: number) => Response;
+  /** Lift the idle timeout from this request: a backup of gigabytes answers after minutes of silence. */
+  holdOpen?: () => void;
   /** The machines this one drives (`peers.toml`), for a card that runs in a peer's environment. Absent: none. */
   peers?: { outbound(): readonly OutboundPeer[] };
   fetch?: typeof fetch;
@@ -1134,72 +1131,8 @@ async function route(
     return ctx.text("method not allowed", 405);
   }
 
-  // The backup export. A read, but it hands over every durable byte the plugin owns — push
-  // subscription keys and the audit log included — so it takes the WRITE gate: the stronger door is
-  // the right one for the single request that can walk off with the lot.
-  if (pathname === BACKUP_ROUTE) {
-    if (req.method !== "GET") return ctx.text("method not allowed", 405);
-    const denied = ctx.guard("write");
-    if (denied) return denied;
-    const backup = await buildBackup(ctx.db, ctx.cfg.stateDir);
-    ctx.audit.record({
-      action: "backup.export",
-      session: ctx.session,
-      device: ctx.device,
-      detail: { files: backup.files.length },
-    });
-    return ctx.json(backup);
-  }
-
-  // The other direction. Ordered so that nothing is destroyed without a way back: validate the
-  // whole document, THEN export the current state to `backups/`, and only then write. A safety
-  // export that fails aborts the import — an import with no net is not one worth having.
-  if (pathname === BACKUP_RESTORE_ROUTE) {
-    if (req.method !== "POST") return ctx.text("method not allowed", 405);
-    const denied = ctx.guard("write");
-    if (denied) return denied;
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
-      return ctx.text("bad body", 400);
-    }
-    const parsed = parseBackup(body);
-    if (!parsed.ok) return ctx.text(parsed.error, 400);
-
-    let safetyBackup: string;
-    try {
-      safetyBackup = await writeSafetyBackup(ctx.db, ctx.cfg.stateDir);
-    } catch (err) {
-      return ctx.json(
-        { ok: false, error: `safety backup failed, nothing restored: ${(err as Error).message}` },
-        500,
-      );
-    }
-
-    let result;
-    try {
-      result = await restoreBackup(ctx.db, ctx.cfg.stateDir, parsed.value);
-    } catch (err) {
-      // The table half is transactional, so a throw there changed nothing; the file half may be
-      // half-written. Either way the operator has `safetyBackup` — name it in the error.
-      return ctx.json(
-        { ok: false, error: (err as Error).message, safetyBackup },
-        422,
-      );
-    }
-
-    ctx.audit.record({
-      action: "backup.restore",
-      session: ctx.session,
-      device: ctx.device,
-      detail: { exportedAt: parsed.value.exportedAt, ...result, safetyBackup },
-    });
-    // The board reads sqlite per request, so cards are live immediately. Snooze, notify-prefs and
-    // the push subscriptions were loaded into memory at boot and would overwrite the restored files
-    // on their next save — hence the restart, which the client relays as a herdr action.
-    return ctx.json({ ok: true, ...result, safetyBackup, restartRequired: true });
-  }
+  const backupRes = await handleBackupRoute(pathname, req, ctx);
+  if (backupRes) return backupRes;
 
   // A run is RECORDED here and nothing more: the row, and `run_id` on exactly the chosen cards.
   // Starting them is the coordinator's job (Run 4) — this route never calls `startCard`.
