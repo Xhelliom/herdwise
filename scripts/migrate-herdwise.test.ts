@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -102,5 +102,34 @@ describe.skipIf(!canSymlink)("migrate (Collie Board → Herdwise)", () => {
     migrate({ ...deps, managed: true });
     expect(calls.some((c) => c.startsWith("herdr plugin"))).toBe(false);
     expect(lines.some((l) => l.includes("herdr plugin uninstall herdr.collie-board"))).toBe(true);
+  });
+
+  /** Refuses, as Windows does for a file still open, the renames `locked` picks. */
+  const refusing = (locked: (from: string) => boolean, code = "EPERM") => (from: string, to: string) => {
+    if (locked(from)) throw Object.assign(new Error(`${code}: operation not permitted, rename '${from}'`), { code });
+    renameSync(from, to);
+  };
+  const noSleep = () => {};
+
+  it("a rename refused twice, then accepted, is a complete migration", () => {
+    for (const code of ["EPERM", "EBUSY", "EACCES"]) {
+      const { home, deps } = oldInstall();
+      const state = join(home, ".local", "state", "collie-board");
+      let refusals = 0;
+      const rename = refusing((from) => from === state && refusals++ < 2, code);
+      expect(migrate({ ...deps, rename, sleep: noSleep })).toBe(true);
+      expect(refusals).toBe(3);
+      expect(readFileSync(join(home, ".local", "state", "herdwise", "board.db"), "utf8")).toBe("cards");
+      expect(lstatSync(state).isSymbolicLink()).toBe(true);
+    }
+  });
+
+  it("a rename always refused leaves the data where it was, with the error", () => {
+    const { home, lines, deps } = oldInstall();
+    const state = join(home, ".local", "state", "collie-board");
+    expect(migrate({ ...deps, rename: refusing((from) => from === state), sleep: noSleep })).toBe(false);
+    expect(readFileSync(join(state, "board.db"), "utf8")).toBe("cards");
+    expect(existsSync(join(home, ".local", "state", "herdwise"))).toBe(false);
+    expect(lines.some((l) => l.startsWith(`error: could not move ${state}`))).toBe(true);
   });
 });
