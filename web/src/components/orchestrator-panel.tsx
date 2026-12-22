@@ -432,7 +432,8 @@ export function OrchestratorPanel({
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            void send();
+            // A held Enter's repeats never send: the one that attached an image lands here afterwards.
+            if (!e.repeat) void send();
           }}
           onPaste={upload.onPaste}
           rows={1}

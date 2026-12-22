@@ -50,6 +50,23 @@ describe("an image in a thread", () => {
     expect(screen.queryByRole("button", { name: "Remove image #1" })).toBeNull();
   });
 
+  it("paste then Enter attaches it once, sends nothing, and gives the field back", async () => {
+    const seen = bridge("/api/cards/c1/comments");
+    render(<CardComments thread={cardThread("c1")} repoPath="/r" />);
+    const box = screen.getByRole("textbox");
+    box.focus();
+    fireEvent.paste(box, { clipboardData: { items: [{ kind: "file", type: "image/png", getAsFile: shot }] } });
+    const attach = await screen.findByRole("button", { name: "Attach" });
+    await waitFor(() => expect(document.activeElement).toBe(attach));
+    // A held Enter: its repeats must not click the button again.
+    expect(fireEvent.keyDown(attach, { key: "Enter", repeat: true })).toBe(false);
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("button", { name: "Remove image #1" });
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(seen.uploads).toHaveLength(1);
+    expect(seen.texts).toEqual([]);
+  });
+
   it("chosen with the image button", async () => {
     const seen = bridge("/api/cards/c1/comments");
     const { container } = render(<CardComments thread={cardThread("c1")} repoPath="/r" />);

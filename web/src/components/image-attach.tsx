@@ -57,6 +57,8 @@ export function ImagePreviewSheet({ upload }: { upload: ImageUpload }) {
   const [url, setUrl] = useState<string | null>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [editing, setEditing] = useState(false);
+  // Focused on open: paste, then Enter, attaches.
+  const attachButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setImg(null);
@@ -83,6 +85,7 @@ export function ImagePreviewSheet({ upload }: { upload: ImageUpload }) {
       open={file !== null}
       onClose={upload.dismiss}
       title={t("img.preview")}
+      initialFocus={attachButton}
       footer={
         !editing && file ? (
           <div className="flex justify-end gap-2">
@@ -90,7 +93,13 @@ export function ImagePreviewSheet({ upload }: { upload: ImageUpload }) {
               <Pencil className="size-4" />
               {t("img.edit")}
             </Button>
-            <Button variant="brand" onClick={() => attach(file)}>
+            <Button
+              ref={attachButton}
+              variant="brand"
+              onClick={() => attach(file)}
+              // A held Enter must not attach twice.
+              onKeyDown={(e) => e.repeat && e.preventDefault()}
+            >
               {t("img.attach")}
             </Button>
           </div>
