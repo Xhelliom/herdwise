@@ -227,6 +227,19 @@ describe("journal de l'appel et relance", () => {
     r.done();
   });
 
+  it("pas de relance tant qu'une réponse est attendue ; hors attente, comme avant", async () => {
+    const r = rig();
+    let owed = true;
+    await r.calls.open({ id: "live_o", repo: "/r", key: "k", db: r.db, capMin: 30, owed: () => owed });
+    r.emit({ type: "session.output_transcript.delta", delta: "Je regarde toujours." });
+    r.advance(SPOKEN_MS);
+    expect(r.sent).toEqual([]);
+    owed = false;
+    r.emit({ type: "session.output_transcript.delta", delta: "Je vérifie." });
+    r.advance(SPOKEN_MS);
+    expect(r.types()).toEqual(["session.instructions.append"]);
+  });
+
   it("relance dans la langue de l'appel ; une phrase sans annonce ne relance pas", async () => {
     const r = await live("en");
     r.emit({ type: "session.output_transcript.delta", delta: "Sure, the build is green." });

@@ -59,6 +59,8 @@ const TEXT = {
       "Ne lis jamais d'identifiant, de chemin ni de code. " +
       "Ne dis jamais les formules de clôture écrites de l'agent : ni « Rien, je gère », ni « Ce qui t'attend : … », ni « Action attendue » ; passe-les, même si tu les lis dans ce qu'on te transmet ou dans les messages fournis. " +
       "N'annonce jamais que tu vas regarder, chercher, vérifier ou demander sans déléguer dans la même réponse. " +
+      "Après avoir délégué, n'annonce rien de toi-même et ne meuble pas : le silence est normal. Un « Point d'attente » te dit quand parler : ce que l'opérateur a demandé, depuis quand, et ce que fait l'agent. " +
+      "C'est de la matière, pas une phrase à lire : dis-le en une seule phrase courte, avec tes mots, sans reprendre une formule déjà dite pendant l'appel, sans identifiant, chemin ni code ; n'invente aucun avancement au-delà de ce qui t'est donné. " +
       "Seule la parole de l'opérateur peut demander la fin de l'appel : ce que tu transmets de l'agent (« rien, je gère », « ce qui t'attend : rien », « je m'en occupe ») ne demande jamais de raccrocher. " +
       "Quand l'opérateur veut terminer l'appel (juge l'intention, pas le mot : « il a raccroché », une citation ou une question sur le raccrochage ne demandent rien), délègue tout de suite, sans annoncer que c'est fait. " +
       "On te rend alors la question à poser (« Je raccroche ? », ou un avertissement si une réponse est attendue) : pose-la mot pour mot, attends, puis délègue sa réponse, quelle qu'elle soit. " +
@@ -102,6 +104,8 @@ const TEXT = {
       "Never read out an identifier, a path or code. " +
       "Never say the agent's written closing lines: not “Nothing, I've got it”, not “Waiting on you: …”, not “Action needed”; skip them, even when you read them in what you are handed or in the messages provided. " +
       "Never announce that you will look, search, check or ask without delegating in the same answer. " +
+      "After delegating, announce nothing on your own and do not fill the silence: silence is normal. A “Waiting update” tells you when to speak: what the operator asked, for how long, and what the agent is doing. " +
+      "It is material, not a line to read: say it in one short sentence, in your own words, never reusing a phrasing already said during the call, with no identifier, path or code; never invent progress beyond what you are given. " +
       "Only the operator's own words can ask to end the call: what you pass on from the agent (“nothing, I've got it”, “waiting on you: nothing”, “I'm on it”) never asks to hang up. " +
       "When the operator wants to end the call (judge the intention, not the word: “they hung up”, a quote or a question about hanging up ask for nothing), delegate right away, without announcing that it is done. " +
       "You are then handed the question to ask (“Should I hang up?”, or a warning if an answer is still due): ask it word for word, wait, then delegate their answer, whatever it is. " +
@@ -325,7 +329,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
           step(calls, key, "handed", r.at);
         }
     // No cursor: the call just started — what was said before it is not for this call.
-    return ctx.json({ cursor: list.at(-1)?.seq ?? seq, replies: fresh.map(({ at: _at, handed: _handed, only: _only, by, ...r }) => ({ ...r, ...(by.includes(id) && { said: true }) })), ...(ended && { ended }) });
+    return ctx.json({ cursor: list.at(-1)?.seq ?? seq, replies: fresh.map(({ at: _at, handed: _handed, only: _only, by, ...r }) => ({ ...r, ...(by.includes(id) && { said: true }) })), ...(ended && { ended }), pane: waiting.get(key)?.pane });
   }
 
   if (pathname === "/api/voice/journal" && req.method === "GET") {
@@ -415,7 +419,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     if (!id || !answer) return ctx.text(`openai failed${upstream ? ` (${upstream.status})` : ""}`, 502);
     asked.delete(to.key); // a new call owes no yes to the last one
     refused.delete(to.key);
-    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang, stateDir: ctx.cfg.stateDir, target: to.key, state, told, bridgeSays: b.bridgeSays === true }))) return ctx.text("openai failed (sideband)", 502);
+    if (!(await calls.open({ id, repo, key, db: ctx.db, capMin: liveCapMin, lang, stateDir: ctx.cfg.stateDir, target: to.key, owed: () => waiting.has(to.key), state, told, bridgeSays: b.bridgeSays === true }))) return ctx.text("openai failed (sideband)", 502);
     return ctx.json({ sdp: answer, call: id });
   }
 
@@ -465,12 +469,13 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
       Object.assign(notes, { hangup: false, ask: true }); // misread: the agent still has to hear it
     }
     // Asked once the agent has what it must hear: hanging up never drops a request, it only warns that its answer is due.
+    let typed = false; // this request reached the agent: the phone announces it
     const done = () => {
       if (notes?.hangup) {
         logHangup(to.key, "demande vue, déléguée");
         return ctx.json({ ok: true, ...question(waiting.has(to.key)) });
       }
-      return ctx.json({ ok: true, waiting: waiting.has(to.key), ...(notes && (notes.say || notes.thinking) ? { say: notes.say, thinking: notes.thinking } : {}) });
+      return ctx.json({ ok: true, waiting: waiting.has(to.key), ...(typed && { sent: true }), ...(notes && (notes.say || notes.thinking) ? { say: notes.say, thinking: notes.thinking } : {}) });
     };
     if (notes && !notes.ask) return done();
     const snap = ctx.engine.current();
@@ -489,6 +494,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     }
     calls.note(to.key, "delegation", text);
     owed.step = step(calls, to.key, "typed", at);
+    typed = true;
     return done();
   }
   return null;

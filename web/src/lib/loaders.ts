@@ -126,6 +126,8 @@ export interface PaneData {
 // Keep-previous-data cache is now PER-SESSION: switching sessions must not show the other session's
 // herd flagged as stale. Keyed by session name ("" = primary).
 const lastSnapshot = new Map<string, SnapshotResponse>();
+/** A pane's newest words in the last snapshot read, for a live call waiting on it. */
+export const knownAgentSaid = (paneId: string) => [...lastSnapshot.values()].flatMap((s) => s.agents).find((a) => a.paneId === paneId)?.said;
 
 // A latched navigation skips the network, so retain whether the last real outcome for each session
 // was an auth rejection. Store only rejected sessions; every other real outcome removes the marker.
