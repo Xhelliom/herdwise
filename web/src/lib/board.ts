@@ -807,6 +807,9 @@ export interface CardComment {
   as: "person" | "agent" | "orchestrator";
   text: string;
   mentions: string[];
+  /** An `agent` line by a phase's chief (ADR 0087): its first name and its phase's, as they were when it wrote. */
+  chiefName?: string;
+  chiefPhase?: string;
 }
 /** A thread's route: a card's, or a project's (`GET|POST /api/project/comments?repo=`). */
 export const cardThread = (cardId: string): string => `/api/cards/${encodeURIComponent(cardId)}/comments`;
@@ -1651,6 +1654,8 @@ export interface Phase {
   templateId?: string | null;
   /** The flow (named pipeline of roles) its cards go through in a run (ADR 0032), or null. */
   pipelineId?: string | null;
+  /** Its chief (ADR 0087): null when none was ever started, `alive: null` when the herd can't be read. Absent on an older bridge. */
+  chief?: { name: string; paneId: string | null; alive: boolean | null } | null;
 }
 
 /** A lot is a run: PLANNED while `launchedAt` is null (it drives nothing), launched by the operator's tap. */
@@ -1830,6 +1835,10 @@ export const startHelp = (): Promise<{ ok: true; paneId: string; started: boolea
 /** Spends the operator's quota — only ever from their tap. */
 export const startOrchestrator = (repoPath: string): Promise<{ ok: true; paneId: string; started: boolean }> =>
   apiRequest("/api/orchestrator", { method: "POST", body: JSON.stringify({ repoPath }) });
+
+/** Start a phase's chief, or find it. Spends the operator's quota — only ever from their tap. */
+export const startPhaseChief = (phaseId: string): Promise<{ ok: true; paneId: string; name: string; started: boolean }> =>
+  apiRequest(`/api/phases/${encodeURIComponent(phaseId)}/chief`, { method: "POST" }, INTEGRATION_TIMEOUT_MS);
 
 /** Validate a phase: its open steps go to `moveOpenTo` (an open phase, or null = none). The operator's gesture (ADR 0025). */
 export const closePhase = (id: string, input: { moveOpenTo: string | null; note?: string }): Promise<{ phase: Phase }> =>

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { CardView, Lot, Phase, Roadmap } from "@/lib/board";
 import type { ProjectData } from "@/lib/board-loaders";
+import type { AgentView } from "@/lib/types";
 import { server } from "@/test/setup";
 import { ProjectRoute } from "./project";
 
@@ -674,5 +675,58 @@ describe("ProjectRoute", () => {
     // Nor does the orchestrator panel point at them any more: autonomy is a Settings matter only.
     const aside = screen.getByRole("complementary", { name: "Orchestrator" });
     expect(within(aside).queryByRole("link", { name: /Autonomy/ })).toBeNull();
+  });
+});
+
+describe("a phase's chief", () => {
+  const lea = (paneId: string | null, alive: boolean | null): Phase => ({ ...phase("P1"), chief: { name: "Léa", paneId, alive } });
+  function mountWith(p: Phase, status?: AgentView["status"]) {
+    const data: ProjectData = { cards: [card({ id: "a", phaseId: "P1", status: "ready" })], error: false, authError: false, phases: [p], lots: [], roadmap: null };
+    const agents = status ? [{ paneId: "w9:p1", status, workspaceLabel: "chef-Léa-P1", workspaceId: "w9", agent: "claude", cwd: "/r/app" }] : [];
+    const router = createMemoryRouter(
+      [{ id: "root", path: "/", loader: () => ({ agents, shellPanes: [] }), children: [{ path: "board/project", loader: () => data, element: <ProjectRoute /> }, { path: "pane/:paneId", element: <p>conversation</p> }] }],
+      { initialEntries: ["/board/project?repo=%2Fr%2Fapp"] },
+    );
+    render(<RouterProvider router={router} />);
+    return router;
+  }
+
+  it.each([
+    ["working", "working"],
+    ["blocked", "blocked"],
+    ["idle", "resting"],
+  ] as const)("says its name and its state in words (%s), and a tap opens its conversation", async (status, word) => {
+    const router = mountWith(lea("w9:p1", true), status);
+    const link = await screen.findByRole("link", { name: `Léa, agent, chief of this phase: ${word}. Open the conversation` });
+    expect(link).toHaveTextContent(`Léa${word}`);
+    await userEvent.click(link);
+    expect(await screen.findByText("conversation")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/pane/w9%3Ap1");
+  });
+
+  it("stopped: says so and offers to start it again", async () => {
+    mountWith(lea(null, false));
+    expect(await screen.findByText("stopped")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restart Léa" })).toBeInTheDocument();
+  });
+
+  it("the herd can't be read: the name alone, nothing to press", async () => {
+    mountWith(lea(null, null));
+    expect(await screen.findByText("state unknown")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Restart|Assign/ })).toBeNull();
+  });
+
+  it("without a chief, « Assign a chief » starts one", async () => {
+    let hit = 0;
+    server.use(http.post("*/api/phases/P1/chief", () => (hit++, HttpResponse.json({ ok: true, paneId: "w9:p1", name: "Léa", started: true }))));
+    mountWith({ ...phase("P1"), chief: null });
+    await userEvent.click(await screen.findByRole("button", { name: "Assign a chief" }));
+    await waitFor(() => expect(hit).toBe(1));
+  });
+
+  it("an older bridge says nothing of chiefs: no button", async () => {
+    mountWith(phase("P1"));
+    await screen.findByRole("region", { name: "P1" });
+    expect(screen.queryByRole("button", { name: "Assign a chief" })).toBeNull();
   });
 });

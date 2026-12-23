@@ -28,6 +28,15 @@ describe("agentsPage", () => {
     expect(p.machines).toEqual(["dev"]);
   });
 
+  it("puts a phase's chief right under its project's orchestrator, within the same state", () => {
+    const chief = pane({ paneId: "chief", workspaceLabel: "chef-Léa-1", chief: { name: "Léa", phase: "Hors ligne" } });
+    const page = (chiefStatus: AgentView["status"]) => agentsPage([pane({ paneId: "x", statusSince: 9 }), { ...chief, status: chiefStatus }, herd[1]!], DEFAULT_FILTERS, "", new Set(), "O");
+    expect(ids(page("idle"))).toEqual(["alpha:orch,chief,x"]);
+    // A chief that is stuck still comes before a resting orchestrator.
+    expect(ids(page("blocked"))).toEqual(["alpha:chief,orch,x"]);
+    expect(agentsPage([chief], DEFAULT_FILTERS, "hors", new Set(), "O").resting).toHaveLength(1);
+  });
+
   it("shows shells on demand, hides orchestrators unless one waits", () => {
     expect(ids(run({ terminals: true }))).toContain("beta:b,sh");
     expect(ids(run({ hideOrch: true }))).toContain("alpha:a");

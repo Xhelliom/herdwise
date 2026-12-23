@@ -8,7 +8,7 @@ import { CALM_SETTINGS } from "./cards.ts";
 import { BoardDb, MEMORY_MAX_CHARS, projectThreadKey } from "./db.ts";
 import { authorLabel } from "./mention-wake.ts";
 import { findOrchestrator, isOrchestratorAgent, orchestratorLabel, orchestratorMarker, ORCH_MODEL_KEY } from "./orchestrator.ts";
-import { CHIEF_NAMES, chiefLabel, chiefMarker, chiefOfPane, findChief, MAX_CHIEFS } from "./phase-chief.ts";
+import { CHIEF_NAMES, chiefLabel, chiefMarker, chiefOfPane, findChief, MAX_CHIEFS, withChiefs } from "./phase-chief.ts";
 import { LostAgentResumer } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { ClaudeTranscriptSource, mangleProjectDir } from "./transcript.ts";
@@ -195,6 +195,10 @@ describe("a chief is never the orchestrator, nor the reverse", () => {
     expect(isOrchestratorAgent(chief)).toBe(false);
     expect(chiefOfPane(w.db, chief)).toMatchObject({ name, phase: { id: p.id } });
     expect(chiefOfPane(w.db, w.agents[0]!)).toBeNull();
+    // What the app reads off the snapshot: the chief's pane says who it is, the others are untouched.
+    const [orch, seen] = withChiefs([w.agents[0]!, chief], w.db);
+    expect(orch).toBe(w.agents[0]!);
+    expect(seen).toMatchObject({ paneId: chief.paneId, chief: { name, phase: p.name } });
     expect(findOrchestrator(w.snap(), w.repo)).toBe("orch");
     w.agents = [chief];
     expect(findOrchestrator(w.snap(), w.repo)).toBeNull();

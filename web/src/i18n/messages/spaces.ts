@@ -68,6 +68,7 @@ export const spaces = defineMessages({
   },
   "agents.role.card": { en: "card", fr: "carte" },
   "agents.role.orch": { en: "orchestrator", fr: "orchestrateur" },
+  "agents.role.chief": { en: "phase chief", fr: "chef de phase" },
   "agents.role.free": { en: "free agent", fr: "agent libre" },
   "agents.role.terminal": { en: "terminal", fr: "terminal" },
   "agents.orchestrator": { en: "Orchestrator", fr: "Orchestrateur" },

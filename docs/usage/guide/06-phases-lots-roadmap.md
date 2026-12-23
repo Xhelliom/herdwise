@@ -10,6 +10,12 @@
 ## Prepare (the orchestrator proposes, you approve)
 Ask it in the **Orchestrator discussion**: “propose phases / a lot / a roadmap”. Open **Roadmap** to read **The heading**, **The path** (Done / Now / Further on), **Decisions**; **Edit** and **Add a step / Add an idea** are yours.
 
+## Assign a chief to a phase
+A **phase chief** is an agent with a first name that follows ONE open phase, under the orchestrator: it splits, follows and unblocks. It launches nothing.
+1. **Project** tab → an open phase (unfold it under **Next phases**) → **Assign a chief**. It spends your quota; 3 at most per project.
+2. The phase then shows its name and state: *working*, *blocked*, *resting* or *stopped*. Tap it to open its conversation; **Restart {name}** wakes a stopped one.
+3. In **Agents** and in the **Discussion**, it reads “{name} · {phase}”. The square robot sign means an agent; a colleague has a round badge.
+
 ## Launch a lot
 1. **Project** tab → the *planned* lot → **Launch this lot**.
 2. Pick the parallelism (“One at a time” / “{count} at a time”) and the **Gate** → **Launch {count} cards**.

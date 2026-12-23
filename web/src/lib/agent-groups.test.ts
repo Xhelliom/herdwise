@@ -117,3 +117,18 @@ describe("the hc herd by project (ADR 0052 phase 4)", () => {
     expect(showsSpaces([{ workspaceId: "hc" }])).toBe(false);
   });
 });
+
+describe("a phase's chief", () => {
+  const orch = (id: string, repo: string) => pane(id, { status: "working", workspaceLabel: `orchestrator-${repo}`, cwd: `/r/${repo}` });
+  const chief = (id: string, repo: string) => pane(id, { status: "working", workspaceLabel: `chef-Léa-${id}`, cwd: `/r/${repo}`, chief: { name: "Léa", phase: "P" } });
+
+  it("sits right under its own project's orchestrator", () => {
+    const panes = [pane("card", { status: "working" }), chief("cb", "b"), chief("ca", "a"), orch("oa", "a"), orch("ob", "b")];
+    expect(groupMembers(panes, working).map((p) => p.paneId)).toEqual(["oa", "ca", "ob", "cb", "card"]);
+  });
+
+  it("keeps its own place when that orchestrator is not in the list — another machine's is not its own", () => {
+    const panes = [pane("card", { status: "working" }), chief("ca", "a"), { ...orch("oa", "a"), peer: "dev" }];
+    expect(groupMembers(panes, working).map((p) => p.paneId)).toEqual(["oa", "card", "ca"]);
+  });
+});

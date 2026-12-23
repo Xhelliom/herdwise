@@ -3,7 +3,7 @@
 import { isOrchestrator, projectOf } from "./agent-groups";
 import { paneDisplayName, type AgentView } from "./types";
 
-export type Role = "card" | "orch" | "free" | "terminal";
+export type Role = "card" | "orch" | "chief" | "free" | "terminal";
 export type AgentState = "needs" | "working" | "idle";
 /** `AgentState` with idle split in two, for the words: « terminé il y a » reads apart from « au repos depuis ». */
 export type StateWord = AgentState | "done";
@@ -15,9 +15,9 @@ export const stateOf = (a: Pick<AgentView, "status">): AgentState =>
   a.status === "blocked" ? "needs" : a.status === "working" ? "working" : "idle";
 
 export const roleOf = (a: AgentView): Role =>
-  a.cardId || a.cardTitle ? "card" : a.kind === "shell" ? "terminal" : isOrchestrator(a) ? "orch" : "free";
+  a.cardId || a.cardTitle ? "card" : a.kind === "shell" ? "terminal" : isOrchestrator(a) ? "orch" : a.chief ? "chief" : "free";
 
-/** The line's name: the card it works on, « Orchestrateur », else what the pane calls itself. `orch` is the translated word. */
+/** The line's name: the card it works on, « Orchestrateur », « Léa · its phase » for a chief, else what the pane calls itself. `orch` is the translated word. */
 export const nameOf = (a: AgentView, orch: string): string =>
   a.cardTitle ?? (roleOf(a) === "orch" ? orch : paneDisplayName(a));
 

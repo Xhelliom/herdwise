@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { useT, type MessageKey } from "@/i18n";
-import { isOrchestrator, placeOf, projectOf } from "@/lib/agent-groups";
+import { chiefsUnderOrchestrator, isOrchestrator, placeOf, projectOf } from "@/lib/agent-groups";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { cardPath, projectPath, repoName } from "@/lib/board";
 import { projectThreadKey, useUnread } from "@/lib/unread";
@@ -11,6 +11,7 @@ import { UnreadBadge } from "@/components/unread-badge";
 import { panePath } from "@/lib/nav";
 import { pinId, pinKey, usePins, type Pin } from "@/lib/pins";
 import { useQuickAccess, type QuickAccess } from "@/lib/quick-access";
+import { AgentSign } from "./actor-token";
 import { StatusDot } from "./status-badge";
 import { StatusSignal, cardSignal } from "./status-signal";
 import { GonePin } from "./pin-button";
@@ -37,7 +38,7 @@ export function SidebarSections({ data }: { data: HomeData }) {
 
 /** Working first would bury what needs you: blocked, then working. Idle agents and shells are not "running". */
 export function runningAgents(agents: AgentView[]): AgentView[] {
-  return [...agents.filter((a) => a.status === "blocked"), ...agents.filter((a) => a.status === "working")];
+  return (["blocked", "working"] as const).flatMap((s) => chiefsUnderOrchestrator(agents.filter((a) => a.status === s)));
 }
 
 const ROW =
@@ -154,6 +155,7 @@ export function PinnedList({ pins, data, q }: { pins: Pin[]; data: HomeData; q: 
     return (
       <button key={key} type="button" onClick={() => navigate(panePath(a.paneId, data.session))} className={ROW}>
         <StatusDot status={a.status} className="size-2" />
+        {a.chief && <AgentSign />}
         <span className="truncate">{paneDisplayName(a)}</span>
         <Chip kind="agent" />
         <span className="ml-auto shrink-0 truncate text-xs text-muted-foreground">{placeOf(a)}</span>
@@ -177,6 +179,7 @@ export function RunningList({ data }: { data: HomeData }) {
       {agents.map((a) => (
         <button key={a.paneId} type="button" onClick={() => navigate(panePath(a.paneId, data.session))} className={ROW}>
           <StatusDot status={a.status} className="size-2" />
+          {a.chief && <AgentSign />}
           <span className="truncate">{paneDisplayName(a)}</span>
           <span className={cn("ml-auto shrink-0 truncate text-xs", a.status === "blocked" ? "text-status-blocked" : "text-muted-foreground")}>
             {a.status === "blocked" ? t("quick.waits") : placeOf(a)}

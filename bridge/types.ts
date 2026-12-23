@@ -84,6 +84,8 @@ export interface AgentView {
    *  the cache has since gone cold: the pane screen offers a fresh session from it (auto-handoff.ts).
    *  Same gating as `cardId`. */
   handoffReady?: boolean;
+  /** This pane is a phase's chief (phase-chief.ts `withChiefs`, ADR 0087): its first name and its phase's. */
+  chief?: { name: string; phase: string };
   /** « En main » (ADR 0058): the operator has this pane's card in hand. Same gating as `cardId`. */
   held?: boolean;
   /**

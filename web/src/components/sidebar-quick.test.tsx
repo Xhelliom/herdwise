@@ -31,6 +31,18 @@ describe("the sidebar sections", () => {
     expect(runningAgents(agents).map((a) => a.paneId)).toEqual(["c", "a"]);
   });
 
+  it("names a phase's chief with its phase, under its orchestrator, marked as an agent", () => {
+    const chief = ag({ paneId: "ch", workspaceLabel: "chef-Léa-1", paneLabel: undefined, cwd: "/code/live", status: "working", chief: { name: "Léa", phase: "Hors ligne" } });
+    const orch = ag({ paneId: "or", workspaceLabel: "orchestrator-live", cwd: "/code/live", status: "working" });
+    const other = ag({ paneId: "x", status: "working" });
+    expect(runningAgents([other, chief, orch]).map((a) => a.paneId)).toEqual(["x", "or", "ch"]);
+    renderBoth([chief], []);
+    const row = screen.getByText("Léa · Hors ligne").closest("button")!;
+    expect(row.querySelector("[data-agent-sign]")).not.toBeNull();
+    // Its project beside it, never its space's technical label.
+    expect(row).toHaveTextContent(/live$/);
+  });
+
   it("shows nothing at all with no pin and nothing running", () => {
     renderBoth([ag({ status: "idle" })], []);
     expect(screen.queryByText("Pinned")).toBeNull();

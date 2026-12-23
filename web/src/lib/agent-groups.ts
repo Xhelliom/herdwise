@@ -36,7 +36,15 @@ export const AGENT_GROUPS: readonly AgentGroup[] = [
  * sinks under fresh ones. A lower bound (`statusSinceAtLeast`) counts as its date; no date
  * at all goes last.
  */
-export function groupMembers(agents: AgentView[], g: AgentGroup): AgentView[] {
+export const groupMembers = (agents: AgentView[], g: AgentGroup): AgentView[] => chiefsUnderOrchestrator(ranked(agents, g));
+
+/** The same list with each phase's chief right under its project's orchestrator; one whose orchestrator isn't listed keeps its place. */
+export function chiefsUnderOrchestrator(agents: AgentView[]): AgentView[] {
+  const under = (c: AgentView, o: AgentView) => !!c.chief && isOrchestrator(o) && c.peer === o.peer && projectOf(c.cwd) === projectOf(o.cwd);
+  return agents.flatMap((a) => (isOrchestrator(a) ? [a, ...agents.filter((c) => under(c, a))] : agents.some((o) => under(a, o)) ? [] : [a]));
+}
+
+function ranked(agents: AgentView[], g: AgentGroup): AgentView[] {
   const members = agents.filter((a) => g.match(a.status));
   const rank = (a: AgentView) => (isOrchestrator(a) ? 0 : 1);
   if (g.key === "needs") {
@@ -80,6 +88,6 @@ export function projectOf(cwd: string): string {
   return /\/\.herdr\/worktrees\/([^/]+)\//.exec(`${cwd}/`)?.[1] ?? repoName(cwd);
 }
 
-/** Where a pane lives, as a label: its space under herdr 0.9; under hc, whose one space is named "hc", its project. */
-export const placeOf = (a: Pick<AgentView, "workspaceId" | "workspaceLabel" | "cwd">): string =>
-  isHcAgent(a) ? projectOf(a.cwd) : a.workspaceLabel;
+/** Where a pane lives, as a label: its space under herdr 0.9; for a phase's chief (its space is only a marker) and under hc, whose one space is named "hc", its project. */
+export const placeOf = (a: Pick<AgentView, "workspaceId" | "workspaceLabel" | "cwd" | "chief">): string =>
+  a.chief || isHcAgent(a) ? projectOf(a.cwd) : a.workspaceLabel;

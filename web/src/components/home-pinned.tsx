@@ -14,6 +14,7 @@ import type { HomeData } from "@/lib/loaders";
 import { paneDisplayName } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { sectionTitle } from "./agent-list";
+import { AgentSign } from "./actor-token";
 import { MachineChip } from "./agent-line";
 import { PhaseBar, useRepoPhases } from "./home-dashboard";
 import { GonePin } from "./pin-button";
@@ -92,6 +93,7 @@ export function HomePinned({ data, cards }: { data: HomeData; cards: CardView[] 
     return (
       <button key={key} type="button" onClick={() => navigate(panePath(a.paneId, data.session))} className={PANEL}>
         <StatusSignal status={a.status} />
+        {a.chief && <AgentSign />}
         <span className="flex min-w-0 flex-1 items-baseline gap-3">
           <span className="min-w-0 flex-1 truncate font-medium">{paneDisplayName(a)}</span>
           <span className="max-w-[40%] shrink-0 truncate text-sm text-muted-foreground">{projectOf(a.cwd) || placeOf(a)}</span>
