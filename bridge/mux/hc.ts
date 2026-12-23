@@ -17,6 +17,7 @@ import {
   type WireWorkspace,
 } from "./mux.ts";
 import { DEFAULT_TIMEOUT_MS } from "./herdr09.ts";
+import { claudeSessionId } from "../claude-session.ts";
 import { isOldSpaceName } from "../legacy-names.ts";
 import { addWorktreeAt, runGit, worktreeDirFor, worktreePathFor, type GitRunner } from "../git.ts";
 
@@ -307,6 +308,8 @@ export class Hc implements Mux {
     private readonly timeoutMs = DEFAULT_TIMEOUT_MS,
     private readonly git: GitRunner = runGit,
     private readonly pause: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+    /** Claude Code's per-process session files (claude-session.ts); null reads none. */
+    private readonly claudeSessions: string | null = null,
   ) {
     this.dial = dial ?? ((h) => dialHerdr(socketPath, h, dialMode));
   }
@@ -412,11 +415,28 @@ export class Hc implements Mux {
       const r = await this.request<{ terminals: HcTerminal[] }>("terminal.list");
       // A core that came (back) up since the last hello — an update restarts it — is asked again, once: no timer.
       if (!this.hello) await this.ping();
-      return hcSnapshot(r.terminals);
+      const snap = hcSnapshot(r.terminals);
+      await this.nameSessions(snap.panes, r.terminals);
+      return snap;
     } catch (err) {
       this.hello = null;
       throw err;
     }
+  }
+
+  /** hc reports no conversation id: each Claude pane's is read off its foreground process. */
+  private async nameSessions(panes: WirePane[], terminals: HcTerminal[]): Promise<void> {
+    const dir = this.claudeSessions;
+    if (!dir) return;
+    const pids = new Map(terminals.map((t) => [t.address, t.foreground?.pid]));
+    await Promise.all(
+      panes.map(async (p) => {
+        const pid = pids.get(p.pane_id);
+        if (p.agent !== "claude" || !pid) return;
+        const id = await claudeSessionId(dir, pid);
+        if (id) p.agent_session = { kind: "id", value: id };
+      }),
+    );
   }
 
   async listWorkspaces(): Promise<WireWorkspace[]> {

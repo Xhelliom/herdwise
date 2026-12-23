@@ -139,11 +139,7 @@ export class ContextTracker {
     for (const paneId of [...this.lastRead.keys()]) {
       if (!live.has(paneId)) {
         this.lastRead.delete(paneId);
-        this.occupancy.delete(paneId);
-        this.subagents.delete(paneId);
-        this.work.delete(paneId);
-        this.said.delete(paneId);
-        this.models.delete(paneId);
+        this.forget(paneId);
       }
     }
 
@@ -208,8 +204,13 @@ export class ContextTracker {
           } else {
             const path = sessionId
               ? await this.source.resolve(sessionId)
-              : await this.resolveWithoutIntegration(paneId, pane.cwd);
-            if (path === null) return; // level 3: no log for this agent, and that is fine
+              : await this.resolveWithoutIntegration(paneId, pane.cwd, snap.agents);
+            if (path === null) {
+              // Level 3: no log that is surely this pane's. Drop what was read before (a neighbour
+              // moved in, or `/clear` started a conversation with nothing in it yet).
+              this.forget(paneId);
+              return;
+            }
             const { text } = await this.source.load(path);
             // Claude only: the one agent whose subagent rows were verified (subagents.ts).
             if (pane.agent === "claude") {
@@ -251,6 +252,14 @@ export class ContextTracker {
     );
   }
 
+  private forget(paneId: string): void {
+    this.occupancy.delete(paneId);
+    this.subagents.delete(paneId);
+    this.work.delete(paneId);
+    this.said.delete(paneId);
+    this.models.delete(paneId);
+  }
+
   /**
    * Overlay the occupancy we hold in memory onto snapshot panes, so every pane screen and every home
    * tile can show the gauge — not just the ones backing a card (UI_AUDIT.md G3). A pane we have no
@@ -286,7 +295,7 @@ export class ContextTracker {
    * the folder" is a coin flip — and a coin flip here means reporting another session's context.
    * Everything degrades: no pid, no /proc, no birth times → the by-directory guess.
    */
-  private async resolveWithoutIntegration(paneId: string, cwd: string): Promise<string | null> {
+  private async resolveWithoutIntegration(paneId: string, cwd: string, agents: AgentView[]): Promise<string | null> {
     // The mechanism lives in transcript.ts, next to the two resolutions it picks between — the history
     // route needs the identical rule, and two copies of "which log is this pane's" is exactly the kind
     // of duplicate that drifts into showing two different conversations for one pane.
@@ -296,6 +305,7 @@ export class ContextTracker {
       startedAt: processStartedAt,
       paneId,
       cwd,
+      agents,
     });
   }
 

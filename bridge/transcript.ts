@@ -1089,6 +1089,9 @@ export async function confinedSessionPath(
  * Callers must have established that this agent writes a readable transcript at all — resolution is
  * by directory, so a pane running something else in a directory Claude once ran in would otherwise
  * resolve to Claude's log.
+ *
+ * With several live agents of one kind in the pane's directory nothing here can tell their logs apart,
+ * so the answer is null: showing another agent's gauge or words is worse than showing none.
  */
 export async function resolveWithoutSession(opts: {
   source: TranscriptSource;
@@ -1099,6 +1102,8 @@ export async function resolveWithoutSession(opts: {
   paneId: string;
   /** The pane's cwd, as the fallback when the process route can't answer. */
   cwd: string;
+  /** Every live agent pane, to see whether this one has its directory to itself. */
+  agents: readonly { paneId: string; agent: string; cwd: string }[];
   /**
    * The pane's terminal mirror, when the caller has one. Optional because not every caller is
    * holding it, and resolution must keep working without it — but supplying it is what makes the
@@ -1106,6 +1111,8 @@ export async function resolveWithoutSession(opts: {
    */
   paneText?: (paneId: string) => Promise<string | null>;
 }): Promise<string | null> {
+  const me = opts.agents.find((a) => a.paneId === opts.paneId);
+  if (me && opts.agents.some((a) => a.paneId !== me.paneId && a.agent === me.agent && a.cwd === me.cwd)) return null;
   try {
     const proc = await opts.paneProcess(opts.paneId);
     const startedAt = proc ? await opts.startedAt(proc.pid) : null;

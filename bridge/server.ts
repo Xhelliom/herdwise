@@ -1012,6 +1012,7 @@ async function resolvePanePage(
       startedAt: processStartedAt,
       paneId: pane.paneId,
       cwd: pane.cwd,
+      agents,
       // The mirror is ground truth — herdr returns it per PANE ID, so it can never be the wrong
       // conversation, which is the one thing the clock-based rules can get wrong. Only consulted
       // when several agents share a directory; this route is where being wrong is worst, since it
