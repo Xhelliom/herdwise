@@ -353,9 +353,15 @@ describe("StateEngine — session name enrichment", () => {
   function makeNameEngine() {
     const herdr = new NameHerdr();
     const engine = new StateEngine(herdr as unknown as Mux, 1500);
-    const poll = () => (engine as unknown as { poll(): Promise<void> }).poll();
+    const once = () => (engine as unknown as { poll(): Promise<void> }).poll();
+    // A poll, then its reads' answers, then the follow-up poll they ask for on a started engine.
+    const poll = async () => {
+      await once();
+      await Bun.sleep(0);
+      await once();
+    };
     const agent = (id: string) => engine.current().agents.find((a) => a.paneId === id)!;
-    return { herdr, engine, poll, agent };
+    return { herdr, engine, once, poll, agent };
   }
 
   test("threads a claude pane's /rename session name onto the view — claude-only", async () => {
@@ -411,6 +417,53 @@ describe("StateEngine — session name enrichment", () => {
     await poll();
     expect(agent("w1:p1").sessionName).toBe("safe"); // last-known kept
     expect(engine.current().bridge).toBe("connected"); // the poll itself still succeeded
+  });
+
+  test("a terminal that never answers holds back neither the snapshot nor the other panes' names", async () => {
+    const { herdr, engine, once, agent } = makeNameEngine();
+    let reads = 0;
+    let answer: (text: string) => void = () => {};
+    const read = herdr.readPane.bind(herdr);
+    herdr.readPane = (id: string) => {
+      if (id !== "w1:p1") return read(id);
+      reads++;
+      return new Promise((resolve) => (answer = (text) => resolve({ pane_id: id, text, truncated: false, revision: 0 })));
+    };
+    herdr.panes = [pane("w1:p1", "w1", "idle", "claude"), pane("w1:p2", "w1", "idle", "claude")];
+    herdr.texts.set("w1:p2", named("quick"));
+    await once(); // used to wait here for the 5 s RPC timeout
+    expect(engine.current().bridge).toBe("connected");
+    expect(engine.current().agents).toHaveLength(2);
+    await once();
+    expect(agent("w1:p2").sessionName).toBe("quick");
+    expect(reads).toBe(1); // still in flight: not asked again on every poll
+
+    // The answer arrives after the pane moved on: it describes a screen that is gone, so it is read again.
+    herdr.panes = [pane("w1:p1", "w1", "working", "claude"), pane("w1:p2", "w1", "idle", "claude")];
+    await once();
+    answer(named("stale"));
+    await Bun.sleep(0);
+    await once();
+    expect(agent("w1:p1").sessionName).toBeUndefined();
+    expect(reads).toBe(2);
+    answer(named("late"));
+    await Bun.sleep(0);
+    await once();
+    expect(agent("w1:p1").sessionName).toBe("late");
+  });
+
+  test("a name that lands after its poll asks for one follow-up poll", async () => {
+    const { herdr, engine, agent } = makeNameEngine();
+    let polls = 0;
+    const snapshot = herdr.sessionSnapshot.bind(herdr);
+    herdr.sessionSnapshot = () => (polls++, snapshot());
+    herdr.panes = [pane("w1:p1", "w1", "idle", "claude")];
+    herdr.texts.set("w1:p1", named("soon"));
+    engine.start();
+    await Bun.sleep(20);
+    engine.stop();
+    expect(agent("w1:p1").sessionName).toBe("soon");
+    expect(polls).toBe(2);
   });
 
   test("a poll with no status change reads no pane", async () => {

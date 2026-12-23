@@ -9,14 +9,16 @@
 // serves, and says nothing the project page already shows (PR, diff, files). A card with no step —
 // purely internal work — is simply absent.
 
+import { readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import type { BoardContext } from "./board-routes.ts";
 import { promptAndConfirm } from "./cards.ts";
+import { memoOn } from "./http-cache.ts";
 import { findOrchestrator } from "./orchestrator.ts";
 import { deliverablesRoot, listDeliverables, servedAs } from "./deliverables.ts";
 import { appliedTriages, foldTriage, handleTriageRoute, type EntryOut } from "./recette-triage.ts";
-import { CHECK_STATUSES, EVENT_WINDOW, type BoardEvent, type Card, type CardPatch, type CheckStatus, type ManualCheck } from "./db.ts";
+import { CHECK_STATUSES, type BoardEvent, type Card, type CardPatch, type CheckStatus, type ManualCheck } from "./db.ts";
 
 /** One line a person reads at a glance: verb + where + what to expect. */
 export const CHECK_TEXT_MAX = 100;
@@ -153,11 +155,50 @@ export function newestPrUrl(lists: readonly (readonly BoardEvent[])[]): string |
   return best?.url ?? null;
 }
 
-/** The lot a card is delivered with, read off the db: only a one-PR lot that cut its branch. */
-function lotOf(ctx: BoardContext, card: Card) {
-  const run = card.runId ? ctx.db.getRun(card.runId) : null;
-  if (run?.integration !== "lot" || !run.lotBranch) return null;
-  return { branch: run.lotBranch, members: ctx.db.runMembers(run.id).map((m) => ctx.db.listEvents(m.id, EVENT_WINDOW)) };
+/** The only events {@link deliveredAt} and {@link newestPrUrl} read. */
+const DELIVERY_EVENTS = ["card.status", "card.merged", "card.pr_merged", "card.lot_merged", "card.pr_opened", "card.pr_updated"];
+
+/**
+ * The delivered cards that carry a recette, with what the journal says of their delivery. Held until the
+ * db moves: any write — a verdict, a card, a merge — makes the next read rebuild it. What does not come
+ * from the db (the captures on disk, the clock behind `aside`) is read by the caller, every time.
+ */
+function deliveredCards(ctx: BoardContext, repo: string | null) {
+  return memoOn(ctx.db, `recette:${repo ?? ""}`, [ctx.db.revision()], () => {
+    const cards = ctx.db.listCards({ includeArchived: true });
+    const delivered = (c: Card) => c.status === "done" || c.status === "archived";
+    // A KO stays until the card that fixes it is delivered — then it is over too.
+    const fixed = new Set(cards.filter((c) => c.originCardId && delivered(c)).map((c) => c.originCardId));
+    // The newest card filed off each one (its correction): the page links it.
+    const fixOf = new Map<string, string>();
+    for (const c of [...cards].sort((a, b) => a.createdAt - b.createdAt)) if (c.originCardId) fixOf.set(c.originCardId, c.id);
+    const byRun = Map.groupBy(cards.filter((c) => c.runId), (c) => c.runId!);
+    // Each card's journal once, each lot once: a lot's cards all read the same members.
+    const once = <T>(read: (id: string) => T) => {
+      const seen = new Map<string, T>();
+      return (id: string): T => {
+        if (!seen.has(id)) seen.set(id, read(id));
+        return seen.get(id)!;
+      };
+    };
+    const eventsOf = once((id) => ctx.db.recentEventsOf(id, DELIVERY_EVENTS));
+    // The lot a card is delivered with: only a one-PR lot that cut its branch.
+    const lotOf = once((runId) => {
+      const run = ctx.db.getRun(runId);
+      if (run?.integration !== "lot" || !run.lotBranch) return null;
+      return { branch: run.lotBranch, members: (byRun.get(runId) ?? []).map((m) => eventsOf(m.id)) };
+    });
+    return cards
+      .filter((c) => delivered(c) && c.manualChecks.length > 0 && (!repo || c.repoPath === repo))
+      .map((c) => {
+        const events = eventsOf(c.id);
+        const lot = c.runId ? lotOf(c.runId) : null;
+        // Its own PR, else — a one-PR lot — the lot's, journaled on whichever member opened it.
+        const prUrl = newestPrUrl([events]) ?? (lot ? newestPrUrl(lot.members) : null);
+        return { card: c, at: deliveredAt(c, events, lot), state: recetteState(c), followUpDone: fixed.has(c.id), fixCardId: fixOf.get(c.id) ?? null, prUrl };
+      })
+      .filter((e): e is typeof e & { at: number } => e.at !== null);
+  });
 }
 
 /** `GET /api/recette` and `POST /api/cards/<id>/checks/<stepId>`, or null when `pathname` is neither. */
@@ -172,32 +213,17 @@ export async function handleRecetteRoute(pathname: string, req: Request, ctx: Bo
     const since = sinceRaw ? (/^\d+$/.test(sinceRaw) ? Number(sinceRaw) : Date.parse(sinceRaw)) : 0;
     if (Number.isNaN(since)) return ctx.text("since must be epoch ms or a date", 400);
     const all = q.get("all") === "1";
-    const cards = ctx.db.listCards({ includeArchived: true });
-    const delivered = (c: Card) => c.status === "done" || c.status === "archived";
-    // A KO stays until the card that fixes it is delivered — then it is over too.
-    const fixed = new Set(cards.filter((c) => c.originCardId && delivered(c)).map((c) => c.originCardId));
-    // The newest card filed off each one (its correction): the page links it.
-    const fixOf = new Map<string, string>();
-    for (const c of [...cards].sort((a, b) => a.createdAt - b.createdAt)) if (c.originCardId) fixOf.set(c.originCardId, c.id);
-    const candidates = cards
-      .filter((c) => delivered(c) && c.manualChecks.length > 0 && (!repo || c.repoPath === repo))
-      .map((c) => {
-        const events = ctx.db.listEvents(c.id, EVENT_WINDOW);
-        const lot = lotOf(ctx, c);
-        // Its own PR, else — a one-PR lot — the lot's, journaled on whichever member opened it.
-        const prUrl = newestPrUrl([events]) ?? (lot ? newestPrUrl(lot.members) : null);
-        const at = deliveredAt(c, events, lot);
-        const aside = at !== null && isAside(c, at, ctx.db.recetteAsideDaysOf(c.repoPath));
-        return { card: c, at, state: recetteState(c), aside, followUpDone: fixed.has(c.id), prUrl };
-      })
-      .filter((e): e is typeof e & { at: number } => e.at !== null);
-    const stateDir = ctx.cfg.stateDir;
+    const candidates = deliveredCards(ctx, repo);
+    const root = ctx.cfg.stateDir ? deliverablesRoot(ctx.cfg.stateDir) : null;
+    const stored = new Set(root ? await readdir(root).catch(() => [] as string[]) : []);
+    // The captures lead each entry: its image deliverables, read off disk (no store: none).
+    const shotsOf = await Promise.all(
+      candidates.map(async ({ card }) =>
+        root && stored.has(card.id) ? (await listDeliverables(join(root, card.id))).filter((d) => servedAs(d.name).kind === "image").map((d) => d.name) : [],
+      ),
+    );
     let entries: EntryOut[] = [];
-    for (const { card, at, state, aside, followUpDone, prUrl } of candidates) {
-      // The captures lead each entry: its image deliverables, read off disk (no store: none).
-      const shots = stateDir
-        ? (await listDeliverables(join(deliverablesRoot(stateDir), card.id))).filter((d) => servedAs(d.name).kind === "image").map((d) => d.name)
-        : [];
+    for (const [i, { card, at, state, followUpDone, fixCardId, prUrl }] of candidates.entries()) {
       entries.push({
         cardId: card.id,
         capability: card.capability ?? card.title,
@@ -209,11 +235,11 @@ export async function handleRecetteRoute(pathname: string, req: Request, ctx: Bo
         category: card.category,
         state,
         // Out of the active queue (the counter ignores it) but listed under « Mises de côté »; who and why ride along.
-        aside,
+        aside: isAside(card, at, ctx.db.recetteAsideDaysOf(card.repoPath)),
         asideBy: card.checkAside,
         followUpDone,
-        fixCardId: fixOf.get(card.id) ?? null,
-        shots,
+        fixCardId,
+        shots: shotsOf[i]!,
         deliveredAt: at,
         // The thread back to the delivery: project (only when the view spans repos), phase, lot, PR.
         project: !repo && card.repoPath ? basename(card.repoPath) : null,

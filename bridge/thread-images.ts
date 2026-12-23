@@ -1,16 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { extname, join } from "node:path";
 
 import type { BoardContext } from "./board-routes.ts";
 import { MAX_DELIVERABLE_BYTES, resolveDeliverable, serveDeliverable, servedAs } from "./deliverables.ts";
-import { knownRepoRoot } from "./docs.ts";
+import { boardRepoRoot } from "./docs.ts";
 import { blobBytes, blobOnRef, JOURNAL_REF, JOURNAL_REMOTE_REF } from "./git.ts";
 import { repoPathOf } from "./paths.ts";
 import { imageType } from "./profile.ts";
-import { listRepos, scanRootsFor } from "./repos.ts";
 
 // The images of a discussion, a card's thread or a project's: `<stateDir>/thread-images/<repo>/<sha256>.<ext>`.
 // Not `uploads/` (swept after 48 h): a thread is read again later. Named by content, so the same image is
@@ -99,8 +97,7 @@ export async function handleThreadImageRoute(pathname: string, req: Request, ctx
 
   const sent = q.get("name") ?? "";
   if (servedAs(sent).kind !== "image") return ctx.text("not an image: png, jpg, jpeg, gif or webp only", 415);
-  const known = await listRepos(ctx.db, ctx.engine.current(), scanRootsFor(ctx.cfg.boardRepoRoots, homedir(), existsSync));
-  if (!(await knownRepoRoot(repo, known.map((r) => r.path)))) return ctx.text("unknown repository: not one of the board's projects", 403);
+  if (!(await boardRepoRoot(repo, ctx))) return ctx.text("unknown repository: not one of the board's projects", 403);
   if (Number(req.headers.get("content-length") ?? 0) > MAX_DELIVERABLE_BYTES) return ctx.text("too large (25 MB max)", 413);
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (bytes.byteLength > MAX_DELIVERABLE_BYTES) return ctx.text("too large (25 MB max)", 413);
