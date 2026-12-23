@@ -17,6 +17,9 @@
 // under hc that says it held a conversation (its terminal keeps only the shell's argv), and a guess by
 // directory would resume someone else's: not handled.
 //
+// One conversation, one agent: none that a live agent holds or that this process already resumed in another
+// terminal, and no second orchestrator or chief beside a live one. A failed relaunch holds nothing.
+//
 // Which conversation is read off the session row or the transcript, which terminal was already tried
 // is in memory. A pass that resumed an agent journals one event, which the notifier puts in the bell
 // (board-notify.ts) — never on the phone. The event's `keys` are the persistent memo: a terminal is
@@ -31,8 +34,8 @@ import type { BoardDb, Card, CardSession } from "./db.ts";
 import { BILAN_REL_PATH } from "./lead.ts";
 import { ownerOf } from "./mux/composite.ts";
 import type { Mux } from "./mux/mux.ts";
-import { isOrchestratorAgent, orchestratorMarker, orchestratorModelArgs, orchestratorName } from "./orchestrator.ts";
-import { chiefAgentName, chiefMarker, chiefOfPane } from "./phase-chief.ts";
+import { findOrchestrator, isOrchestratorAgent, orchestratorMarker, orchestratorModelArgs, orchestratorName } from "./orchestrator.ts";
+import { chiefAgentName, chiefMarker, chiefOfPane, findChief } from "./phase-chief.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import type { TranscriptSource } from "./transcript.ts";
 import type { AgentView } from "./types.ts";
@@ -138,11 +141,15 @@ interface Lost {
   session: CardSession | null;
   /** No card (orchestrator, phase chief): its start prompt's opening words, which tell its log from its folder's others. */
   marker?: string;
+  /** The pane of the live agent already in this role (orchestrator, phase chief). */
+  holder?: string | null;
 }
 
 export class LostAgentResumer {
   /** `paneId|conversation` already classified by this process: never classified or relaunched twice. */
   private readonly seen = new Set<string>();
+  /** conversation → the terminal this process resumed it in. */
+  private readonly resumed = new Map<string, string>();
   private lastScan = 0;
   private busy = false;
 
@@ -173,7 +180,7 @@ export class LostAgentResumer {
     const resumedKeys: string[] = [];
     for (const pane of snap.shellPanes) {
       if (ownerOf(pane.paneId) !== "hc") continue;
-      const lost = this.identify(pane);
+      const lost = this.identify(pane, snap);
       if (!lost) continue;
       const found = await this.conversation(lost);
       if (!found) {
@@ -186,7 +193,15 @@ export class LostAgentResumer {
       this.seen.add(key);
       const input = { turn: found.turn, cardStatus: lost.card?.status ?? null, bilan: this.bilanSince(pane.cwd, lost.session?.startedAt ?? 0), now: this.now() };
       const verdict = classify(input);
-      if (verdict === "resume" && !(await this.relaunch(lost, found.sessionId))) continue;
+      if (verdict === "resume") {
+        const why = this.taken(snap, lost, found.sessionId);
+        if (why) {
+          console.log(`[resume-lost] ${pane.paneId} (${lost.name}) : laissé, ${why} [${found.sessionId}]`);
+          continue;
+        }
+        if (!(await this.relaunch(lost, found.sessionId))) continue;
+        this.resumed.set(found.sessionId, pane.paneId);
+      }
       const said = { resume: "repris", finished: "fini, laissé", asleep: "endormi, laissé" }[verdict];
       console.log(`[resume-lost] ${pane.paneId} (${lost.name}) : ${said} — ${verdictWhy(verdict, input)} [${found.sessionId}]`);
       out[verdict].push(lost.name);
@@ -194,6 +209,15 @@ export class LostAgentResumer {
     }
     this.announce(out.resume, resumedKeys);
     return out;
+  }
+
+  /** Why resuming here would make a second agent of this conversation or of this role; null when it would not. */
+  private taken(snap: EngineSnapshot, lost: Lost, sessionId: string): string | null {
+    const live = snap.agents.find((a) => a.agentSessionId === sessionId)?.paneId;
+    if (live) return `conversation déjà ouverte dans ${live}`;
+    const elsewhere = this.resumed.get(sessionId);
+    if (elsewhere) return `conversation déjà reprise dans ${elsewhere}`;
+    return lost.holder ? `rôle déjà tenu par ${lost.holder}` : null;
   }
 
   /** Journal the resumed terminals never announced before; `names` and `keys` run in parallel. */
@@ -206,7 +230,7 @@ export class LostAgentResumer {
   }
 
   /** A card's open session on this pane, the repo's orchestrator or an open phase's chief; null for any other shell. */
-  private identify(pane: AgentView): Lost | null {
+  private identify(pane: AgentView, snap: EngineSnapshot): Lost | null {
     const session = this.db.openSessionByPane(pane.paneId);
     if (session) {
       const card = this.db.getCard(session.cardId);
@@ -215,9 +239,9 @@ export class LostAgentResumer {
       return { pane, name: card.branch ?? card.title, card, session };
     }
     if (this.orchestratorKind !== "claude") return null;
-    if (isOrchestratorAgent(pane)) return { pane, name: orchestratorName(pane.cwd), card: null, session: null, marker: orchestratorMarker(pane.cwd) };
+    if (isOrchestratorAgent(pane)) return { pane, name: orchestratorName(pane.cwd), card: null, session: null, marker: orchestratorMarker(pane.cwd), holder: findOrchestrator(snap, pane.cwd) };
     const phase = chiefOfPane(this.db, pane)?.phase;
-    if (phase && phase.closedAt === null) return { pane, name: chiefAgentName(phase.id), card: null, session: null, marker: chiefMarker(phase.id) };
+    if (phase && phase.closedAt === null) return { pane, name: chiefAgentName(phase.id), card: null, session: null, marker: chiefMarker(phase.id), holder: findChief(snap, this.db, phase) };
     return null;
   }
 
