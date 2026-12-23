@@ -12,7 +12,7 @@
 // Each lost terminal gets one line in the bridge's journal (`[resume-lost] …`): what it was, the
 // verdict and why — or why nothing could be decided (no conversation found).
 //
-// Who: a card's open session whose pane is a shell, and a repo's orchestrator (found by its label). The
+// Who: a card's open session whose pane is a shell, a repo's orchestrator and an open phase's chief (found by their label). The
 // lead and the copilot relaunch themselves (copilot.ts `observe`). A free agent has nothing readable
 // under hc that says it held a conversation (its terminal keeps only the shell's argv), and a guess by
 // directory would resume someone else's: not handled.
@@ -32,6 +32,7 @@ import { BILAN_REL_PATH } from "./lead.ts";
 import { ownerOf } from "./mux/composite.ts";
 import type { Mux } from "./mux/mux.ts";
 import { isOrchestratorAgent, orchestratorMarker, orchestratorModelArgs, orchestratorName } from "./orchestrator.ts";
+import { chiefAgentName, chiefMarker, chiefOfPane } from "./phase-chief.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import type { TranscriptSource } from "./transcript.ts";
 import type { AgentView } from "./types.ts";
@@ -114,11 +115,11 @@ export function verdictWhy(v: ResumeVerdict, input: { turn: LastTurn; cardStatus
 }
 
 /**
- * The repo's last orchestrator conversation, when it should be picked up again: found by its start
- * prompt, and neither `/exit`ed nor asleep. Null otherwise. For a plain start (orchestrator.ts).
+ * The last conversation of an agent that shares the repo's folder (orchestrator, phase chief), when it
+ * should be picked up again: found by its start prompt's `marker`, and neither `/exit`ed nor asleep. Null otherwise. For a plain start.
  */
-export async function priorOrchestrator(source: TranscriptSource, repoPath: string, now = Date.now()): Promise<string | null> {
-  const path = await source.resolveByCwd(repoPath, orchestratorMarker(repoPath));
+export async function priorConversation(source: TranscriptSource, repoPath: string, marker: string, now = Date.now()): Promise<string | null> {
+  const path = await source.resolveByCwd(repoPath, marker);
   if (!path) return null;
   const turn = lastTurn((await source.load(path)).text);
   return turn && classify({ turn, cardStatus: null, bilan: false, now }) === "resume" ? basename(path, ".jsonl") : null;
@@ -135,6 +136,8 @@ interface Lost {
   name: string;
   card: Card | null;
   session: CardSession | null;
+  /** No card (orchestrator, phase chief): its start prompt's opening words, which tell its log from its folder's others. */
+  marker?: string;
 }
 
 export class LostAgentResumer {
@@ -202,7 +205,7 @@ export class LostAgentResumer {
     this.db.recordEvent(null, RESUMED_EVENT, { resume: fresh.map((f) => f.name), keys: fresh.map((f) => f.key), line: recapLine(fresh.length) });
   }
 
-  /** A card's open session on this pane, or the repo's orchestrator; null for any other shell. */
+  /** A card's open session on this pane, the repo's orchestrator or an open phase's chief; null for any other shell. */
   private identify(pane: AgentView): Lost | null {
     const session = this.db.openSessionByPane(pane.paneId);
     if (session) {
@@ -211,7 +214,10 @@ export class LostAgentResumer {
       if (!card || (session.agentKind ?? "claude") !== "claude" || this.now() - session.startedAt < LAUNCH_GRACE_MS) return null;
       return { pane, name: card.branch ?? card.title, card, session };
     }
-    if (isOrchestratorAgent(pane) && this.orchestratorKind === "claude") return { pane, name: orchestratorName(pane.cwd), card: null, session: null };
+    if (this.orchestratorKind !== "claude") return null;
+    if (isOrchestratorAgent(pane)) return { pane, name: orchestratorName(pane.cwd), card: null, session: null, marker: orchestratorMarker(pane.cwd) };
+    const phase = chiefOfPane(this.db, pane)?.phase;
+    if (phase && phase.closedAt === null) return { pane, name: chiefAgentName(phase.id), card: null, session: null, marker: chiefMarker(phase.id) };
     return null;
   }
 
@@ -219,8 +225,8 @@ export class LostAgentResumer {
   private async conversation(lost: Lost): Promise<{ sessionId: string; turn: LastTurn } | null> {
     const known = lost.session?.agentSessionId;
     // Without a recorded id, the newest log started in the pane's directory — a card's own worktree;
-    // for an orchestrator, sharing the repo with the operator's sessions, the newest opened by its start prompt.
-    const path = known ? await this.source.resolve(known) : await this.source.resolveByCwd(lost.pane.cwd, lost.card ? undefined : orchestratorMarker(lost.pane.cwd));
+    // for an orchestrator or a chief, sharing the repo with other sessions, the newest opened by its start prompt.
+    const path = known ? await this.source.resolve(known) : await this.source.resolveByCwd(lost.pane.cwd, lost.marker);
     if (!path) return null;
     const turn = lastTurn((await this.source.load(path)).text);
     if (!turn) return null;
@@ -242,7 +248,7 @@ export class LostAgentResumer {
   private async relaunch(lost: Lost, sessionId: string): Promise<boolean> {
     try {
       await launchAgent(this.herdr, lost.pane.paneId, "claude", agentNameFor(lost.name), this.wait, [
-        // An orchestrator (no card) keeps its model across a reboot.
+        // An orchestrator or a chief (no card) keeps its model across a reboot.
         ...(lost.card ? [] : orchestratorModelArgs(this.db, lost.pane.cwd, "claude", this.adapters)),
         "--resume",
         sessionId,

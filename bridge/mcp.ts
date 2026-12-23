@@ -34,7 +34,7 @@ const TEXT_EXT = new Set([".md", ".markdown", ".txt", ".csv", ".tsv", ".json", "
 const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 /** Past this an image comes back as metadata: a client refuses a picture this big anyway. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const threadText = (comments: Json[]) => comments.map((c) => `[${new Date(c.ts).toISOString()}] ${c.by ?? "?"} (${c.as}) : ${c.text}`).join("\n");
+const threadText = (comments: Json[]) => comments.map((c) => `[${new Date(c.ts).toISOString()}] ${c.by ?? "?"} (${c.chiefName ? `${c.chiefName}, chief of phase « ${c.chiefPhase} »` : c.as}) : ${c.text}`).join("\n");
 
 export function createMcp(env: McpEnv, fetchFn: typeof fetch = fetch) {
   const base = (env.HERDWISE_URL || `http://127.0.0.1:${env.HERDWISE_PORT || 8788}`).replace(/\/+$/, "");

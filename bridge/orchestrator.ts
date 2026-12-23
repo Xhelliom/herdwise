@@ -18,7 +18,7 @@ import type { Config } from "./config.ts";
 import { HC_SPACE } from "./mux/hc.ts";
 import { boardTab, type Mux } from "./mux/mux.ts";
 import { samePath } from "./paths.ts";
-import { priorOrchestrator } from "./resume-lost.ts";
+import { priorConversation } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { modelArgs } from "./templates.ts";
 import type { TranscriptSource } from "./transcript.ts";
@@ -222,7 +222,7 @@ async function doStart(deps: OrchestratorDeps, repoPath: string, ignore?: string
   // A folder Claude Code doesn't know asks "Do you trust this folder?" and herdr refuses the prompt past it.
   if (kind === "claude") trustFolder(repoPath);
   // A renewal (`ignore`) wants a fresh one; a plain start picks the last conversation back up.
-  const prior = ignore === undefined && kind === "claude" && transcripts ? await priorOrchestrator(transcripts, repoPath) : null;
+  const prior = ignore === undefined && kind === "claude" && transcripts ? await priorConversation(transcripts, repoPath, orchestratorMarker(repoPath)) : null;
   const args = modelArgs?.(repoPath, kind) ?? [];
   if (prior) {
     await launchAgent(herdr, paneId, kind, orchestratorName(repoPath), wait, [...args, "--resume", prior]);

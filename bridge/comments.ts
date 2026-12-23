@@ -6,6 +6,7 @@
 import type { BoardContext } from "./board-routes.ts";
 import { gitUserEmail } from "./git.ts";
 import { isOrchestratorAgent } from "./orchestrator.ts";
+import { chiefOfPane } from "./phase-chief.ts";
 import { writerOf } from "./held.ts";
 import { localPart, type PersonName } from "./people.ts";
 import { PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
@@ -30,6 +31,9 @@ export interface Comment {
   /** An `agent` comment: the card whose agent wrote it, by id and title — a card's own `@agent` never wakes itself (mention-wake.ts). */
   agentCard?: string;
   agentTitle?: string;
+  /** An `agent` comment by a phase's chief (phase-chief.ts): its first name and its phase's, as they were when it wrote. */
+  chiefName?: string;
+  chiefPhase?: string;
 }
 
 /** What a pane is, as an author (ADR 0010): the repo's orchestrator, else an agent — a pane the board does not know included. */
@@ -129,6 +133,8 @@ export function threadOf(events: { id: number; ts: number; payload: unknown }[])
         ...(p.scripted === true ? { scripted: true as const } : {}),
         ...(typeof p.agentCard === "string" ? { agentCard: p.agentCard } : {}),
         ...(typeof p.agentTitle === "string" ? { agentTitle: p.agentTitle } : {}),
+        ...(typeof p.chiefName === "string" ? { chiefName: p.chiefName } : {}),
+        ...(typeof p.chiefPhase === "string" ? { chiefPhase: p.chiefPhase } : {}),
       };
     })
     .filter((c): c is Comment => c !== null)
@@ -196,7 +202,9 @@ export async function handleCommentRoute(
   const mentions = [...new Set(mentionsOf(text).map((h) => resolveMention(h, names)))];
   const own = as === "agent" ? ctx.db.openSessionByPane(pane!)?.cardId : undefined;
   const ownCard = own ? ctx.db.getCard(own) : null;
-  const payload = { by: by || null, as, text, mentions, ...(scripted ? { scripted: true } : {}), ...(ownCard ? { agentCard: ownCard.id, agentTitle: ownCard.title } : {}) };
+  const writer = as === "agent" ? ctx.engine.current().agents.find((a) => a.paneId === pane) : undefined;
+  const chief = writer ? chiefOfPane(ctx.db, writer) : null;
+  const payload = { by: by || null, as, text, mentions, ...(scripted ? { scripted: true } : {}), ...(ownCard ? { agentCard: ownCard.id, agentTitle: ownCard.title } : {}), ...(chief ? { chiefName: chief.name, chiefPhase: chief.phase.name } : {}) };
   ctx.db.recordEvent(key, type, payload);
   const mine = ctx.db.listEventsOf(key, [type]).at(-1);
   return ctx.json({ comment: mine ? threadOf([mine])[0] : null, ...shared() }, 201);

@@ -5,10 +5,12 @@
 
 import type { BoardContext } from "./board-routes.ts";
 import { PANE_HEADER } from "./board-routes.ts";
-import type { Card, CardSession, Run } from "./db.ts";
+import type { Card, CardSession, Phase, Run } from "./db.ts";
 import { isOrchestratorAgent } from "./orchestrator.ts";
+import { chiefOfPane } from "./phase-chief.ts";
 import { isLeadPane } from "./run.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
+import type { AgentView } from "./types.ts";
 
 export const TIDY_ROUTE = "/api/tidy";
 const CLOSE_ROUTE = `${TIDY_ROUTE}/close`;
@@ -37,6 +39,8 @@ export interface TidyDeps {
   runFinished: (id: string) => boolean;
   /** The board's own panes (lead, copilot): never proposed. */
   isBoardPane: (paneId: string, workspaceLabel: string) => boolean;
+  /** The phase this pane is the chief of (phase-chief.ts): kept while it is open, proposed once validated. */
+  chiefPhase: (pane: AgentView) => Phase | null;
 }
 
 const filed = (c: Card | null): boolean => c?.status === "done" || c?.status === "archived";
@@ -48,6 +52,8 @@ export function tidyCandidates(snap: EngineSnapshot, deps: TidyDeps, idleMs: num
   for (const p of [...snap.agents, ...snap.shellPanes]) {
     if (p.status === "working" || p.status === "blocked") continue;
     if (isOrchestratorAgent(p) || deps.isBoardPane(p.paneId, p.workspaceLabel)) continue;
+    const phase = deps.chiefPhase(p);
+    if (phase && phase.closedAt === null) continue;
     // ponytail: a pane pinned by the operator is never proposed — no pin exists yet (card « Épingler des sessions »); exclude it here when it lands.
     const session = deps.sessionOfPane(p.paneId);
     const card = session ? deps.getCard(session.cardId) : null;
@@ -67,6 +73,9 @@ export function tidyCandidates(snap: EngineSnapshot, deps: TidyDeps, idleMs: num
     } else if (p.kind === "shell" || snap.shellPanes.includes(p)) {
       reason = "shell";
       since = null;
+    } else if (phase) {
+      reason = "agent-done";
+      since = phase.closedAt;
     } else if (p.status === "done") {
       reason = "agent-done";
     } else if (p.status === "idle" && p.statusSince !== undefined && now - p.statusSince >= idleMs) {
@@ -101,6 +110,7 @@ const depsOf = (ctx: BoardContext): TidyDeps => ({
   getRun: (id) => ctx.db.getRun(id),
   runFinished: (id) => ctx.db.runFinished(id),
   isBoardPane: (id, ws) => isLeadPane(id) || id === ctx.copilot.paneId || ws === ctx.cfg.boardCopilotWorkspace,
+  chiefPhase: (p) => chiefOfPane(ctx.db, p)?.phase ?? null,
 });
 
 /** `GET /api/tidy?idleHours=2` — the candidates; `POST /api/tidy/close` `{ paneIds, idleHours }` — close them. */

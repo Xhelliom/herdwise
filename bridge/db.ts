@@ -655,6 +655,13 @@ export const ROADMAP_MAX_DECISIONS = 300;
 
 /** The orchestrator's own note to its next self (ADR 0023): short, one per repo, last writer wins. */
 export const MEMORY_MAX_CHARS = 4_000;
+/** A phase's chief (ADR 0087): what lasts of it. Whether it lives is the snapshot's. */
+export interface PhaseChief {
+  phaseId: string;
+  name: string;
+  note: string;
+  updatedAt: number;
+}
 export interface OrchestratorMemory {
   repoPath: string;
   note: string;
@@ -1320,6 +1327,14 @@ CREATE TABLE IF NOT EXISTS roadmap (
 CREATE TABLE IF NOT EXISTS orchestrator_memory (
   repo_path  TEXT PRIMARY KEY,
   note       TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- ADR 0087. A phase's chief: the first name it keeps until the phase is validated, and its note. Local, never journaled.
+CREATE TABLE IF NOT EXISTS phase_chief (
+  phase_id   TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  note       TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL
 );
 
@@ -3072,6 +3087,7 @@ export class BoardDb {
     this.db.transaction(() => {
       this.db.query("UPDATE card SET phase_id = NULL WHERE phase_id = ?").run(id);
       this.db.query("UPDATE run SET phase_id = NULL WHERE phase_id = ?").run(id);
+      this.db.query("DELETE FROM phase_chief WHERE phase_id = ?").run(id);
       this.db.query("DELETE FROM phase WHERE id = ?").run(id);
     })();
     return true;
@@ -3250,6 +3266,29 @@ export class BoardDb {
       )
       .run(repoPath, note, this.now());
     return this.getMemory(repoPath)!;
+  }
+
+  // ── the phases' chiefs (ADR 0087) ────────────────────────────────────────────
+
+  listPhaseChiefs(): PhaseChief[] {
+    return this.db.query<PhaseChief, []>("SELECT phase_id AS phaseId, name, note, updated_at AS updatedAt FROM phase_chief").all();
+  }
+
+  getPhaseChief(phaseId: string): PhaseChief | null {
+    return this.db.query<PhaseChief, [string]>("SELECT phase_id AS phaseId, name, note, updated_at AS updatedAt FROM phase_chief WHERE phase_id = ?").get(phaseId);
+  }
+
+  /** Name the phase's chief; its note, if any, stays. */
+  setPhaseChiefName(phaseId: string, name: string): void {
+    this.db
+      .query("INSERT INTO phase_chief (phase_id, name, updated_at) VALUES (?, ?, ?) ON CONFLICT(phase_id) DO UPDATE SET name = excluded.name")
+      .run(phaseId, name, this.now());
+  }
+
+  /** Last writer wins. Null when the phase never had a chief. The caller bounds its length. */
+  putPhaseChiefNote(phaseId: string, note: string): PhaseChief | null {
+    this.db.query("UPDATE phase_chief SET note = ?, updated_at = ? WHERE phase_id = ?").run(note, this.now(), phaseId);
+    return this.getPhaseChief(phaseId);
   }
 
   // ── the orchestrator's autonomy (ADR 0030) ───────────────────────────────────
