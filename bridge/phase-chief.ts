@@ -1,6 +1,6 @@
 // A phase's chief — ADR 0087. One Claude agent that keeps its context on ONE phase, under the repo's
 // orchestrator: it cuts the phase into cards and planned lots, follows them, unblocks. It launches
-// nothing and has no right an ordinary agent pane lacks. Its first name and its note are durable (table
+// nothing (the routes refuse it) and has one right an ordinary agent pane lacks: waking the orchestrator again (mention-wake.ts). Its first name and its note are durable (table
 // `phase_chief`); whether it lives is read off the snapshot, by its pane's label.
 
 import type { AgentAdapter } from "./adapters.ts";
@@ -13,7 +13,7 @@ import { samePath } from "./paths.ts";
 import { priorConversation } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import type { TranscriptSource } from "./transcript.ts";
-import type { AgentView } from "./types.ts";
+import type { AgentStatus, AgentView } from "./types.ts";
 
 /** Chiefs alive at once in one repo. */
 export const MAX_CHIEFS = 3;
@@ -30,7 +30,7 @@ export const chiefMarker = (phaseId: string): string => `Tu es chef de phase (ph
 /** Herdr agent names are globally unique, hence the phase and not the first name alone. */
 export const chiefAgentName = (phaseId: string): string => agentNameFor(`chef-${phaseId.slice(0, 13)}`);
 
-type ChiefDb = Pick<BoardDb, "getPhase" | "getPhaseChief" | "listPhaseChiefs">;
+export type ChiefDb = Pick<BoardDb, "getPhase" | "getPhaseChief" | "listPhaseChiefs">;
 type Labelled = Pick<AgentView, "workspaceId" | "workspaceLabel" | "paneLabel" | "cwd">;
 
 const isChiefPane = (a: Labelled, c: PhaseChief, phase: Pick<Phase, "repoPath">) => spaceLabel(a) === chiefLabel(c.name, c.phaseId) && samePath(a.cwd, phase.repoPath);
@@ -44,6 +44,9 @@ export function chiefOfPane(db: ChiefDb, a: Labelled): { name: string; phase: Ph
   }
   return null;
 }
+
+/** The status the notifications hear: a chief reports to the orchestrator, so its end of turn is a mere `idle` — which still clears its question. */
+export const heardStatus = (db: ChiefDb, a: AgentView, to: AgentStatus): AgentStatus => (to === "done" && chiefOfPane(db, a) ? "idle" : to);
 
 /** Mark the panes that are a phase's chief with its first name and its phase's, for the lists that name agents. */
 export function withChiefs(panes: AgentView[], db: ChiefDb): AgentView[] {
@@ -88,7 +91,7 @@ export function chiefPrompt(phase: Pick<Phase, "id" | "name" | "goal" | "repoPat
     "",
     "Ce que tu ne fais pas :",
     "- coder, ni modifier un fichier du dépôt ;",
-    "- lancer un lot ou le reprendre, même si le bridge l'acceptait : tu dis qu'il est prêt ;",
+    "- lancer un lot ou le reprendre, le bridge te le refuse : tu dis qu'il est prêt ;",
     "- valider la phase, ni toucher aux autres phases.",
     "",
     `Tes retours, dans la discussion du projet (POST ${thread} {"text":"…"}), une à trois phrases, un seul fait par message,`,

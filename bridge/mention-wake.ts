@@ -13,11 +13,15 @@ import type { PersonName } from "./people.ts";
 import { promptAndConfirm } from "./cards.ts";
 import { PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
 import { findOrchestrator } from "./orchestrator.ts";
+import { samePath } from "./paths.ts";
+import { chiefOfPane, type ChiefDb } from "./phase-chief.ts";
 import { threadImageFiles, threadImagesIn } from "./thread-images.ts";
 
 export const MENTION_TOLD_EVENT = "card.mention_told";
 /** `@orchestrateur` in a project's thread: same marker, under `repo:<path>` — never journaled (no card behind the key). */
 export const PROJECT_MENTION_TOLD_EVENT = "project.mention_told";
+/** Agent-only notices in a row a live phase chief may still add to, with no person's message: what keeps it and the orchestrator from answering each other for ever. */
+export const MAX_CHIEF_WAKES = 10;
 const SCAN_MS = 5_000;
 const MAX_NOTICE_IMAGES = 5;
 
@@ -68,15 +72,16 @@ export function authorLabel(c: Comment, names: Record<string, PersonName> = {}):
  * The notice owed, or null. Anti-loop: an agent wakes an agent only by an explicit `@agent`, and two
  * agent-only notices in a row on one card need a person's comment between them — so two agents
  * mentioning each other stop after one round trip. Its own author is never woken: the orchestrator
- * by its `@orchestrateur`, the card's agent (`self`) by its `@agent`. Pure.
+ * by its `@orchestrateur`, the card's agent (`self`) by its `@agent`. `again`: a call that needs no
+ * person in between — a live phase chief's, bounded by its caller. Pure.
  */
-export function mentionDue(comments: Comment[], told: MentionTold | null, handle = "agent", names: Record<string, PersonName> = {}, self?: string): MentionDue | null {
+export function mentionDue(comments: Comment[], told: MentionTold | null, handle = "agent", names: Record<string, PersonName> = {}, self?: string, again: (c: Comment) => boolean = () => false): MentionDue | null {
   const fresh = comments.filter((c) => c.id > (told?.upTo ?? 0));
   const ownAuthor = (c: Comment) => (handle === "orchestrateur" ? c.as === "orchestrator" : !!self && c.as === "agent" && c.agentCard === self);
   const calls = fresh.filter((c) => !ownAuthor(c) && c.mentions.some((m) => m.toLowerCase() === handle));
   if (!calls.length) return null;
   const agentOnly = calls.every((c) => !byPerson(c));
-  if (agentOnly && told?.agentOnly && !fresh.some(byPerson)) return null;
+  if (agentOnly && told?.agentOnly && !fresh.some(byPerson) && !calls.some(again)) return null;
   const last = calls.reduce((a, b) => (b.id > a.id ? b : a));
   // An image may come in its own message, before the call: all of them — the last few, in a notice typed in a terminal.
   const images = [...new Set(fresh.flatMap((c) => threadImagesIn(c.text)))].slice(-MAX_NOTICE_IMAGES);
@@ -120,12 +125,17 @@ export function projectMentionNotice(repoPath: string, from: string, files: stri
   return `[fil projet] ${from} t'a mentionné — lis le fil : GET ${url} · réponds-y : POST ${url} -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…"}${imagesNote(files)}`;
 }
 
-/** `@orchestrateur` owed in the repo's project thread, out of the journal. */
-export function projectMentionOwed(db: Db, repoPath: string): MentionDue | null {
+/** `@orchestrateur` owed in the repo's project thread, out of the journal. `snap` says which phase chiefs live: they may call again (ADR 0087). */
+export function projectMentionOwed(db: Db & ChiefDb, repoPath: string, snap?: EngineSnapshot): MentionDue | null {
   const key = projectThreadKey(repoPath);
   const events = db.listEventsOf(key, [PROJECT_COMMENT_EVENT, PROJECT_MENTION_TOLD_EVENT]);
-  const told = events.filter((e) => e.type === PROJECT_MENTION_TOLD_EVENT).at(-1)?.payload as MentionTold | undefined;
-  return mentionDue(threadOf(events.filter((e) => e.type === PROJECT_COMMENT_EVENT)), told ?? null, "orchestrateur", namesOf(db, repoPath));
+  const tolds = events.filter((e) => e.type === PROJECT_MENTION_TOLD_EVENT).map((e) => e.payload as MentionTold);
+  const thread = threadOf(events.filter((e) => e.type === PROJECT_COMMENT_EVENT));
+  const lastPerson = Math.max(0, ...thread.filter(byPerson).map((c) => c.id));
+  const inARow = tolds.filter((t) => t.agentOnly && t.upTo > lastPerson).length;
+  const chiefs = inARow < MAX_CHIEF_WAKES ? (snap?.agents ?? []).flatMap((a) => chiefOfPane(db, a) ?? []).filter((c) => samePath(c.phase.repoPath, repoPath)) : [];
+  const again = (c: Comment) => c.as === "agent" && chiefs.some((k) => k.name === c.chiefName && k.phase.name === c.chiefPhase);
+  return mentionDue(thread, tolds.at(-1) ?? null, "orchestrateur", namesOf(db, repoPath), undefined, again);
 }
 
 export function recordProjectMentionTold(db: Db, repoPath: string, due: MentionDue): void {
@@ -168,7 +178,7 @@ export class MentionWaker {
       const key = projectThreadKey(repoPath);
       const paneId = findOrchestrator(snap, repoPath);
       if (!paneId || this.inFlight.has(key) || launching.has(key)) continue;
-      const due = projectMentionOwed(this.db, repoPath);
+      const due = projectMentionOwed(this.db, repoPath, snap);
       if (!due) continue;
       const status = snap.agents.find((a) => a.paneId === paneId)?.status;
       if (mentionDelivery({ open: true, held: false, status }) !== "send") continue;

@@ -393,7 +393,8 @@ curl -s "http://127.0.0.1:8788/api/project/comments?repo=/abs/path/to/repo"   # 
 
 `@orchestrateur` there wakes the repo's live orchestrator the same way as `@agent` on a card
 (`[fil projet] X t'a mentionné — lis le fil : GET …/project/comments?repo=…`), once it is at rest;
-with none running, the notice rides its next start's prompt. Same loop guard.
+with none running, the notice rides its next start's prompt. Same loop guard, except for a live phase chief of
+the repo: each of its calls wakes the orchestrator, up to 10 agent-only notices in a row without a person's message.
 
 ### Images in a thread
 
@@ -550,8 +551,10 @@ The project tab's **orchestrator** is this same skill running in a pane the user
 user's quota — and its pane id is what `$HERDR_PANE_ID` carries when it plans.
 
 A **phase chief** is an agent that keeps its context on ONE open phase, under the orchestrator (ADR 0087):
-it cuts the phase into cards and planned lots, follows and unblocks them. It does not code, launch or
-validate, and has no right an ordinary agent lacks. The user starts it, or the repo's orchestrator while
+it cuts the phase into cards and planned lots, follows and unblocks them. It does not code or validate, and
+launching or resuming a lot is refused to it (`403`), autonomy or objective included. Its `@orchestrateur`
+wakes the orchestrator every time (bounded, see the project's thread). Its ends of turn do not ring the
+user's phone; a question on its screen does. The user starts it, or the repo's orchestrator while
 autonomy is on (`403` for any other pane); one per phase, 3 alive at most per repo (`409`). It keeps its
 first name until the phase is validated, relaunches included, and reports “Fait”, “Bloqué” or “À décider”
 in the project's thread. The user talks to the orchestrator, not to it.
@@ -881,7 +884,9 @@ code.
   they are the user's, and refuse your `x-herdwise-pane` — with one exception (ADR 0030): if the user
   turned **autonomy** on for this repo (`GET /api/orchestrator/autonomy?repo=`; only the user can change
   it, the write refuses your pane header) the board's end-of-lot message tells you that you may launch
-  **one** planned lot with `POST /api/runs/<id>/launch`. Only then; a bound (lots chained, red gate/CI)
+  **one** planned lot with `POST /api/runs/<id>/launch`. “You” is **the repo's live orchestrator, alone**: a
+  phase chief, a card's agent or any other pane gets a `403`, here, when idle and under an objective —
+  tell the orchestrator the lot is ready. Only then; a bound (lots chained, red gate/CI)
   withdraws it and you launch nothing. And if the user also turned on `startWhenIdle` (same route;
   ADR 0047), you may launch a planned lot whenever **fewer than `maxLots` lots of this repo are open** —
   the bridge checks at your request, counts it in the chain and refuses past the same bounds. `POST

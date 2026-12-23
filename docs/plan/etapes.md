@@ -874,9 +874,9 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   - [x] Un chef n’est jamais pris pour l’orchestrateur, ni l’inverse (testé)
   - [x] ADR écrit, routes documentées dans la skill, fragment changes/ en bump minor
 
-### Lot — Chefs · verrou et alertes (planned, one at a time)
+### Lot — Chefs · verrou et alertes (launched, one at a time)
 
-- **Chef de phase : un vrai verrou sur les lancements, et des alertes qui vont au bon endroit** — backlog
+- **Chef de phase : un vrai verrou sur les lancements, et des alertes qui vont au bon endroit** — done
 
   Trois points relevés en livrant le chef de phase (`bridge/phase-chief.ts`, ADR 0087), à régler avant qu'il serve pour de vrai.
   
@@ -886,10 +886,10 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   
   Mettre à jour l'ADR 0087 (la consigne devient un verrou) et `skills/herdwise/SKILL.md`.
 
-  - [ ] Un chef ou un agent de carte qui lance ou reprend un lot reçoit 403, autonomie ou objectif actif compris ; l’orchestrateur et l’opérateur gardent leurs droits (testé)
-  - [ ] Deux « bloqué » de suite d’un chef réveillent chacun l’orchestrateur, sans boucle sans fin possible (testé)
-  - [ ] La fin de tour d’un chef ne notifie pas le téléphone ; un chef bloqué à l’écran, si (testé)
-  - [ ] ADR 0087 et skill à jour, fragment changes/ en bump patch
+  - [x] Un chef ou un agent de carte qui lance ou reprend un lot reçoit 403, autonomie ou objectif actif compris ; l’orchestrateur et l’opérateur gardent leurs droits (testé)
+  - [x] Deux « bloqué » de suite d’un chef réveillent chacun l’orchestrateur, sans boucle sans fin possible (testé)
+  - [x] La fin de tour d’un chef ne notifie pas le téléphone ; un chef bloqué à l’écran, si (testé)
+  - [x] ADR 0087 et skill à jour, fragment changes/ en bump patch
 
 ### Not in a lot
 
