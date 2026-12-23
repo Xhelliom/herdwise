@@ -21,6 +21,7 @@ function world() {
     getRun: (id) => db.getRun(id),
     runFinished: (id) => db.runFinished(id),
     isBoardPane: (id) => id === "lead",
+    chiefPhase: () => null,
   };
   return { db, deps };
 }

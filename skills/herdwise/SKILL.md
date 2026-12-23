@@ -361,7 +361,7 @@ curl -s -X POST http://127.0.0.1:8788/api/cards/<id>/comments -H 'content-type: 
 curl -s http://127.0.0.1:8788/api/cards/<id>/comments   # {comments:[{id, ts, by, as, text, mentions}]}, oldest first
 ```
 
-`as` is `person`, `agent` or `orchestrator`. 4000 characters max; an empty text is a 400.
+`as` is `person`, `agent` or `orchestrator`. A phase chief is an `agent` with `chiefName` and `chiefPhase`. 4000 characters max; an empty text is a 400.
 On a shared repo both GET and POST also return `sync: {syncedAt, retrying, pending}` — the last fetch
 or push that got through (epoch ms, `null` before the first), whether the last one failed (the next
 sync retries), and the `ts` of the thread's lines not pushed yet. Absent on an unshared repo. The
@@ -548,6 +548,23 @@ The project tab's **orchestrator** is this same skill running in a pane the user
 (`POST /api/orchestrator {"repoPath"}` from the tab's "Start the orchestrator"; `GET
 /api/orchestrator?repo=` says whether it lives). You do not start it yourself — it spends the
 user's quota — and its pane id is what `$HERDR_PANE_ID` carries when it plans.
+
+A **phase chief** is an agent that keeps its context on ONE open phase, under the orchestrator (ADR 0087):
+it cuts the phase into cards and planned lots, follows and unblocks them. It does not code, launch or
+validate, and has no right an ordinary agent lacks. The user starts it, or the repo's orchestrator while
+autonomy is on (`403` for any other pane); one per phase, 3 alive at most per repo (`409`). It keeps its
+first name until the phase is validated, relaunches included, and reports “Fait”, “Bloqué” or “À décider”
+in the project's thread. The user talks to the orchestrator, not to it.
+
+```bash
+B=http://127.0.0.1:8788; H=(-H 'content-type: application/json' -H "x-herdwise-pane: ${HERDR_PANE_ID:-$HC_TERMINAL_ID}")
+curl -s -X POST "$B/api/phases/<id>/chief" "${H[@]}"          # start it, or find it: {ok, paneId, name, started}
+curl -s "$B/api/phases/<id>/chief/memory"                     # {memory: {phaseId, name, note, updatedAt} | null}
+curl -s -X PUT "$B/api/phases/<id>/chief/memory" "${H[@]}" -d '{"note":"…"}'   # its chief only, 4000 characters max; read back at its start
+```
+
+`GET /api/phases` gives each phase its `chief`: `{name, paneId, alive}`, or null if it never had one
+(`alive: null` = the herd can't be read right now).
 
 The **help agent** (“Help”) is the other agent the user starts: `POST /api/help` (refused to an agent
 pane) from the header's “⋯” or the top of Settings; `GET /api/help` says whether it lives. It answers
@@ -822,7 +839,7 @@ without a key, 502 when OpenAI fails); `POST /api/voice/session` `{repo, sdp}` (
 WebRTC offer to `/v1/live/sessions` with the OpenAI key and returns `{sdp, call}` (503 without a key —
 it never leaves the bridge; 429 once the day's cap of call minutes is spent); the session goes on
 standby after 20 s of silence, and the bridge hangs it up after 5 min of standby or at the cap;
-`POST /api/voice/hangup` `{call}` ends one; `POST /api/voice/ask` `{repo | pane, text, talk?, confirm?, ending?, answer?}` (`confirm`: the phone's yes to « Je raccroche ? »; `ending`: the phone asks whether these words end the call; both type nothing. `answer`: the words said since that question) types the `[vocal]` line (409 without an orchestrator, or for a
+`POST /api/voice/hangup` `{call}` ends one; `POST /api/voice/ask` `{repo | pane, text, talk?, confirm?, ending?, answer?}` (`confirm`: the phone's yes to the voice's hang-up question, types nothing; `ending`: the phone asks whether these words end the call; a goodbye is never typed, what comes before it may be. `answer`: the words said since that question) types the `[vocal]` line (409 without an orchestrator, or for a
 gone or blocked agent; answers `waiting` while a reply is owed, and a bare nudge — « et alors ? » — is then not retyped), unless the request is about the voice itself (its personality, its memory): then the bridge files it and answers `{say, thinking}`, and you hear nothing of it;
 `GET /api/voice/persona` → `{persona: {name, speech, answers, more}, memory, drawers: [{name, text}], limits}` — who the voice is and what it
 remembers, for the whole install; `POST` takes `{persona? | null, memory?, drawer?: {name, text}}` (empty text deletes the drawer; 400 past a cap:

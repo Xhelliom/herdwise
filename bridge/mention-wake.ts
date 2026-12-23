@@ -59,6 +59,7 @@ const byPerson = (c: Comment) => c.as === "person" && !c.scripted;
 /** Who wrote it, as the notice says: a person by profile name, else the orchestrator or the card's agent. */
 export function authorLabel(c: Comment, names: Record<string, PersonName> = {}): string {
   if (c.as === "orchestrator") return "l'orchestrateur";
+  if (c.chiefName) return `${c.chiefName}, chef de la phase « ${c.chiefPhase} »`;
   if (c.as === "agent") return c.agentTitle ? `l'agent de « ${c.agentTitle} »` : "un agent";
   return c.by ? (names[c.by]?.name ?? c.by) : "quelqu'un";
 }

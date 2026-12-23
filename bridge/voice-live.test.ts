@@ -357,7 +357,7 @@ describe("the app's language", () => {
     expect(typed).toEqual([]);
     writeFileSync(keyFile, JSON.stringify({ key: "sk-test-12345" }));
     globalThis.fetch = (async () => Response.json({ choices: [{ message: { tool_calls: [{ id: "1", function: { name: "hang_up", arguments: "{}" } }] } }] })) as never;
-    expect(await ask({ text: "okay, hang up", ending: true })).toMatchObject({ confirm: true, say: expect.stringContaining("should I hang up anyway?") });
+    expect(await ask({ text: "I think we are done", ending: true })).toMatchObject({ confirm: true, say: expect.stringContaining("hang up anyway") });
     expect((await ask({ text: "yeah, go ahead please", confirm: true })).hangup).toBe(true);
   });
 

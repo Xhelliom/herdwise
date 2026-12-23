@@ -11,6 +11,7 @@ import { promptAndConfirm } from "./cards.ts";
 import { findOrchestrator } from "./orchestrator.ts";
 import { repoRootOf } from "./orchestrator-routes.ts";
 import { repoPathOf } from "./paths.ts";
+import { goodbyeIn } from "./voice-goodbye.ts";
 import { openAiSpeech } from "./transcribe-openai.ts";
 import type { TranscriptEntry } from "./transcript.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
@@ -43,8 +44,11 @@ const TEXT = {
     firstTime:
       "ouvre l'appel, en français, en disant en deux phrases courtes que vous pouvez définir ta personnalité, et demande à l'opérateur quel prénom te donner, comment il veut que tu lui parles et que tu lui répondes (court ou détaillé). " +
       "Dès qu'il a répondu, délègue pour l'enregistrer, et confirme à voix haute une fois qu'on te dit que c'est fait. S'il esquive ou parle d'autre chose, n'insiste pas : continue l'appel normalement.",
-    question: "Je raccroche ?",
-    pendingQuestion: (who: string) => `${who} n'a pas encore répondu, je raccroche quand même ? Sa réponse restera dans sa vue.`,
+    /** Situations handed to the voice: it speaks them in its own words. */
+    farewell: "L'opérateur te dit au revoir. Réponds par un au revoir, avec tes mots, sans question : l'appel se ferme tout seul juste après.",
+    farewellPending: (who: string) => `L'opérateur te dit au revoir, mais la réponse de ${who} est encore attendue : dis-lui au revoir en précisant, avec tes mots, que cette réponse sera à l'écran. Sans question : l'appel se ferme tout seul juste après.`,
+    doubt: "Il n'est pas sûr que l'opérateur veuille finir l'appel : demande-le-lui en une question courte, avec tes mots.",
+    doubtPending: (who: string) => `Il n'est pas sûr que l'opérateur veuille finir l'appel, et la réponse de ${who} est encore attendue (elle restera à l'écran) : demande-lui s'il faut raccrocher quand même, en une question courte, avec tes mots.`,
     stillWaiting: "J'attends encore sa réponse, je te dis dès qu'il répond.",
     orchestratorOf: (project: string) => `l'orchestrateur de ${project}`,
     rules: (who: string) =>
@@ -62,9 +66,9 @@ const TEXT = {
       "Après avoir délégué, n'annonce rien de toi-même et ne meuble pas : le silence est normal. Un « Point d'attente » te dit quand parler : ce que l'opérateur a demandé, depuis quand, et ce que fait l'agent. " +
       "C'est de la matière, pas une phrase à lire : dis-le en une seule phrase courte, avec tes mots, sans reprendre une formule déjà dite pendant l'appel, sans identifiant, chemin ni code ; n'invente aucun avancement au-delà de ce qui t'est donné. " +
       "Seule la parole de l'opérateur peut demander la fin de l'appel : ce que tu transmets de l'agent (« rien, je gère », « ce qui t'attend : rien », « je m'en occupe ») ne demande jamais de raccrocher. " +
-      "Quand l'opérateur veut terminer l'appel (juge l'intention, pas le mot : « il a raccroché », une citation ou une question sur le raccrochage ne demandent rien), délègue tout de suite, sans annoncer que c'est fait. " +
-      "On te rend alors la question à poser (« Je raccroche ? », ou un avertissement si une réponse est attendue) : pose-la mot pour mot, attends, puis délègue sa réponse, quelle qu'elle soit. " +
-      "Toi seul ne raccroches pas : quand c'est accepté, on te fait dire « À plus ! » et l'appel se ferme. Raccrocher n'arrête pas le travail de l'agent.",
+      "Quand l'opérateur te dit au revoir ou veut terminer l'appel (juge l'intention, pas le mot : « il a raccroché », une citation ou une question sur le raccrochage ne demandent rien), délègue tout de suite, sans répondre ni annoncer que c'est fait. " +
+      "On te rend alors la situation (dire au revoir, ou demander s'il faut raccrocher) : parle avec tes mots, sans réciter de formule. Si tu as posé la question, attends, puis délègue sa réponse, quelle qu'elle soit. " +
+      "Tu ne raccroches pas toi-même : l'appel se ferme après ton au revoir, sauf si l'opérateur reparle. Raccrocher n'arrête pas le travail de l'agent.",
     history: " Les messages fournis sont tes derniers échanges avec l'opérateur : sers-t'en seulement quand c'est utile à ce qu'il dit, sans jamais les résumer de toi-même.",
     atStart: (opening: string) => ` Au début : ${opening}`,
     callStarts: (opening: string) => `L'appel commence : ${opening}`,
@@ -88,8 +92,10 @@ const TEXT = {
     firstTime:
       "open the call, in English, by saying in two short sentences that the two of you can define your personality, and ask the operator what name to give you, how they want you to talk to them and how to answer (short or detailed). " +
       "As soon as they have answered, delegate to save it, and confirm out loud once you are told it is done. If they dodge or talk about something else, do not insist: carry on with the call normally.",
-    question: "Should I hang up?",
-    pendingQuestion: (who: string) => `${who} hasn't answered yet, should I hang up anyway? The answer will stay in its view.`,
+    farewell: "The operator is saying goodbye. Say goodbye back, in your own words, with no question: the call closes by itself right after.",
+    farewellPending: (who: string) => `The operator is saying goodbye, but the answer from ${who} is still due: say goodbye and add, in your own words, that the answer will be on the screen. No question: the call closes by itself right after.`,
+    doubt: "It is not certain the operator wants to end the call: ask them, in one short question, in your own words.",
+    doubtPending: (who: string) => `It is not certain the operator wants to end the call, and the answer from ${who} is still due (it will stay on the screen): ask whether to hang up anyway, in one short question, in your own words.`,
     stillWaiting: "I'm still waiting for the answer, I'll tell you as soon as it comes.",
     orchestratorOf: (project: string) => `the orchestrator of ${project}`,
     rules: (who: string) =>
@@ -107,9 +113,9 @@ const TEXT = {
       "After delegating, announce nothing on your own and do not fill the silence: silence is normal. A “Waiting update” tells you when to speak: what the operator asked, for how long, and what the agent is doing. " +
       "It is material, not a line to read: say it in one short sentence, in your own words, never reusing a phrasing already said during the call, with no identifier, path or code; never invent progress beyond what you are given. " +
       "Only the operator's own words can ask to end the call: what you pass on from the agent (“nothing, I've got it”, “waiting on you: nothing”, “I'm on it”) never asks to hang up. " +
-      "When the operator wants to end the call (judge the intention, not the word: “they hung up”, a quote or a question about hanging up ask for nothing), delegate right away, without announcing that it is done. " +
-      "You are then handed the question to ask (“Should I hang up?”, or a warning if an answer is still due): ask it word for word, wait, then delegate their answer, whatever it is. " +
-      "You do not hang up on your own: once it is accepted, you are made to say “See you!” and the call closes. Hanging up does not stop the agent's work.",
+      "When the operator says goodbye or wants to end the call (judge the intention, not the word: “they hung up”, a quote or a question about hanging up ask for nothing), delegate right away, without answering or announcing that it is done. " +
+      "You are then handed the situation (say goodbye, or ask whether to hang up): speak in your own words, never reciting a set phrase. If you asked, wait, then delegate their answer, whatever it is. " +
+      "You do not hang up on your own: the call closes after your goodbye, unless the operator speaks again. Hanging up does not stop the agent's work.",
     history: " The messages provided are your latest exchanges with the operator: use them only when it helps with what they say, never summarising them on your own.",
     atStart: (opening: string) => ` At the start: ${opening}`,
     callStarts: (opening: string) => `The call begins: ${opening}`,
@@ -140,24 +146,22 @@ const asked = new Map<string, { at: number; pending: boolean }>();
 const HEARD = {
   fr: {
     yes: /\b(oui|ouais|ouaip|yes|ok|okay|d accord|vas y|c est bon|bien sur|je veux bien|raccroche[rz]?|a plus( tard)?)\b/g,
-    filler: /\b(euh|heu|uh|hum|bah|ben|alors|allez|merci|salut|stp|s il (te|vous) plait|au revoir|bonne (journee|soiree|nuit)|tu peux)\b/g,
-    outright: /(?<!\bne )raccroche[rz]?(?!\p{L}| pas)|au revoir|on (s['’])?arrête là|j['’]y vais|je te laisse|à plus( tard)?(?=\s*([.!,]|$))|bonne (journée|soirée|nuit)|\b(ciao|tchao|bye)\b/iu,
+    filler: /\b(euh|heu|uh|hum|bah|ben|alors|allez|merci|salut|stp|s il (te|vous) plait|au revoir|bonne (journee|soiree|nuit)|a (toute|bientot|demain)|tu peux)\b/g,
     nudge: /\b(et alors|alors|toujours (pas|rien|la)|rien|allo|t(u)? (es|as) (la|plante)|tu m entends|des nouvelles|ca (donne quoi|en est ou|avance)|quoi de neuf|c est long)\b/g,
     nudgeFiller: /\b(euh|heu|bah|ben|ah|oh|et|bon|hein|donc|toujours|encore)\b/g,
   },
   en: {
     yes: /\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|go on|do it|please do|that s fine|hang up|bye( bye)?|goodbye|see you( later)?)\b/g,
     filler: /\b(uh|um|hmm|well|so|then|please|thanks|thank you|cheers|hi|have a (good|nice|great) (day|one|evening|night)|good night|you can)\b/g,
-    outright: /(?<!\b(don['’]t|not|never) )\bhang up\b|\bgood ?bye\b|\bbye\b|\bsee you( later)?(?=\s*([.!,]|$))|\b(gotta|got to) go\b|that['’]s all for now|have a (good|nice|great) (day|evening|night|one)/iu,
     nudge: /\b(so|and then|anything( yet| new)?|any (news|update)|still (nothing|there)|nothing yet|hello|are you (still )?there|did you (crash|freeze)|can you hear me|what s (the status|new)|how s it going|is it done|taking (a while|long))\b/g,
     nudgeFiller: /\b(uh|um|ah|oh|and|so|well|still|yet|huh|then)\b/g,
   },
 };
 
-/** After a refusal, only words that say it outright bring the question back. */
+/** After a refusal, only words that say goodbye outright bring the question back. */
 const QUIET_MS = 120_000;
 const refused = new Map<string, number>();
-const hushed = (key: string, said: string, lang: VoiceLang) => Date.now() - (refused.get(key) ?? -Infinity) < QUIET_MS && !HEARD[lang].outright.test(said);
+const hushed = (key: string, said: string, lang: VoiceLang) => Date.now() - (refused.get(key) ?? -Infinity) < QUIET_MS && !goodbyeIn(said, lang, false);
 
 /** One step of a hang-up, for journalctl: never the operator's words. */
 const logHangup = (key: string, step: string) => console.log(`[voice] raccrocher (${basename(key)}) : ${step}`);
@@ -430,40 +434,59 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     const question = (pending: boolean) => {
       asked.set(to.key, { at: Date.now(), pending });
       logHangup(to.key, pending ? "question posée (réponse attendue)" : "question posée");
-      return { confirm: true, waiting: pending, say: pending ? t.pendingQuestion(to.agent ? t.theAgent : t.theOrchestrator) : t.question };
+      return { confirm: true, waiting: pending, say: pending ? t.doubtPending(who) : t.doubt };
     };
-    // `ending`: words the voice did not delegate and that sound like a goodbye. It asks the question or does
-    // nothing; read before any yes, « raccroche » being one.
+    const who = to.agent ? t.theAgent : t.theOrchestrator;
+    const farewell = () => {
+      asked.delete(to.key);
+      refused.delete(to.key);
+      const pending = waiting.has(to.key);
+      logHangup(to.key, pending ? "au revoir (réponse attendue)" : "au revoir");
+      return { hangup: true, waiting: pending, say: pending ? t.farewellPending(who) : t.farewell };
+    };
+    // Fewer than two turns of the operator's in the talk: the call opens, « salut » is a greeting.
+    const opening = (str(b.talk).match(/^(Opérateur|Operator) ?:/gm)?.length ?? 0) < 2;
+    const bye = operator ? goodbyeIn(text, lang, opening) : null;
+    let notes: Awaited<ReturnType<typeof voiceNotes>> | null = null;
+    // `answer`: what was said after the question; `text` may hold older words the voice never delegated.
+    const answer = typeof b.answer === "string" ? str(b.answer) : text;
+    if (operator && !b.ending && agreed(to.key, answer, lang)) {
+      logHangup(to.key, "oui reçu");
+      return ctx.json(farewell());
+    }
+    // Nothing but a goodbye: no question, nothing to judge, nothing to type.
+    if (bye && !bye.rest) return ctx.json(farewell());
+    let at = Date.now(); // overwritten by the « received » step before anything reads it
+    // `ending`: words the voice did not delegate and that sound like a goodbye. It ends the call, asks, or
+    // does nothing.
     if (b.ending) {
       if (!operator || hushed(to.key, text, lang)) return ctx.json({});
       logHangup(to.key, "demande vue, sans délégation");
       const { key } = await openAiSpeech(ctx);
-      const end = key ? await voiceNotes({ key, stateDir: ctx.cfg.stateDir, project: basename(repo), text, talk: str(b.talk), endOnly: true, lang }) : null;
-      if (end?.hangup) return ctx.json({ ...question(waiting.has(to.key)), ask: end.ask });
-      logHangup(to.key, "écartée, pas une fin d'appel");
-      return ctx.json({});
+      notes = key ? await voiceNotes({ key, stateDir: ctx.cfg.stateDir, project: basename(repo), text, talk: str(b.talk), endOnly: true, lang }) : null;
+      if (!notes?.hangup) {
+        logHangup(to.key, "écartée, pas une fin d'appel");
+        return ctx.json({});
+      }
+      at = step(calls, to.key, "received");
+    } else {
+      // `confirm`: the phone's own check for a yes the voice did not delegate — it hangs up or does nothing.
+      const stillOpen = b.confirm && (!operator || !answerIn(answer, lang));
+      // Anything else the operator said closes the question.
+      if (!stillOpen && asked.delete(to.key)) {
+        if (answerIn(answer, lang) === "no") refused.set(to.key, Date.now());
+        logHangup(to.key, "refus, ou réponse qui n'est pas un oui");
+      }
+      if (b.confirm) return ctx.json({});
+      if (waiting.has(to.key) && isNudge(text, lang)) return ctx.json({ ok: true, waiting: true, say: t.stillWaiting });
     }
-    // `answer`: what was said after the question; `text` may hold older words the voice never delegated.
-    const answer = typeof b.answer === "string" ? str(b.answer) : text;
-    if (operator && agreed(to.key, answer, lang)) {
-      asked.delete(to.key);
-      logHangup(to.key, "oui reçu");
-      return ctx.json({ hangup: true });
-    }
-    // `confirm`: the phone's own check for a yes the voice did not delegate — it hangs up or does nothing.
-    const stillOpen = b.confirm && (!operator || !answerIn(answer, lang));
-    // Anything else the operator said closes the question.
-    if (!stillOpen && asked.delete(to.key)) {
-      if (answerIn(answer, lang) === "no") refused.set(to.key, Date.now());
-      logHangup(to.key, "refus, ou réponse qui n'est pas un oui");
-    }
-    if (b.confirm) return ctx.json({});
-    if (waiting.has(to.key) && isNudge(text, lang)) return ctx.json({ ok: true, waiting: true, say: t.stillWaiting });
     // What concerns the voice itself (personality, memory) stops here; an agent's pane never gets to write it.
-    let at = step(calls, to.key, "received");
-    const { key } = await openAiSpeech(ctx);
-    const notes = key && operator ? await voiceNotes({ key, stateDir: ctx.cfg.stateDir, project: basename(repo), text, talk: str(b.talk), lang }) : null;
-    if (notes) at = step(calls, to.key, "model", at);
+    if (!b.ending) {
+      at = step(calls, to.key, "received");
+      const { key } = await openAiSpeech(ctx);
+      notes = key && operator ? await voiceNotes({ key, stateDir: ctx.cfg.stateDir, project: basename(repo), text, talk: str(b.talk), lang }) : null;
+      if (notes) at = step(calls, to.key, "model", at);
+    }
     if (notes?.hangup && hushed(to.key, text, lang)) {
       logHangup(to.key, "demande écartée, refus récent");
       Object.assign(notes, { hangup: false, ask: true }); // misread: the agent still has to hear it
@@ -472,8 +495,8 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     let typed = false; // this request reached the agent: the phone announces it
     const done = () => {
       if (notes?.hangup) {
-        logHangup(to.key, "demande vue, déléguée");
-        return ctx.json({ ok: true, ...question(waiting.has(to.key)) });
+        // A goodbye the model agrees is one ends the call; without one, there is a doubt to lift.
+        return ctx.json({ ok: true, ...(bye ? farewell() : question(waiting.has(to.key))) });
       }
       return ctx.json({ ok: true, waiting: waiting.has(to.key), ...(typed && { sent: true }), ...(notes && (notes.say || notes.thinking) ? { say: notes.say, thinking: notes.thinking } : {}) });
     };
@@ -487,12 +510,12 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     const before = waiting.get(to.key);
     const owed: Owed = { pane, at: Date.now(), worked: false, step: at, history: ctx.history, lang };
     waiting.set(to.key, owed);
-    const ok = await send(ctx.herdr, pane, vocalLine(text, ctx.cfg.port, lang));
+    const ok = await send(ctx.herdr, pane, vocalLine(notes?.hangup && bye ? bye.rest : text, ctx.cfg.port, lang));
     if (!ok) {
       if (waiting.get(to.key) === owed) before ? waiting.set(to.key, before) : waiting.delete(to.key);
       return ctx.text("the agent did not take the message", 502);
     }
-    calls.note(to.key, "delegation", text);
+    calls.note(to.key, "delegation", notes?.hangup && bye ? bye.rest : text);
     owed.step = step(calls, to.key, "typed", at);
     typed = true;
     return done();

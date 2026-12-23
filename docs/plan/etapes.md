@@ -835,7 +835,7 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
 
 ### Lot — Chefs · un chef sur une phase (launched, one at a time)
 
-- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — backlog
+- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — working
   - after: Chef de phase : le démarrer, lui donner un prénom et une mémoire
 
   Montrer dans l'app le chef d'une phase, livré côté bridge par la carte précédente. Pas de nouvel écran : on suit des phases, pas des équipes.
@@ -852,7 +852,7 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   - [ ] La liste des agents et l’en-tête disent « prénom · phase », avec un signe d’agent
   - [ ] Une phase sans chef propose « Confier à un chef »
   - [ ] Captures téléphone et ordinateur publiées, fragment changes/ en bump minor
-- **Chef de phase : le démarrer, lui donner un prénom et une mémoire** — working
+- **Chef de phase : le démarrer, lui donner un prénom et une mémoire** — done
   - after: Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte
 
   Un « chef de phase » est un agent Claude qui garde son contexte sur UNE phase, sous l'orchestrateur du projet. Cette carte pose le côté bridge : le démarrer, le reconnaître, le retrouver. Il ne code pas, et l'opérateur ne parle toujours qu'à l'orchestrateur.
@@ -868,11 +868,11 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   
   Écris un ADR : pourquoi un chef par phase, pourquoi il ne lance rien pour l'instant, pourquoi l'opérateur ne parle qu'à l'orchestrateur. Documente les routes dans `skills/herdwise/SKILL.md`.
 
-  - [ ] Démarrer le chef d’une phase ouvre un seul agent, qui connaît sa phase et sa note
-  - [ ] Son prénom et sa note survivent à une relance et à un redémarrage du bridge (testé)
-  - [ ] Un autre terminal que l’opérateur ou l’orchestrateur autorisé reçoit 403, et la limite de 3 est tenue (testé)
-  - [ ] Un chef n’est jamais pris pour l’orchestrateur, ni l’inverse (testé)
-  - [ ] ADR écrit, routes documentées dans la skill, fragment changes/ en bump minor
+  - [x] Démarrer le chef d’une phase ouvre un seul agent, qui connaît sa phase et sa note
+  - [x] Son prénom et sa note survivent à une relance et à un redémarrage du bridge (testé)
+  - [x] Un autre terminal que l’opérateur ou l’orchestrateur autorisé reçoit 403, et la limite de 3 est tenue (testé)
+  - [x] Un chef n’est jamais pris pour l’orchestrateur, ni l’inverse (testé)
+  - [x] ADR écrit, routes documentées dans la skill, fragment changes/ en bump minor
 
 ### Not in a lot
 

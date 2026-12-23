@@ -17,6 +17,7 @@ import { autoResumeRefusal } from "./resume.ts";
 import { assignedElsewhere, lotOwnerRefusal } from "./claim.ts";
 import { parseDecision, parseRoadmapBody, roadmapMarkdown, stepsMarkdown } from "./roadmap.ts";
 import { repoPathOf, samePath } from "./paths.ts";
+import { chiefView } from "./phase-chief.ts";
 
 const MAX_NAME = 200;
 const MAX_GOAL = 2_000;
@@ -67,7 +68,7 @@ export async function handleProjectRoute(
     if (req.method === "GET") {
       const denied = guard("read");
       if (denied) return denied;
-      return ctx.json({ phases: db.listPhases(repoQuery(req)) });
+      return ctx.json({ phases: db.listPhases(repoQuery(req)).map((p) => ({ ...p, chief: chiefView(() => ctx.engine.current(), db, p) })) });
     }
     if (req.method !== "POST") return ctx.text("method not allowed", 405);
     const denied = guard("write");
