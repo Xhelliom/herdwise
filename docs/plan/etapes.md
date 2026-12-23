@@ -833,7 +833,7 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
 
 Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’opérateur ne parle qu’à l’orchestrateur.
 
-### Lot — Chefs · un chef sur une phase (planned, one at a time)
+### Lot — Chefs · un chef sur une phase (launched, one at a time)
 
 - **Chef de phase : son étiquette sur la phase et dans la liste des agents** — backlog
   - after: Chef de phase : le démarrer, lui donner un prénom et une mémoire
@@ -852,7 +852,7 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   - [ ] La liste des agents et l’en-tête disent « prénom · phase », avec un signe d’agent
   - [ ] Une phase sans chef propose « Confier à un chef »
   - [ ] Captures téléphone et ordinateur publiées, fragment changes/ en bump minor
-- **Chef de phase : le démarrer, lui donner un prénom et une mémoire** — backlog
+- **Chef de phase : le démarrer, lui donner un prénom et une mémoire** — working
   - after: Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte
 
   Un « chef de phase » est un agent Claude qui garde son contexte sur UNE phase, sous l'orchestrateur du projet. Cette carte pose le côté bridge : le démarrer, le reconnaître, le retrouver. Il ne code pas, et l'opérateur ne parle toujours qu'à l'orchestrateur.
@@ -876,7 +876,7 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
 
 ### Not in a lot
 
-- **Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte** — review
+- **Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte** — done
 
   Deux sessions Claude ouvertes dans le même dossier (par exemple l'orchestrateur d'un projet et un second agent lancé à côté par `hc run`) sont confondues par le board. Constaté : `GET /api/snapshot` donne aux deux terminaux la même dernière phrase (`said`), le même contexte (`ctxPct`, `ctxTokens`), et ce sont ceux de l'agent qui a écrit en dernier. L'opérateur lit donc une jauge et une phrase fausses, sans rien qui le signale.
   
@@ -889,7 +889,7 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   
   **Ne pas changer.** Aucun nouveau processus lancé par le bridge (ADR 0072), aucune nouvelle boucle : la lecture suit le rythme existant et reste bon marché. Les cartes, chacune dans son dossier, ne doivent pas bouger.
 
-  - [ ] Deux sessions Claude vivantes dans le même dossier montrent chacune leur propre dernière phrase, contexte et historique
-  - [ ] Identifiant inconnu et dossier partagé : rien n’est affiché, jamais les données de l’autre (testé)
-  - [ ] Un agent seul dans son dossier et les cartes se comportent comme avant (testé)
-  - [ ] Un fragment changes/ en bump patch
+  - [x] Deux sessions Claude vivantes dans le même dossier montrent chacune leur propre dernière phrase, contexte et historique
+  - [x] Identifiant inconnu et dossier partagé : rien n’est affiché, jamais les données de l’autre (testé)
+  - [x] Un agent seul dans son dossier et les cartes se comportent comme avant (testé)
+  - [x] Un fragment changes/ en bump patch

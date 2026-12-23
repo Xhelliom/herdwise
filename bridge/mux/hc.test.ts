@@ -2,7 +2,9 @@
 // live probe on 2026-11-06), trimmed to the fields the engine reads. The transport is injected, so
 // nothing here dials a socket.
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import type { DialHandlers, SockHandle } from "../dial.ts";
 import { MuxUnsupported, type Mux } from "./mux.ts";
@@ -374,5 +376,22 @@ describe("launchAgent / promptAndConfirm on hc", () => {
   it("a blocked agent: hc refuses the send, and that is the caller's error", async () => {
     const { dial } = fakeDial(() => ['{"error":{"code":-32000,"data":{"kind":"blocked","hint":"typing would answer its dialog"},"message":"t3 is blocked"},"id":$ID,"jsonrpc":"2.0"}']);
     await expect(promptAndConfirm(new Hc("/unused", "auto", dial), "t3", "bleu", noWait)).rejects.toThrow("blocked: t3 is blocked");
+  });
+});
+
+describe("hc conversation ids (Claude Code's per-process session files)", () => {
+  it("gives two Claude terminals in one directory each their own id, and none when the file is silent", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "claude-sessions-"));
+    const [a, b] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+    writeFileSync(join(dir, "101.json"), JSON.stringify({ sessionId: a }));
+    writeFileSync(join(dir, "102.json"), JSON.stringify({ sessionId: b }));
+    const term = (address: string, pid: number): HcTerminal => ({ ...claude, address, foreground: { pid, name: "claude", argv: ["claude"], cwd: "/wt" } });
+    const reply = JSON.stringify({ result: { terminals: [term("t1", 101), term("t2", 102), term("t3", 103)] } });
+    const { dial } = fakeDial(() => [reply.replace("{", '{"id":$ID,"jsonrpc":"2.0",')]);
+    const hc = new Hc("/unused", "auto", dial, undefined, undefined, undefined, dir);
+    expect((await hc.sessionSnapshot()).panes.map((p) => p.agent_session?.value)).toEqual([a, b, undefined]);
+    // `/clear` rewrites the file: the next snapshot follows.
+    writeFileSync(join(dir, "101.json"), JSON.stringify({ sessionId: b }));
+    expect((await hc.sessionSnapshot()).panes[0]!.agent_session?.value).toBe(b);
   });
 });

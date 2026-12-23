@@ -251,6 +251,7 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
             startedAt: processStartedAt,
             paneId,
             cwd,
+            agents: engine.current().agents,
           })
       : undefined,
   });
@@ -375,7 +376,7 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     const costSource = new ClaudeTranscriptSource(cfg.transcriptRoot);
     const cost = new CostTracker(board, costSource, adapters, Date.now, (a) =>
       isOrchestratorAgent(a) ? { kind: "orchestrator", repo: a.cwd } : isLeadPane(a.paneId) || a.paneId === copilot.paneId ? { kind: "board" } : null,
-      (paneId, cwd) => resolveWithoutSession({ source: costSource, paneProcess: (id) => herdr.paneProcess(id), startedAt: processStartedAt, paneId, cwd }),
+      (paneId, cwd) => resolveWithoutSession({ source: costSource, paneProcess: (id) => herdr.paneProcess(id), startedAt: processStartedAt, paneId, cwd, agents: engine.current().agents }),
     );
     costTracker = cost;
     engine.onUpdate((snap) => void cost.update(snap).catch(() => {}), "cost");
