@@ -143,16 +143,19 @@ describe("what the voice writes during a call", () => {
 });
 
 describe("hanging up by voice", () => {
-  type Answer = { say?: string; hangup?: boolean; confirm?: boolean };
+  type Answer = { say?: string; hangup?: boolean; confirm?: boolean; waiting?: boolean };
   const ask = async (text: string, talk = "", extra: object = {}) => (await (await call("/api/voice/ask", { repo, text, talk, ...extra })).json()) as Answer;
-  const pending = "L'orchestrateur n'a pas encore répondu, je raccroche quand même ? Sa réponse restera dans sa vue.";
+  // Situations for the voice, not lines: only what they say is checked.
+  const doubt = { confirm: true, say: expect.stringContaining("demande-le-lui") };
+  const clear = { hangup: true, say: expect.stringContaining("Réponds par un au revoir") };
   const answered = () => call("/api/voice/reply", { say: "fait" }, { "x-herdwise-pane": "p-orch" });
-  /** The operator asks to hang up: the small model calls hang_up, the bridge hands the question back. */
-  const raccroche = async (text = "euh raccroche") => (model([["hang_up", {}]]), ask(text, `\nOpérateur : ${text}\nVoix : Ok, je vais le faire.`));
+  /** Words that only might end the call: the small model calls hang_up, the bridge has the voice ask. */
+  const raccroche = async (text = "bon, je crois qu'on a fait le tour") => (model([["hang_up", {}]]), ask(text, `\nOpérateur : ${text}\nVoix : Ok, je vais le faire.`));
   /** The turn after: whatever the small model would say of it, here nothing. */
   const then = (text: string, talk = "", extra: object = {}) => (model([["ask_agent", {}]]), ask(text, talk, extra));
   beforeEach(async () => {
     await answered();
+    await ask("au revoir"); // a goodbye forgets the previous test's refusal
     await then("où en est le lot ?"); // drops a question left open by the previous test
     await answered();
     typed.length = 0;
@@ -163,11 +166,12 @@ describe("hanging up by voice", () => {
     await ask("où en est le lot ?");
     expect(seen[0]!.tools.map((t) => t.function.name)).toContain("hang_up");
     const text = instructions(self({}));
-    for (const rule of ["délègue tout de suite", "délègue sa réponse", "il a raccroché", "À plus"]) expect(text).toContain(rule);
+    for (const rule of ["délègue tout de suite", "délègue sa réponse", "il a raccroché", "sans réciter de formule"]) expect(text).toContain(rule);
+    for (const line of ["Je raccroche ?", "À plus", "mot pour mot"]) expect(text).not.toContain(line);
   });
 
   it("never hangs up on the first request, even one the voice already confirmed by itself", async () => {
-    expect(await raccroche()).toMatchObject({ say: "Je raccroche ?", confirm: true });
+    expect(await raccroche()).toMatchObject(doubt);
     await then("autre chose");
     model([["hang_up", {}]]);
     const r = await ask("oui", "\nOpérateur : raccroche\nVoix : Je raccroche ?\nOpérateur : oui");
@@ -186,6 +190,40 @@ describe("hanging up by voice", () => {
       expect(typed).toEqual([]);
     });
 
+  const talk = "\nOpérateur : où en est le lot ?\nVoix : C'est fini.\nOpérateur : ";
+
+  for (const said of ["Parfait. Et bah salut. À toute", "Salut, à toute", "bonne soirée !", "allez, au revoir", "raccroche"])
+    it(`ends the call on « ${said} » without a question, the model aside, and types nothing`, async () => {
+      model([["ask_agent", {}]]);
+      const r = await ask(said, talk + said);
+      expect(r).toMatchObject({ ...clear, waiting: false });
+      expect(r.confirm).toBeUndefined();
+      expect(await ask(said, talk + said, { ending: true })).toMatchObject(clear);
+      expect(typed).toEqual([]);
+    });
+
+  it("takes « Salut » opening the call for a greeting", async () => {
+    model([["ask_agent", {}]]);
+    expect((await ask("Salut", "\nVoix : Salut\nOpérateur : Salut", { ending: true })).hangup).toBeUndefined();
+    expect((await ask("Salut", "\nVoix : Salut\nOpérateur : Salut")).hangup).toBeUndefined();
+  });
+
+  it("types what came before the goodbye, not the goodbye, and says the answer will be on screen", async () => {
+    model([["hang_up", {}], ["ask_agent", {}]]);
+    expect(await ask("lance le lot et salut", talk + "lance le lot et salut")).toMatchObject({ hangup: true, waiting: true, say: expect.stringContaining("à l'écran") });
+    expect(typed).toEqual([vocalLine("lance le lot", 8788)]);
+    await answered();
+    typed.length = 0;
+    model([["hang_up", {}], ["ask_agent", {}]]);
+    expect(await ask("relance la gate, à plus", "", { ending: true })).toMatchObject({ hangup: true, waiting: true });
+    expect(typed).toEqual([vocalLine("relance la gate", 8788)]);
+  });
+
+  it("leaves a quote to the model, which types it as it is", async () => {
+    expect((await then("il m'a dit au revoir")).hangup).toBeUndefined();
+    expect(typed).toEqual([vocalLine("il m'a dit au revoir", 8788)]);
+  });
+
   for (const said of ["ouais vas-y", "Euh, oui, tu peux raccrocher.", "d'accord", "OK merci, à plus !"])
     it(`takes « ${said} » for a yes`, async () => {
       await raccroche();
@@ -202,7 +240,7 @@ describe("hanging up by voice", () => {
   it("takes the yes the voice never delegated, from the phone, and types nothing", async () => {
     await raccroche();
     expect(await ask("euh", "", { confirm: true })).toEqual({});
-    expect(await ask("euh oui", "", { confirm: true })).toEqual({ hangup: true });
+    expect(await ask("euh oui", "", { confirm: true })).toMatchObject(clear);
     expect(await ask("oui", "", { confirm: true })).toEqual({});
     expect(typed).toEqual([]);
   });
@@ -218,14 +256,14 @@ describe("hanging up by voice", () => {
 
   it("warns while the agent has not answered, without touching its request", async () => {
     await then("lance le lot");
-    expect(await raccroche()).toMatchObject({ say: pending });
-    expect(await then("oui")).toMatchObject({ hangup: true });
+    expect(await raccroche()).toMatchObject({ confirm: true, say: expect.stringContaining("encore attendue") });
+    expect(await then("oui")).toMatchObject({ hangup: true, say: expect.stringContaining("à l'écran") });
     expect(typed).toEqual([vocalLine("lance le lot", 8788)]);
   });
 
   it("asks again when a request went out after the plain question", async () => {
     model([["hang_up", {}], ["ask_agent", {}]]);
-    expect(await ask("lance le lot et raccroche")).toMatchObject({ say: pending });
+    expect(await ask("lance le lot, on a fait le tour")).toMatchObject({ confirm: true, say: expect.stringContaining("encore attendue") });
   });
 
   for (const said of ["oui au revoir", "oui, s'il te plaît", "Oui merci, bonne journée !"])
@@ -238,8 +276,8 @@ describe("hanging up by voice", () => {
     await raccroche();
     expect(await then("tu pourrais couper maintenant oui", "", { answer: "oui" })).toMatchObject({ hangup: true });
     await raccroche();
-    // The request itself, delegated late: « raccroche » answers nothing.
-    expect((await then("raccroche", "", { answer: "" })).hangup).toBeUndefined();
+    // The request itself, delegated late: « oui » there answers nothing.
+    expect((await then("oui c'est le tour", "", { answer: "" })).hangup).toBeUndefined();
   });
 
   it("asks on words the voice never delegated, logs each step without them, and types and notes nothing", async () => {
@@ -248,11 +286,11 @@ describe("hanging up by voice", () => {
     console.log = (...a: unknown[]) => void lines.push(a.join(" "));
     try {
       model([["hang_up", {}], ["write_memory", { text: "secret" }]]);
-      expect(await ask("bon raccroche banane", "", { ending: true })).toMatchObject({ say: "Je raccroche ?", confirm: true });
+      expect(await ask("bon banane, le tour", "", { ending: true })).toMatchObject(doubt);
       // Again before any answer: the request is never its own yes.
       model([["hang_up", {}]]);
-      expect((await ask("raccroche", "", { ending: true })).hangup).toBeUndefined();
-      expect(await ask("oui", "", { confirm: true })).toEqual({ hangup: true });
+      expect((await ask("le tour", "", { ending: true })).hangup).toBeUndefined();
+      expect(await ask("oui", "", { confirm: true })).toMatchObject({ hangup: true });
       await raccroche();
       expect(await ask("non banane", "", { confirm: true })).toEqual({});
       expect(await ask("oui", "", { confirm: true })).toEqual({});
@@ -304,13 +342,14 @@ describe("hanging up by voice", () => {
         model([["hang_up", {}]]);
         expect((await ask(said)).confirm).toBeUndefined();
       }
-      for (const said of ["raccroche", "bon, j'y vais, salut", "allez, au revoir", "on arrête là"]) {
-        await then("non", "", refusal);
-        expect((await raccroche(said)).confirm).toBe(true);
-        expect(await then("oui")).toMatchObject({ hangup: true });
+      for (const said of ["je vais raccrocher", "bon, j'y vais", "allez, on arrête là"]) {
         await raccroche();
         await then("non", "", refusal);
+        model([["hang_up", {}]]);
+        expect((await ask(said)).hangup).toBe(true);
       }
+      await raccroche();
+      await then("non", "", refusal);
       const now = Date.now;
       Date.now = () => now() + 121_000;
       expect((await raccroche("ok merci").finally(() => (Date.now = now))).confirm).toBe(true);

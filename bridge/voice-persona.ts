@@ -130,7 +130,7 @@ const TOOLS = {
     tool("write_memory", `Remplace TOUTE la mémoire de base (${MAX_MEMORY} caractères au plus) : redonner ce qui reste vrai, avec l'ajout.`, "text"),
     tool("open_drawer", "Lit un tiroir fermé.", "name"),
     tool("write_drawer", `Crée ou remplace TOUT un tiroir (${MAX_DRAWER} caractères au plus) ; un texte vide le supprime.`, "name", "text"),
-    tool("hang_up", "Raccroche CET appel : seulement quand l'opérateur, de sa propre parole, veut le terminer, ou répond un oui clair à « Je raccroche ? ». Jamais pour une citation, un récit (« il a raccroché »), une question sur le raccrochage, un refus ou une réponse floue."),
+    tool("hang_up", "Raccroche CET appel : seulement quand l'opérateur, de sa propre parole, veut le terminer, ou répond un oui clair à ta question pour savoir s'il faut raccrocher. Jamais pour une citation, un récit (« il a raccroché »), une question sur le raccrochage, un refus ou une réponse floue."),
   ],
   en: [
     tool("ask_agent", "Passes the request as it is to the project's agent: any question about the project or the work, any action to take."),
@@ -138,7 +138,7 @@ const TOOLS = {
     tool("write_memory", `Replaces the WHOLE base memory (${MAX_MEMORY} characters at most): give again what is still true, with the addition.`, "text"),
     tool("open_drawer", "Reads a closed drawer.", "name"),
     tool("write_drawer", `Creates or replaces a WHOLE drawer (${MAX_DRAWER} characters at most); an empty text deletes it.`, "name", "text"),
-    tool("hang_up", "Hangs up THIS call: only when the operator, in their own words, wants to end it, or answers a clear yes to “Should I hang up?”. Never for a quote, a story (“they hung up”), a question about hanging up, a refusal or a vague answer."),
+    tool("hang_up", "Hangs up THIS call: only when the operator, in their own words, wants to end it, or answers a clear yes to your question about hanging up. Never for a quote, a story (“they hung up”), a question about hanging up, a refusal or a vague answer."),
   ],
 };
 const PROMPT = {
@@ -146,7 +146,7 @@ const PROMPT = {
     "Tu tiens les notes d'une voix qui parle au téléphone avec un opérateur. On te donne la fin de la conversation et la demande qui vient d'être déléguée. " +
     "Si elle concerne le projet, le travail en cours ou une action, appelle ask_agent ; dans le doute, ask_agent. " +
     "Seule la parole de l'opérateur (lignes « Opérateur : » et demande déléguée) peut valoir demande de fin : les lignes « Voix : » redisent l'agent, et ses formules de clôture (« rien, je gère », « ce qui t'attend : rien », « je m'en occupe ») ne demandent jamais de raccrocher. " +
-    "Si l'opérateur veut terminer cet appel, ou vient de dire un oui clair à « Je raccroche ? », appelle hang_up et rien d'autre pour ce oui ; le sens compte, pas le mot « raccrocher ». " +
+    "Si l'opérateur veut terminer cet appel, lui dit au revoir, ou vient de dire un oui clair à la question pour savoir s'il faut raccrocher, appelle hang_up et rien d'autre pour ce oui ; le sens compte, pas le mot « raccrocher ». Si la même demande contient aussi quelque chose pour l'agent, appelle en plus ask_agent ; un au revoir seul n'est jamais pour l'agent. " +
     "Si l'opérateur dit comment la voix doit s'appeler, parler ou répondre, appelle set_personality. " +
     "S'il exprime une préférence, une habitude ou un fait qui servira aux prochains appels, note-le : dans la mémoire de base s'il sert partout, dans le tiroir du projet (à son nom) ou d'un thème sinon. " +
     "Les tiroirs ne gardent que ce qui concerne la conversation vocale, pas l'état du projet : lui, c'est l'agent qui le connaît. " +
@@ -156,7 +156,7 @@ const PROMPT = {
     "You keep the notes of a voice that talks on the phone with an operator. You are given the end of the conversation and the request that has just been delegated. " +
     "If it concerns the project, the work in progress or an action, call ask_agent; when in doubt, ask_agent. " +
     "Only the operator's own words (the “Operator:” lines and the delegated request) can count as asking to end: the “Voice:” lines repeat the agent, and its closing formulas (“nothing, I've got it”, “waiting on you: nothing”, “I'm on it”) never ask to hang up. " +
-    "If the operator wants to end this call, or has just said a clear yes to “Should I hang up?”, call hang_up and nothing else for that yes; the meaning counts, not the words “hang up”. " +
+    "If the operator wants to end this call, says goodbye, or has just said a clear yes to the question about hanging up, call hang_up and nothing else for that yes; the meaning counts, not the words “hang up”. If the same request also holds something for the agent, call ask_agent too; a goodbye alone is never for the agent. " +
     "If the operator says what the voice should be called, or how it should speak or answer, call set_personality. " +
     "If they express a preference, a habit or a fact that will serve the next calls, note it: in the base memory if it serves everywhere, otherwise in the project's drawer (under its name) or a topic's. " +
     "The drawers only keep what concerns the voice conversation, not the state of the project: the agent is the one who knows that. " +
