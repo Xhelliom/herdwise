@@ -149,12 +149,13 @@ describe("pendant que l'agent cherche", () => {
       },
     );
     let replies: { say: string; thinking: string; more?: boolean }[] = [];
+    let answer: object = { ok: true, waiting: true, sent: true };
     // The sentence the agent had said before the request: not its activity on this one.
     vi.mocked(knownAgentSaid).mockReturnValue("Phrase d'avant.");
     server.use(
       http.post("*/api/voice/session", () => HttpResponse.json({ sdp: "a", call: "c" })),
       http.get("*/api/voice/replies", () => HttpResponse.json({ cursor: 0, replies, pane: "p-orch" })),
-      http.post("*/api/voice/ask", () => HttpResponse.json({ ok: true, waiting: true })),
+      http.post("*/api/voice/ask", () => HttpResponse.json(answer)),
       http.post("*/api/voice/hangup", () => HttpResponse.json({})),
     );
     const call = await startLiveCall({ repo: "/g/app" }, { onLine: () => {}, onLive: () => {}, onStandby: () => {}, onThinking: (t) => void thought.push(t), onEnd: () => {} });
@@ -207,6 +208,31 @@ describe("pendant que l'agent cherche", () => {
     replies = [];
     await vi.advanceTimersByTimeAsync(90_000);
     expect(spoken().slice(6)).toEqual(["Mergée."]);
+    // A second request while the first is owed is announced too, and cited from then on.
+    const request = async (delta: string, ms: number) => {
+      dc.onmessage!({ data: JSON.stringify({ type: "session.input_transcript.delta", delta }) });
+      dc.onmessage!({ data: JSON.stringify({ type: "session.delegation.created", delegation: { id: delta } }) });
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    const announce = (asked: string) => `Point d'attente. Demandé : « ${asked} ». La réponse peut prendre un moment.`;
+    await request("les tests ?", 5_000);
+    await request("et le build ?", 5_000);
+    expect(spoken().slice(7)).toEqual([announce("les tests ?"), announce("et le build ?")]);
+    // A nudge, or an answer given at once, neither replaces it nor is announced.
+    answer = { ok: true, waiting: true, say: "J'attends encore." };
+    await request("et alors ?", 5_000);
+    answer = { ok: true, waiting: true, thinking: "tiroir" };
+    await request("mes préférences ?", 5_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(spoken().slice(9)).toEqual(["J'attends encore.", "Point d'attente. Demandé : « et le build ? ». Depuis 1 min. Rien de nouveau de l'agent."]);
+    // Transmitted, but answered before the announcement is due: nothing to announce.
+    answer = { ok: true, waiting: true, sent: true };
+    await request("le lint ?", 1_000);
+    replies = [{ say: "Propre.", thinking: "" }];
+    await pull();
+    replies = [];
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(spoken().slice(11)).toEqual(["Propre."]);
     call.hangUp();
     vi.useRealTimers();
   });

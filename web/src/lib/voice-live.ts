@@ -200,7 +200,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
   };
 
   const ask = (body: { text: string; confirm?: boolean; ending?: boolean; answer?: string }) =>
-    apiRequest<{ say?: string; thinking?: string; hangup?: boolean; confirm?: boolean; waiting?: boolean; ask?: boolean }>("/api/voice/ask", { method: "POST", body: JSON.stringify({ ...to, ...body, talk }) }, 25_000);
+    apiRequest<{ say?: string; thinking?: string; hangup?: boolean; confirm?: boolean; waiting?: boolean; ask?: boolean; sent?: boolean }>("/api/voice/ask", { method: "POST", body: JSON.stringify({ ...to, ...body, talk }) }, 25_000);
   /** Hang-up accepted: leave the voice time for its goodbye, then end like the cross does. */
   const bye = () => {
     if (leaving) return;
@@ -279,16 +279,23 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
         turn = "";
         const answer = confirm?.words ?? "";
         confirm = null;
-        if (waitTimer === undefined) {
+        const again = waitTimer !== undefined;
+        const take = () => {
           wait = { asked: text.slice(0, 200), at: Date.now(), announced: false, signed: false };
           before = null;
-        }
+        };
+        if (!again) take();
         think(true);
         ask({ text, answer }).then(
           (r) => {
             if (r.hangup) return bye();
             if (leaving || ended) return;
             owed = !!r.waiting;
+            // Another request reached the agent during a wait: it is the one to announce and cite now.
+            if (again && r.sent && !r.confirm) {
+              take();
+              think(false); // restarts the wait's timer
+            }
             think(owed);
             if (r.confirm) confirm = { spoken: false, words: "" };
             tell(r);

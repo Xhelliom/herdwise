@@ -305,12 +305,14 @@ describe("an answer is owed", () => {
     it(`does not send « ${said} » on as a new question`, async () => {
       await ask("où en est le lot ?");
       typed.length = 0;
-      expect(await ask(said)).toMatchObject({ waiting: true, say: expect.stringContaining("J'attends") });
+      const nudged = await ask(said);
+      expect(nudged).toMatchObject({ waiting: true, say: expect.stringContaining("J'attends") });
+      expect(nudged).not.toHaveProperty("sent");
       expect(typed).toEqual([]);
     });
 
   it("sends a real question on, and a nudge when nothing is owed", async () => {
-    await ask("et alors, lance aussi le lot 2");
+    expect(await ask("et alors, lance aussi le lot 2")).toMatchObject({ waiting: true, sent: true });
     await answer({ say: "ok" });
     await ask("et alors ?");
     expect(typed).toHaveLength(2);

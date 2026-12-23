@@ -469,12 +469,13 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
       Object.assign(notes, { hangup: false, ask: true }); // misread: the agent still has to hear it
     }
     // Asked once the agent has what it must hear: hanging up never drops a request, it only warns that its answer is due.
+    let typed = false; // this request reached the agent: the phone announces it
     const done = () => {
       if (notes?.hangup) {
         logHangup(to.key, "demande vue, déléguée");
         return ctx.json({ ok: true, ...question(waiting.has(to.key)) });
       }
-      return ctx.json({ ok: true, waiting: waiting.has(to.key), ...(notes && (notes.say || notes.thinking) ? { say: notes.say, thinking: notes.thinking } : {}) });
+      return ctx.json({ ok: true, waiting: waiting.has(to.key), ...(typed && { sent: true }), ...(notes && (notes.say || notes.thinking) ? { say: notes.say, thinking: notes.thinking } : {}) });
     };
     if (notes && !notes.ask) return done();
     const snap = ctx.engine.current();
@@ -493,6 +494,7 @@ export async function handleVoiceRoute(pathname: string, req: Request, ctx: Ctx,
     }
     calls.note(to.key, "delegation", text);
     owed.step = step(calls, to.key, "typed", at);
+    typed = true;
     return done();
   }
   return null;
