@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { AgentStatus } from "../types.ts";
 import { hcSocketPath, type Config } from "../config.ts";
 import { DEFAULT_TIMEOUT_MS, Herdr09 } from "./herdr09.ts";
@@ -269,8 +269,10 @@ export interface MachineEngine {
  * herdr 0.9 on `socketPath`, plus — on the primary session — hc on its own socket, merged by
  * {@link CompositeMux}; new panes go to `cfg.mux` (`auto`: hc while it answers). Other herdr sessions are 0.9 alone (one hc per machine).
  */
-export function createMux(socketPath: string, cfg: Pick<Config, "mux" | "dialMode">, withHc = true): Mux {
+export function createMux(socketPath: string, cfg: Pick<Config, "mux" | "dialMode" | "transcriptRoot">, withHc = true): Mux {
   const herdr09 = new Herdr09(socketPath, DEFAULT_TIMEOUT_MS, cfg.dialMode);
   if (!withHc) return herdr09;
-  return new CompositeMux({ herdr09, hc: new Hc(hcSocketPath(), cfg.dialMode) }, cfg.mux ?? "auto");
+  // Claude Code keeps `sessions/` beside `projects/`, which is what `transcriptRoot` names.
+  const hc = new Hc(hcSocketPath(), cfg.dialMode, undefined, undefined, undefined, undefined, join(dirname(cfg.transcriptRoot), "sessions"));
+  return new CompositeMux({ herdr09, hc }, cfg.mux ?? "auto");
 }

@@ -114,6 +114,26 @@ function tracker(
 }
 
 describe("ContextTracker", () => {
+  it("two agents in one directory: each its own figures by id, and nothing without one", async () => {
+    let now = 0;
+    const said = (tokens: number, words: string) =>
+      JSON.stringify({ type: "assistant", message: { usage: { input_tokens: tokens }, content: [{ type: "text", text: words }] } });
+    const { t } = tracker({ "id:s-1": said(20_000, "un"), "id:s-2": said(100_000, "deux"), "cwd:/repo": said(100_000, "deux") }, () => now);
+    const show = () => t.enrich([pane("w1:p1"), pane("w1:p2")]).map((p) => [p.ctxPct, p.said]);
+
+    await t.update(snapshot([pane("w1:p1", { agentSessionId: "s-1" }), pane("w1:p2", { agentSessionId: "s-2" })]));
+    expect(show()).toEqual([[10, "un"], [50, "deux"]]);
+
+    // Alone, an id-less pane is still read by its directory…
+    now = 60_000;
+    await t.update(snapshot([pane("w1:p1")]));
+    expect(show()[0]).toEqual([50, "deux"]);
+    // …and once a neighbour moves in, what was read is dropped and nothing replaces it.
+    now = 120_000;
+    await t.update(snapshot([pane("w1:p1"), pane("w1:p2")]));
+    expect(show()).toEqual([[undefined, undefined], [undefined, undefined]]);
+  });
+
   it("names the model beside the gauge, and the effort only when the turn's row states it", async () => {
     const withEffort = JSON.stringify({ ...JSON.parse(log(100_000, "claude-opus-5-5")), effort: "high" });
     const { t } = tracker({ "id:s-1": withEffort, "id:s-2": log(100_000, "claude-fable-5-2"), "id:s-3": log(100_000) });
