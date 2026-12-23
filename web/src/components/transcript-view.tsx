@@ -4,7 +4,7 @@ import { ChevronRight, Info, TriangleAlert, User, Wrench } from "lucide-react";
 import { getLocale, useT } from "@/i18n";
 import { AgentIcon } from "@/components/agent-icon";
 import { CollapsibleText } from "@/components/collapsible-text";
-import { GalleryImg } from "@/components/gallery-img";
+import { GalleryThumb } from "@/components/gallery-img";
 import { ButtonsPaneContext, useButtonsPane } from "@/components/action-buttons";
 import { MarkdownText } from "@/components/markdown-text";
 import { SpeakButton } from "@/components/speak-button";
@@ -103,9 +103,9 @@ function ImagePart({ path, images }: { path: string; images: string[] }) {
         onClick={() => (i < 0 ? openLightbox([path]) : openLightbox(images, i))}
         className="block max-w-full rounded-md border bg-muted/40 p-1"
       >
-        {/* GalleryImg, not a bare <img>: an agent still writing the file would otherwise leave a
+        {/* GalleryThumb, not a bare <img>: an agent still writing the file would otherwise leave a
             permanently broken thumbnail in the thread until a reload. */}
-        <GalleryImg path={path} className="max-h-48 w-auto rounded object-contain" />
+        <GalleryThumb path={path} className="max-h-48 w-auto rounded object-contain" />
       </button>
       {name && (
         <figcaption className="mt-0.5 truncate font-mono text-xs text-muted-foreground">

@@ -273,7 +273,12 @@ export async function handleGalleryRoute(
     if (!p) return new Response("missing p", { status: 400 });
     const resolved = await resolveGalleryFile(p, root);
     if (!resolved) return new Response("not found", { status: 404 });
-    return serveGalleryFile(resolved.full, resolved.kind, req.headers.get("if-none-match"));
+    const ifNoneMatch = req.headers.get("if-none-match");
+    if (new URL(req.url).searchParams.get("thumb") === "1" && resolved.kind === "image") {
+      const thumb = await serveThumb(resolved.full, ifNoneMatch);
+      if (thumb) return thumb;
+    }
+    return serveGalleryFile(resolved.full, resolved.kind, ifNoneMatch);
   }
 
   return null;
@@ -298,6 +303,32 @@ const GALLERY_DOC_HEADERS: Record<
   // framed by the gallery's reading view.
   html: { "content-type": "text/html; charset=utf-8", "content-security-policy": "sandbox" },
 };
+
+/** The box a thumbnail fits in: 192 CSS px high in the conversation, sharp on a 3x phone and in the viewer. */
+const THUMB_PX = 800;
+/** Below this the original is as cheap as a thumbnail. */
+const THUMB_MIN_BYTES = 40_000;
+
+/**
+ * A big still picture reduced in-process by `Bun.Image`, or null when the original must be served: small,
+ * possibly animated (a GIF, an animated WebP), unreadable, or a Bun without `Bun.Image`.
+ */
+async function serveThumb(full: string, ifNoneMatch: string | null): Promise<Response | null> {
+  const file = Bun.file(full);
+  if (typeof Bun.Image !== "function" || file.size < THUMB_MIN_BYTES || !/\.(png|jpe?g|webp)$/i.test(full)) return null;
+  const etag = computeEtag(`thumb-${file.size}-${file.lastModified}`);
+  const headers = { "cache-control": "private, no-cache", etag };
+  if (notModified(ifNoneMatch, etag)) return new Response(null, { status: 304, headers });
+  try {
+    const bytes = await file.bytes();
+    // "VP8X" with the animation flag: only the first frame would survive.
+    if (Buffer.from(bytes.subarray(12, 16)).toString("latin1") === "VP8X" && bytes[20]! & 2) return null;
+    const thumb = await new Bun.Image(bytes).resize(THUMB_PX, THUMB_PX, { fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).blob();
+    return new Response(thumb, { headers: { ...headers, "content-type": "image/webp" } });
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Serve one resolved scratchpad file: images as bytes, Markdown as text, HTML scrubbed under a

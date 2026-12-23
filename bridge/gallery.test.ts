@@ -264,6 +264,41 @@ describe("handleGalleryRoute", () => {
     expect(second?.status).toBe(304);
   });
 
+  test("thumb=1 serves a big still picture reduced, and anything else as it is", async () => {
+    const big = join(scratch("s1"), "big.png");
+    // Noise, so the PNG is heavy; 1500×3000 like a phone screenshot.
+    const px = crypto.getRandomValues(new Uint8Array(60_000));
+    const bmp = Buffer.alloc(54 + 60_000);
+    bmp.write("BM", 0);
+    bmp.writeUInt32LE(bmp.length, 2);
+    bmp.writeUInt32LE(54, 10);
+    bmp.writeUInt32LE(40, 14);
+    bmp.writeInt32LE(100, 18);
+    bmp.writeInt32LE(200, 22);
+    bmp.writeUInt16LE(1, 26);
+    bmp.writeUInt16LE(24, 28);
+    bmp.set(px, 54);
+    await writeFile(big, await new Bun.Image(bmp).resize(1500, 3000).png().bytes());
+    const url = (p: string) => `http://x/api/gallery/file?p=${encodeURIComponent(p)}`;
+
+    const full = await (await get(url(big)))!.bytes();
+    const res = await get(`${url(big)}&thumb=1`);
+    expect(res?.headers.get("content-type")).toBe("image/webp");
+    const thumb = await res!.bytes();
+    expect(thumb.length).toBeLessThan(full.length / 5);
+    expect(await new Bun.Image(thumb).metadata()).toMatchObject({ width: 400, height: 800 });
+    expect((await get(`${url(big)}&thumb=1`, { "if-none-match": res!.headers.get("etag")! }))?.status).toBe(304);
+
+    // Not a picture Bun can read, though named and sized like one: the original, never an error.
+    const odd = join(scratch("s1"), "odd.png");
+    await writeFile(odd, px.subarray(0, 60_000).toBase64());
+    const asIs = await get(`${url(odd)}&thumb=1`);
+    expect(asIs?.headers.get("content-type")).toBe("image/png");
+    expect(await asIs!.text()).toBe(px.toBase64());
+    await rm(big);
+    await rm(odd);
+  });
+
   test("404s an escaping path rather than serving it", async () => {
     const p = encodeURIComponent(join(outside, "secret.png"));
     expect((await get(`http://x/api/gallery/file?p=${p}`))?.status).toBe(404);

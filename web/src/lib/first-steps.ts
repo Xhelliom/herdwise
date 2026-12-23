@@ -1,5 +1,5 @@
 import { apiRequest } from "./api";
-import { fetchCards, fetchOrchestrator, fetchRepos } from "./board";
+import { fetchCardsSummary, fetchOrchestrator, fetchRepos } from "./board";
 
 // The help drawer's welcome (the operator's first visit). Everything is READ — no state of its own, only
 // the device's « already welcomed » flag. Shortcut: « phone » is the push row (a device registered for
@@ -51,11 +51,12 @@ export const stepsDone = (s: FirstSteps): boolean => s.project && s.phone && s.o
 /** A fresh install has no card and no listed project. Null when the bridge can't be read. */
 export async function readFirstSteps(): Promise<FirstSteps | null> {
   try {
-    const [{ cards }, { repos }, about] = await Promise.all([fetchCards(), fetchRepos(), apiRequest<{ rows: { id: string; state: string }[] }>("/api/about").catch(() => ({ rows: [] }))]);
+    const [{ repos }, about] = await Promise.all([fetchRepos(), apiRequest<{ rows: { id: string; state: string }[] }>("/api/about").catch(() => ({ rows: [] }))]);
     const projects = repos.filter((r) => r.listed || r.source === "card").map((r) => r.path);
     const orch = await Promise.all(projects.map((p) => fetchOrchestrator(p).then((o) => !!o.paneId, () => false)));
     return {
-      fresh: cards.length === 0 && projects.length === 0,
+      // Asked on every pane screen: the cards only when no project already answers.
+      fresh: projects.length === 0 && (await fetchCardsSummary()).cards.length === 0,
       project: projects.length > 0,
       phone: about.rows.some((r) => r.id === "push" && r.state === "ok"),
       orchestrator: orch.some(Boolean),

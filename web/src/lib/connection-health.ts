@@ -103,6 +103,11 @@ export function isLostLatched(): boolean {
   return lostLatched;
 }
 
+/** When data last arrived, a wake left out. */
+export function lastLive(): number {
+  return lastLiveAt;
+}
+
 /** The most recent provably-live anchor — the later of the last live poll and the last wake. */
 export function lastHealthyAt(): number {
   return Math.max(lastLiveAt, lastWakeAt);

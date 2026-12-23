@@ -148,7 +148,7 @@ describe("api client — request timeouts", () => {
       captured = init?.signal;
       return new Response("{}", { status: 200 });
     });
-    await fetchSnapshot();
+    await fetchPane("w1:p1");
     const produced = timeoutSpy.mock.results[0]!.value as AbortSignal;
     expect(captured).toBe(produced); // no caller signal → the timeout signal reaches fetch directly
   });
