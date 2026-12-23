@@ -9,6 +9,25 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- Settings → Backup says the deliverables are included and how much the file will weigh; restoring shows how much is sent (0470176)
+
+### Changed
+
+- Backup format version 2: one JSON value per line, written and read as it goes; version 1 files still restore (0470176)
+
+### Fixed
+
+- Shared boards with many cards no longer stall the bridge while reading who is who. (b8de930)
+- Backing up or restoring gigabytes of deliverables no longer runs out of memory (0470176)
+- A truncated backup file is refused before anything is written (0470176)
+- Windows: the move from Collie Board to Herdwise retries a directory still held open (d1a6084)
+- An agent whose welcome screen is animated gets its first prompt: agents the board launches start with reduced motion, and a "still starting" refusal is retried (2811bb8)
+- Resuming a lot halted on a failed first prompt sends that prompt again, once, to the agent already open (2811bb8)
+
 ## [1.1.0] - 2026-12-22
 
 ### Changed
