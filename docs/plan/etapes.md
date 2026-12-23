@@ -828,3 +828,68 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   - [x] Une PR armée à la main sur GitHub n'est pas touchée (test)
   - [x] Si GitHub refuse ou ne répond pas, le réglage est enregistré et l'écran nomme les PR encore armées (test)
   - [x] Repasser en automatique ne réarme rien de lui-même
+
+## Phase 75 — Chefs de phase
+
+Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’opérateur ne parle qu’à l’orchestrateur.
+
+### Lot — Chefs · un chef sur une phase (planned, one at a time)
+
+- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — backlog
+  - after: Chef de phase : le démarrer, lui donner un prénom et une mémoire
+
+  Montrer dans l'app le chef d'une phase, livré côté bridge par la carte précédente. Pas de nouvel écran : on suit des phases, pas des équipes.
+  
+  **À faire.**
+  1. Sur une phase ouverte de la page Projet : une étiquette « Léa » avec son état, en mots et pas seulement en couleur (travaille, bloquée, à l'arrêt). La toucher ouvre sa conversation. Sans chef : un bouton discret « Confier à un chef », visible, qui le démarre.
+  2. Dans la liste des agents, la barre latérale et l'en-tête de sa conversation (`web/src/lib/agent-identity.ts`, `web/src/lib/agent-groups.ts`) : « Léa · nom de la phase », rangée juste sous l'orchestrateur de son projet.
+  3. Un signe qui dit que c'est un agent et non un collègue : sur un board partagé, les vraies personnes ont aussi un prénom et une pastille. L'orchestrateur garde seul son kelpie à anneau bleu.
+  4. Dans la discussion du projet, ses messages portent son prénom et ce même signe.
+  
+  Lisible sur téléphone d'abord, noms de phase longs compris ; textes en français et en anglais ; thèmes clair et sombre. Ne retire aucune action existante. Publie une capture téléphone et une capture ordinateur sur la carte. Mets à jour la page du guide concernée dans `docs/usage/guide/` (en anglais).
+
+  - [ ] La phase montre le prénom de son chef et son état, et un toucher ouvre sa conversation
+  - [ ] La liste des agents et l’en-tête disent « prénom · phase », avec un signe d’agent
+  - [ ] Une phase sans chef propose « Confier à un chef »
+  - [ ] Captures téléphone et ordinateur publiées, fragment changes/ en bump minor
+- **Chef de phase : le démarrer, lui donner un prénom et une mémoire** — backlog
+  - after: Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte
+
+  Un « chef de phase » est un agent Claude qui garde son contexte sur UNE phase, sous l'orchestrateur du projet. Cette carte pose le côté bridge : le démarrer, le reconnaître, le retrouver. Il ne code pas, et l'opérateur ne parle toujours qu'à l'orchestrateur.
+  
+  **À faire** (nouveau fichier `bridge/phase-chief.ts` et ses routes, sur le modèle de `bridge/orchestrator.ts` ; rien de plus que l'accroche dans `bridge/board-routes.ts`).
+  1. Démarrer le chef d'une phase ouverte, dans le dossier du dépôt, par `launchAgent()` / `promptAndConfirm()` : un seul par phase, jamais deux démarrages en parallèle, mêmes modèle et réglages que l'orchestrateur. Le reprendre avec son ancienne conversation si elle existe, sans jamais la confondre avec celle de l'orchestrateur, qui travaille dans le même dossier.
+  2. Un prénom tiré au hasard dans une courte liste (français, sans doublon entre chefs vivants du dépôt), gardé avec la phase jusqu'à sa validation, relances comprises. C'est un fait durable ; l'état du terminal, lui, se lit dans l'instantané.
+  3. Une note de mémoire par phase (même limite que celle de l'orchestrateur), écrite par le chef et relue à son démarrage.
+  4. Sa consigne de départ : la phase et son objectif, sa note, ce qu'il fait (découper en cartes et lots planifiés, suivre, débloquer), ce qu'il ne fait pas (coder, lancer un lot, valider), et ses trois retours : fait, bloqué, à décider. Il les écrit dans la discussion du projet, brièvement.
+  5. `GET /api/phases` donne le chef de chaque phase : prénom, terminal vivant ou non.
+  6. Qui démarre : l'opérateur, ou l'orchestrateur du dépôt quand l'autonomie est active, 3 chefs vivants au plus par dépôt. Tout autre terminal reçoit un 403. Un chef n'a aucun droit de plus qu'un agent ordinaire dans cette carte.
+  7. Ne jamais proposer un chef vivant dans « Faire le ménage » (`bridge/tidy.ts`), le reprendre après un redémarrage (`bridge/resume-lost.ts`), et marquer ses messages dans les fils (`bridge/comments.ts`). Valider la phase ne ferme pas son terminal de force : il devient proposé au ménage.
+  
+  Écris un ADR : pourquoi un chef par phase, pourquoi il ne lance rien pour l'instant, pourquoi l'opérateur ne parle qu'à l'orchestrateur. Documente les routes dans `skills/herdwise/SKILL.md`.
+
+  - [ ] Démarrer le chef d’une phase ouvre un seul agent, qui connaît sa phase et sa note
+  - [ ] Son prénom et sa note survivent à une relance et à un redémarrage du bridge (testé)
+  - [ ] Un autre terminal que l’opérateur ou l’orchestrateur autorisé reçoit 403, et la limite de 3 est tenue (testé)
+  - [ ] Un chef n’est jamais pris pour l’orchestrateur, ni l’inverse (testé)
+  - [ ] ADR écrit, routes documentées dans la skill, fragment changes/ en bump minor
+
+### Not in a lot
+
+- **Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte** — review
+
+  Deux sessions Claude ouvertes dans le même dossier (par exemple l'orchestrateur d'un projet et un second agent lancé à côté par `hc run`) sont confondues par le board. Constaté : `GET /api/snapshot` donne aux deux terminaux la même dernière phrase (`said`), le même contexte (`ctxPct`, `ctxTokens`), et ce sont ceux de l'agent qui a écrit en dernier. L'opérateur lit donc une jauge et une phrase fausses, sans rien qui le signale.
+  
+  **Cause constatée.** Ces terminaux herdr-core n'ont pas d'`agentSessionId` dans l'instantané. Le board se rabat alors sur la conversation la plus récente du dossier (`bridge/context.ts`, et le repli de l'historique dans `bridge/server.ts`).
+  
+  **À faire.**
+  1. Chercher une source sûre de l'identifiant de session d'un terminal herdr-core : ce que hc donne déjà (processus au premier plan, arguments `--resume` / `--session-id`), ou ce que Claude Code écrit lui-même par processus. Vérifier sur de vraies sessions, y compris après `/clear`, où l'identifiant change.
+  2. Quand l'identifiant est connu, l'utiliser partout où l'on devine aujourd'hui par le dossier : jauge, dernière phrase, historique, consommation.
+  3. Quand il reste inconnu et que plusieurs agents vivants partagent le dossier, ne rien afficher plutôt que de deviner (« a gauge that might be wrong is worse than no gauge », CLAUDE.md). Seul dans son dossier, le comportement actuel reste.
+  
+  **Ne pas changer.** Aucun nouveau processus lancé par le bridge (ADR 0072), aucune nouvelle boucle : la lecture suit le rythme existant et reste bon marché. Les cartes, chacune dans son dossier, ne doivent pas bouger.
+
+  - [ ] Deux sessions Claude vivantes dans le même dossier montrent chacune leur propre dernière phrase, contexte et historique
+  - [ ] Identifiant inconnu et dossier partagé : rien n’est affiché, jamais les données de l’autre (testé)
+  - [ ] Un agent seul dans son dossier et les cartes se comportent comme avant (testé)
+  - [ ] Un fragment changes/ en bump patch

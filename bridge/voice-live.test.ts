@@ -305,12 +305,14 @@ describe("an answer is owed", () => {
     it(`does not send « ${said} » on as a new question`, async () => {
       await ask("où en est le lot ?");
       typed.length = 0;
-      expect(await ask(said)).toMatchObject({ waiting: true, say: expect.stringContaining("J'attends") });
+      const nudged = await ask(said);
+      expect(nudged).toMatchObject({ waiting: true, say: expect.stringContaining("J'attends") });
+      expect(nudged).not.toHaveProperty("sent");
       expect(typed).toEqual([]);
     });
 
   it("sends a real question on, and a nudge when nothing is owed", async () => {
-    await ask("et alors, lance aussi le lot 2");
+    expect(await ask("et alors, lance aussi le lot 2")).toMatchObject({ waiting: true, sent: true });
     await answer({ say: "ok" });
     await ask("et alors ?");
     expect(typed).toHaveLength(2);
@@ -417,6 +419,15 @@ describe("call journal and closing lines", () => {
     expect(r!.status).toBe(200);
     const { replies } = (await (await call(`/api/voice/replies?repo=${encodeURIComponent(repo)}&after=0`, null))!.json()) as { replies: { say: string }[] };
     expect(replies.some((x) => /je gère/.test(x.say))).toBe(false);
+  });
+
+  it("tells the voice to word a wait itself, once, inventing nothing, in both languages", () => {
+    const fr = liveSessionBody(repo, "v=0").session.instructions;
+    expect(fr).toContain("Point d'attente");
+    expect(fr).toContain("n'invente aucun avancement");
+    const en = liveSessionBody(repo, "v=0", undefined, "marin", [], undefined, "en").session.instructions;
+    expect(en).toContain("Waiting update");
+    expect(en).toContain("never invent progress");
   });
 
   it("tells the voice never to say the closing lines, nor to announce without delegating, in both languages", () => {
