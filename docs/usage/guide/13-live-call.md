@@ -9,7 +9,7 @@ Needs your own OpenAI key (paid): [Dictation](./10-dictation-read-aloud.md), “
 2. Ask. Two kinds of answers:
    - **At once**, from the board's state: lots in progress, agents at work, blocked or stopped cards and why, latest deliveries, what waits for your decision or review.
    - **Through the agent**, for everything else and for any action: why, how, the code, “launch the next lot”. If it takes research, you first hear one sentence with what is already known, then the result.
-3. Say you want to hang up, or tap the cross.
+3. Say goodbye, or tap the cross. The voice says goodbye and the call closes three seconds later; speak in the meantime and it stays open. If an answer is still due, it tells you it will be on the screen. When in doubt, it asks first.
 
 From a card's agent, the voice only knows that card and its lot.
 

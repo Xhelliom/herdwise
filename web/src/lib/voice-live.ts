@@ -46,7 +46,7 @@ const ANSWER_MS = 1500;
  */
 const WORDS = {
   fr: {
-    goodbye: /raccroch|\bappel\b|au revoir|[àa] (plus|bientôt|demain)\b|bonne (journée|soirée|nuit)|je te laisse|\b(ciao|tchao|bye)\b/i,
+    goodbye: /raccroch|\bappel\b|au revoir|[àa] (plus|bientôt|demain|toute|tout [àa] l['’]heure|la prochaine)\b|\bsalut\b|j['’]y vais|on (s['’])?arr[êe]te l[àa]|bonne (journée|soirée|nuit)|je te laisse|\b(ciao|tchao|bye)\b/i,
     earlyYes: /\b(oui|ouais)\b/i,
     you: "Opérateur : ",
     voice: "Voix : ",
@@ -55,12 +55,11 @@ const WORDS = {
     since: (s: number) => `Depuis ${s < 60 ? `${s} s` : `${Math.round(s / 60)} min`}.`,
     doing: "Activité de l'agent : ",
     nothing: "Rien de nouveau de l'agent.",
-    bye: "À plus !",
     failed: (why: string) => `Je n'ai pas pu transmettre la question à l'agent (${why}).`,
     error: "erreur",
   },
   en: {
-    goodbye: /\bhang(ing)? up\b|\bthe call\b|\b(good ?)?bye\b|\bsee (you|ya)\b|\btalk (to you )?(later|soon)\b|\bgood night\b|\bhave a (good|nice|great) (day|one|evening|night)\b|\b(gotta|got to) go\b|\bthat['’]s all\b|\bciao\b/i,
+    goodbye: /\bhang(ing)? up\b|\bthe call\b|\b(good ?)?bye\b|\bsee (you|ya)\b|\btalk (to you )?(later|soon)\b|\bgood night\b|\bhave a (good|nice|great) (day|one|evening|night)\b|\b(gotta|got to) go\b|\bthat['’]s all\b|\bciao\b|\btake care\b|\bcatch you later\b/i,
     earlyYes: /\b(yes|yeah|yep)\b/i,
     you: "Operator: ",
     voice: "Voice: ",
@@ -69,12 +68,12 @@ const WORDS = {
     since: (s: number) => `For ${s < 60 ? `${s} s` : `${Math.round(s / 60)} min`}.`,
     doing: "What the agent is doing: ",
     nothing: "Nothing new from the agent.",
-    bye: "See you!",
     failed: (why: string) => `I couldn't pass the question on to the agent (${why}).`,
     error: "error",
   },
 };
-const GOODBYE_MS = 1500;
+/** After the voice's goodbye: the operator may still speak and keep the call. */
+const GOODBYE_MS = 3000;
 /** Once the request is with the agent the voice says so, unless the answer is already back by then. */
 const ANNOUNCE_MS = 2_000;
 /** How often news of a wait is looked for; without any, silence. */
@@ -112,7 +111,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
   let turn = ""; // what the operator said since the last silence or delegation
   let turnTimer: ReturnType<typeof setTimeout> | undefined;
   let delegations = 0;
-  let leaving = false;
+  let leaving: ReturnType<typeof setTimeout> | undefined;
   let call = ""; // the bridge's handle on this session
   const replies = (after?: number) => `/api/voice/replies?${new URLSearchParams(to)}&call=${encodeURIComponent(call)}${after === undefined ? "" : `&after=${after}`}`;
   const send = (type: string, content: string, about = delegation) => {
@@ -185,6 +184,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     if (ended) return;
     ended = true;
     clearTimeout(turnTimer);
+    clearTimeout(leaving);
     think(false);
     stopPull();
     releaseScreen();
@@ -201,24 +201,33 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
 
   const ask = (body: { text: string; confirm?: boolean; ending?: boolean; answer?: string }) =>
     apiRequest<{ say?: string; thinking?: string; hangup?: boolean; confirm?: boolean; waiting?: boolean; ask?: boolean; sent?: boolean }>("/api/voice/ask", { method: "POST", body: JSON.stringify({ ...to, ...body, talk }) }, 25_000);
-  /** Hang-up accepted: leave the voice time for its goodbye, then end like the cross does. */
-  const bye = () => {
+  const closeSoon = () => {
+    clearTimeout(leaving);
+    leaving = setTimeout(() => hangUp(), GOODBYE_MS);
+  };
+  /** A goodbye: the voice answers it, then the call ends like the cross does — unless the operator speaks. */
+  const bye = (say?: string) => {
     if (leaving) return;
-    leaving = true;
+    confirm = null;
     think(false);
     clearTimeout(turnTimer);
-    tell({ say: words.bye });
-    setTimeout(() => hangUp(), GOODBYE_MS);
+    if (say) send("session.commentary.append", say);
+    closeSoon();
   };
   /** The voice may never delegate a request to hang up: the phone has the bridge judge it. */
   const checkEnding = (text: string) => {
     if (!words.goodbye.test(text)) return;
     const at = delegations;
     const read = heard.length;
+    // shortcut: a delegation arriving while this is in flight may type the words before a goodbye twice.
     ask({ text, ending: true }).then(
       (r) => {
-        // A delegation came meanwhile: it carries these words, and its answer the question.
-        if (!r.confirm || confirm || at !== delegations || leaving || ended) return;
+        // A delegation came meanwhile: it carries these words, and its answer the rest.
+        if (!(r.confirm || r.hangup) || confirm || at !== delegations || leaving || ended) return;
+        if (r.hangup) {
+          heard = heard.slice(read);
+          return bye(r.say);
+        }
         if (!r.ask) heard = heard.slice(read); // dealt with: delegated late, they would ask twice
         confirm = { spoken: false, words: "" };
         if (r.say) send("session.commentary.append", r.say, null);
@@ -237,7 +246,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     const at = delegations;
     ask({ text, confirm: true }).then(
       (r) => {
-        if (r.hangup) return bye();
+        if (r.hangup) return bye(r.say);
         if (at !== delegations || !words.goodbye.test(text)) return;
         confirm = null; // not a yes, yet about leaving: maybe a new request
         checkEnding(text);
@@ -256,6 +265,11 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     if (ev.type === "session.started") h.onLive();
     else if (ev.type === "session.paused" || ev.type === "session.resumed") h.onStandby(ev.type === "session.paused");
     else if (ev.type === "session.input_transcript.delta" && ev.delta) {
+      if (leaving && ev.delta.trim()) {
+        clearTimeout(leaving); // they spoke again: the call goes on
+        leaving = undefined;
+        think(owed);
+      }
       heard += ev.delta;
       turn += ev.delta;
       said("you", ev.delta);
@@ -265,6 +279,7 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
       turnTimer = setTimeout(turnOver, ANSWER_MS);
     } else if (ev.type === "session.output_transcript.delta" && ev.delta) {
       if (confirm) confirm.spoken = true;
+      if (leaving) closeSoon(); // the three seconds start once the goodbye is said
       said("voice", ev.delta);
     }
     else if (ev.type === "session.delegation.created") {
@@ -288,9 +303,9 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
         think(true);
         ask({ text, answer }).then(
           (r) => {
-            if (r.hangup) return bye();
-            if (leaving || ended) return;
             owed = !!r.waiting;
+            if (r.hangup) return bye(r.say);
+            if (leaving || ended) return;
             // Another request reached the agent during a wait: it is the one to announce and cite now.
             if (again && r.sent && !r.confirm) {
               take();
