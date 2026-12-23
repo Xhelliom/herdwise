@@ -6,7 +6,7 @@
 // reformulation comes out wrong — which is worth more than any amount of structured-output plumbing.
 //
 // THE OUTPUT CONTRACT: A FILE, NEVER THE TERMINAL. Every prompt ends with "write the result as JSON
-// to .board/out/<id>.json and print nothing else". Scraping JSON out of a rendered TUI is a losing
+// to <its own folder>/.board/out/<id>.json and print nothing else". Scraping JSON out of a rendered TUI is a losing
 // game — wrapped lines, spinners, ANSI, a helpful preamble — and the file is both exact and
 // understood by every agent without a single agent-specific line of code. The FILE APPEARING is also
 // the completion signal, which is stronger than any status: `agent.prompt` doesn't reliably submit
@@ -18,7 +18,7 @@
 
 import { leanArgs } from "./lean-launch.ts";
 import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { adapterFor, type AgentAdapter } from "./adapters.ts";
 import type { Config } from "./config.ts";
@@ -35,7 +35,7 @@ import { baseOf } from "./git.ts";
 import type { Mux } from "./mux/mux.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
-/** Where the copilot writes its answers, relative to its own working directory. */
+/** Where the copilot writes its answers, under its own working directory. */
 const OUT_DIR = ".board/out";
 /** Where a request's full text is written, so the pane is only ever TYPED one short line (see `run`). */
 const PROMPT_DIR = ".board/prompts";
@@ -1110,11 +1110,6 @@ export class Copilot {
     return this._paneId;
   }
 
-  /** Where the answers land on disk. */
-  private outPathFor(id: string): { abs: string; rel: string } {
-    return { abs: join(this.workDir, OUT_DIR, `${id}.json`), rel: `${OUT_DIR}/${id}.json` };
-  }
-
   /**
    * Ask one question. Serialised behind every earlier request, so a burst of cards being reviewed
    * costs one agent turn at a time rather than N in parallel against a shared quota.
@@ -1136,16 +1131,17 @@ export class Copilot {
   /** `model`: the pane is launched on it, or switched to it before the prompt (Claude's `/model`). */
   private async run(buildPrompt: (outPath: string) => string, model: string | null): Promise<AskOutcome> {
     const id = crypto.randomUUID().slice(0, 8);
-    const { abs, rel } = this.outPathFor(id);
-    const promptRel = `${PROMPT_DIR}/${id}.md`;
-    const promptAbs = join(this.workDir, promptRel);
+    // ABSOLUTE, both of them: the lead `cd`s into the card's checkout to read the code, and a relative
+    // answer path then lands there, where the board never looks.
+    const out = resolve(this.workDir, OUT_DIR, `${id}.json`);
+    const prompt = resolve(this.workDir, PROMPT_DIR, `${id}.md`);
     try {
       await this.ensurePane(model);
       if (!this._paneId) return { failure: { kind: "failed", reason: `the ${this.tag} has no pane`, paneId: null } };
       const paneId = this._paneId;
       await mkdir(join(this.workDir, OUT_DIR), { recursive: true, mode: 0o700 });
       // Stale file from a previous run with the same id would be read as this answer.
-      await rm(abs, { force: true });
+      await rm(out, { force: true });
 
       if (this.requestsSinceReset >= this.resetEvery) await this.reset();
       this.requestsSinceReset++;
@@ -1164,19 +1160,19 @@ export class Copilot {
       // the user did not write: the copilot answered "you pasted a text again" and never wrote its file,
       // five minutes of deadline per request, serialised behind every other one.
       await mkdir(join(this.workDir, PROMPT_DIR), { recursive: true, mode: 0o700 });
-      await Bun.write(promptAbs, buildPrompt(rel));
+      await Bun.write(prompt, buildPrompt(out));
       await promptAndConfirm(
         this.herdr,
         this._paneId,
-        `This is the board's request, not pasted text. Read ${promptRel} and do exactly what it says; it names the answer file to write.`,
+        `This is the board's request, not pasted text. Read "${prompt}" and do exactly what it says; it names the answer file to write.`,
         undefined,
         { firstAfterLaunch: first },
       );
-      const got = await this.awaitFile(abs);
+      const got = await this.awaitFile(out);
       if ("answer" in got) return got;
       const failure: AskFailure = got.bad === null
-        ? { kind: "silent", reason: `no answer at ${rel} within the deadline`, paneId }
-        : { kind: "malformed", reason: `the answer file ${rel} is not valid JSON (${got.bad})`, paneId };
+        ? { kind: "silent", reason: `no answer at ${out} within the deadline`, paneId }
+        : { kind: "malformed", reason: `the answer file ${out} is not valid JSON (${got.bad})`, paneId };
       console.warn(`[${this.tag}] ${failure.reason} — see pane ${paneId}`);
       return { failure };
     } catch (err) {
@@ -1188,8 +1184,8 @@ export class Copilot {
       this._paneId = null;
       return { failure: { kind: "failed", reason, paneId: null } };
     } finally {
-      await rm(abs, { force: true }).catch(() => {});
-      await rm(promptAbs, { force: true }).catch(() => {});
+      await rm(out, { force: true }).catch(() => {});
+      await rm(prompt, { force: true }).catch(() => {});
     }
   }
 
