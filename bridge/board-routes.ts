@@ -67,6 +67,7 @@ import { gatesRunning, gatesWaiting, parseGate } from "./gate.ts";
 import { HELD_ERROR, hold, release, writerOf } from "./held.ts";
 import { recordOperatorSaid } from "./operator-said.ts";
 import { handleOrchestratorRoute } from "./orchestrator-routes.ts";
+import { handlePhaseChiefRoute } from "./phase-chief-routes.ts";
 import { handleHelpRoute } from "./help-routes.ts";
 import { handleOpenRoute } from "./open-routes.ts";
 import { handleUpdateRepairRoute } from "./update-repair.ts";
@@ -504,6 +505,8 @@ async function route(
   if (project) return project;
   const orchestrator = await handleOrchestratorRoute(pathname, req, ctx);
   if (orchestrator) return orchestrator;
+  const chief = await handlePhaseChiefRoute(pathname, req, ctx, req.headers.get(PANE_HEADER)?.trim() || null);
+  if (chief) return chief;
   const help = await handleHelpRoute(pathname, req, ctx);
   if (help) return help;
   const migrated = await handleMigrateHcRoute(pathname, req, ctx);
