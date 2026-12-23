@@ -9,6 +9,7 @@ import { AGE_TONE_CLASS, ageTone } from "@/lib/status-age";
 import { cardPath } from "@/lib/board";
 import type { AgentView } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AgentSign } from "./actor-token";
 import { CtxBar } from "./ctx-bar";
 import { StatusDot } from "./status-badge";
 
@@ -81,18 +82,21 @@ export function AgentLine({ agent, onOpen, compact = false, current = false }: {
     >
       <StatusDot status={agent.status} className={cn(id.state === "idle" && "opacity-55")} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <button
-          type="button"
-          onClick={() => onOpen(agent.paneId)}
-          aria-label={`${id.name}, ${t(`agents.role.${id.role}`)}, ${said}`}
-          aria-current={current ? "page" : undefined}
-          className={cn(
-            "min-w-0 truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50",
-            id.state === "idle" ? "text-foreground/75" : "font-medium",
-          )}
-        >
-          {id.name}
-        </button>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {id.role === "chief" && <AgentSign />}
+          <button
+            type="button"
+            onClick={() => onOpen(agent.paneId)}
+            aria-label={`${id.name}, ${t(`agents.role.${id.role}`)}, ${said}`}
+            aria-current={current ? "page" : undefined}
+            className={cn(
+              "min-w-0 truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50",
+              id.state === "idle" ? "text-foreground/75" : "font-medium",
+            )}
+          >
+            {id.name}
+          </button>
+        </span>
         <AgentDetail id={id} />
         {/* Phone: the third, discreet line. */}
         <span className={cn("flex min-w-0 gap-1 text-xs text-muted-foreground", !compact && "lg:hidden")}>

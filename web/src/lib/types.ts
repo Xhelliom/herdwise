@@ -61,6 +61,8 @@ export interface AgentView {
    *  the cache has since gone cold: the pane screen offers a fresh session from it (auto-handoff.ts).
    *  Same gating as `cardId`. */
   handoffReady?: boolean;
+  /** This pane is a phase's chief (bridge `withChiefs`, ADR 0087): its first name and its phase's. */
+  chief?: { name: string; phase: string };
   /** « En main » (ADR 0058): the operator has this pane's card in hand. Same gating as `cardId`. */
   held?: boolean;
   /**
@@ -110,7 +112,8 @@ export interface AgentView {
  * Takes just the fields it needs (not the full `AgentView`) so a board `CardRuntime` — which mirrors
  * these same names but isn't a full pane — can name itself the same way (see `card-tile.tsx`).
  */
-export function paneDisplayName(pane: Pick<AgentView, "paneLabel" | "sessionName" | "kind" | "agent">): string {
+export function paneDisplayName(pane: Pick<AgentView, "paneLabel" | "sessionName" | "kind" | "agent" | "chief">): string {
+  if (pane.chief) return `${pane.chief.name} · ${pane.chief.phase}`;
   if (pane.paneLabel) return pane.paneLabel;
   if (pane.sessionName) return pane.sessionName;
   return pane.kind === "shell" ? "shell" : pane.agent;

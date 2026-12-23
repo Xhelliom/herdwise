@@ -38,4 +38,10 @@ describe("agentIdentity", () => {
     expect(id({ status: "done", statusSince: 5 }).sinceAtLeast).toBeUndefined();
     expect(id({ status: "idle", peer: "dev" })).toMatchObject({ state: "idle", word: "idle", machine: "dev" });
   });
+
+  it("a phase's chief is « first name · phase », over what it last said", () => {
+    expect(id({ paneLabel: "chef-Léa-1234abcd", chief: { name: "Léa", phase: "Hors ligne" }, said: "Fait : le lot est prêt." })).toMatchObject({
+      name: "Léa · Hors ligne", role: "chief", detail: "Fait : le lot est prêt.",
+    });
+  });
 });

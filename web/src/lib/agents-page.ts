@@ -1,6 +1,6 @@
 // The Agents page, as pure data: who is shown, under which project, in what order. The page
 // (components/agents-page.tsx) only draws what this returns.
-import { isOrchestrator, projectOf } from "./agent-groups";
+import { chiefsUnderOrchestrator, isOrchestrator, projectOf } from "./agent-groups";
 import { nameOf, stateOf } from "./agent-identity";
 import { paneDisplayName, type AgentView } from "./types";
 
@@ -69,7 +69,9 @@ export function agentsPage(herd: AgentView[], f: AgentsFilters, query: string, i
         Number(!isOrchestrator(a)) - Number(!isOrchestrator(b)) ||
         (b.statusSince ?? 0) - (a.statusSince ?? 0),
     );
-    return { project, agents, live: agents.some((a) => stateOf(a) !== "idle") };
+    // Within one state only: a chief that waits never sinks under a resting orchestrator.
+    const placed = (["needs", "working", "idle"] as const).flatMap((s) => chiefsUnderOrchestrator(agents.filter((a) => stateOf(a) === s)));
+    return { project, agents: placed, live: agents.some((a) => stateOf(a) !== "idle") };
   });
   const worst = (g: ProjectGroup) => Math.min(...g.agents.map((a) => RANK[stateOf(a)]));
   const latest = (g: ProjectGroup) => Math.max(...g.agents.map((a) => a.statusSince ?? 0));

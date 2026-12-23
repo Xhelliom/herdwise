@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { AGENT_GROUPS, groupMembers, projectOf } from "@/lib/agent-groups";
 import type { AgentView } from "@/lib/types";
 import { agentIdentity } from "@/lib/agent-identity";
+import { AgentSign } from "./actor-token";
 import { AgentDetail, MachineChip, ModelEffort } from "./agent-line";
 import { Button } from "./ui/button";
 import { Chip } from "./ui/chip";
@@ -31,6 +32,7 @@ export function AgentRow({ agent, onOpen }: { agent: AgentView; onOpen: (paneId:
         )}
       >
         <StatusDot status={agent.status} />
+        {id.role === "chief" && <AgentSign />}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-3">
             {/* Its ::after covers the row: the whole line opens the pane, the card link sits above it. */}

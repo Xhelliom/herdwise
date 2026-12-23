@@ -21,6 +21,7 @@ import { ProjectOpen } from "@/components/project-open";
 import { MigrateAllHc } from "@/components/migrate-hc-button";
 import { MachineSwitcher } from "@/components/machine-switcher";
 import { DeliverableLinks, recentDeliverables } from "@/components/card-deliverables";
+import { PhaseChief } from "@/components/phase-chief";
 import { PhaseSheet } from "@/components/phase-sheet";
 import { PhaseTemplate } from "@/components/phase-template";
 import { LotAction, PhaseLots, lotState } from "@/components/project-lots";
@@ -632,6 +633,7 @@ export function ProjectRoute() {
                               .join(" · ")}
                           </span>
                         </button>
+                        {p.phase?.chief && <PhaseChief phase={p.phase} onChanged={reload} />}
                         {/* One row, stacked full width on a very narrow phone. */}
                         <div className="grid gap-2 min-[360px]:flex min-[360px]:flex-wrap">
                           <Button variant="success" className={ACT} onClick={() => setValidating(p)}>
@@ -677,7 +679,7 @@ export function ProjectRoute() {
                     <section key={p.key} id={`phase-${p.key}`} aria-label={p.title || t("project.noPhase")} className={cn(PANEL, "gap-4")}>
                       {/* One grid: on a phone the goal and the figures run under the ring, beside it on a wide screen. */}
                       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:gap-x-5">
-                        <div className="sm:row-span-3 sm:self-center">
+                        <div className="sm:row-span-4 sm:self-center">
                           <PhaseRing p={p} />
                         </div>
                         <div className="flex items-start gap-2">
@@ -693,6 +695,11 @@ export function ProjectRoute() {
                           {phaseMenu(p)}
                         </div>
                         {p.goal && <p className="col-span-2 text-sm leading-snug text-muted-foreground sm:col-span-1 sm:col-start-2">{p.goal}</p>}
+                        {p.phase && (
+                          <div className="col-span-2 empty:hidden sm:col-span-1 sm:col-start-2">
+                            <PhaseChief phase={p.phase} onChanged={reload} />
+                          </div>
+                        )}
                         <div className="col-span-2 sm:col-span-1 sm:col-start-2">{figures(p)}</div>
                       </div>
                       <div className="flex flex-col gap-2">
@@ -787,6 +794,8 @@ export function ProjectRoute() {
                               </span>
                               <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
                             </button>
+                            {/* Folded, only a chief already named; offering one waits for the phase to be open. */}
+                            {p.phase && (open || p.phase.chief) && <PhaseChief phase={p.phase} onChanged={reload} />}
                             {open && (
                               <div className="flex flex-col gap-3 pb-1">
                                 <div className="flex items-start gap-2">

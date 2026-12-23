@@ -45,6 +45,14 @@ export function chiefOfPane(db: ChiefDb, a: Labelled): { name: string; phase: Ph
   return null;
 }
 
+/** Mark the panes that are a phase's chief with its first name and its phase's, for the lists that name agents. */
+export function withChiefs(panes: AgentView[], db: ChiefDb): AgentView[] {
+  return panes.map((p) => {
+    const c = chiefOfPane(db, p);
+    return c ? { ...p, chief: { name: c.name, phase: c.phase.name } } : p;
+  });
+}
+
 /** The phase's live chief, or null. */
 export function findChief(snap: EngineSnapshot, db: ChiefDb, phase: Pick<Phase, "id" | "repoPath">): string | null {
   const c = db.getPhaseChief(phase.id);

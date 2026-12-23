@@ -835,7 +835,7 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
 
 ### Lot — Chefs · un chef sur une phase (launched, one at a time)
 
-- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — review
+- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — done
   - after: Chef de phase : le démarrer, lui donner un prénom et une mémoire
 
   Montrer dans l'app le chef d'une phase, livré côté bridge par la carte précédente. Pas de nouvel écran : on suit des phases, pas des équipes.
@@ -848,10 +848,10 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   
   Lisible sur téléphone d'abord, noms de phase longs compris ; textes en français et en anglais ; thèmes clair et sombre. Ne retire aucune action existante. Publie une capture téléphone et une capture ordinateur sur la carte. Mets à jour la page du guide concernée dans `docs/usage/guide/` (en anglais).
 
-  - [ ] La phase montre le prénom de son chef et son état, et un toucher ouvre sa conversation
-  - [ ] La liste des agents et l’en-tête disent « prénom · phase », avec un signe d’agent
-  - [ ] Une phase sans chef propose « Confier à un chef »
-  - [ ] Captures téléphone et ordinateur publiées, fragment changes/ en bump minor
+  - [x] La phase montre le prénom de son chef et son état, et un toucher ouvre sa conversation
+  - [x] La liste des agents et l’en-tête disent « prénom · phase », avec un signe d’agent
+  - [x] Une phase sans chef propose « Confier à un chef »
+  - [x] Captures téléphone et ordinateur publiées, fragment changes/ en bump minor
 - **Chef de phase : le démarrer, lui donner un prénom et une mémoire** — done
   - after: Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte
 

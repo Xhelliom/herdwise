@@ -6,6 +6,7 @@ import { projectOf } from "@/lib/agent-groups";
 import { agentIdentity } from "@/lib/agent-identity";
 import type { AgentView } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AgentSign } from "./actor-token";
 import { MachineChip, ModelEffort, STATE_TONE, useStateSaid } from "./agent-line";
 import { CtxBar } from "./ctx-bar";
 import { SubagentsLine } from "./subagents-line";
@@ -49,7 +50,10 @@ export function AgentViewIdentity({ agent, stale, phone = false }: { agent: Agen
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       {/* The state drops under the name rather than squeeze it: a card title is long, a phone narrow. */}
       <div className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2.5", phone && "gap-x-1.5")}>
-        <span className={cn("min-w-0 max-w-full truncate font-semibold leading-tight", phone ? "basis-full text-base" : "text-[17px]")}>{id.name}</span>
+        <span className={cn("flex min-w-0 max-w-full items-center gap-1.5 font-semibold leading-tight", phone ? "basis-full text-base" : "text-[17px]")}>
+          {id.role === "chief" && <AgentSign />}
+          <span className="min-w-0 truncate" title={id.name}>{id.name}</span>
+        </span>
         {/* One box, so the percentage never drops to a line of its own. */}
         <span className="flex min-w-0 max-w-full items-baseline gap-1">
           <span className={cn("min-w-0 truncate", phone ? "text-xs" : "text-[13px]", id.state === "idle" ? "text-muted-foreground" : STATE_TONE[id.state], stale && "opacity-50")}>{said}</span>
