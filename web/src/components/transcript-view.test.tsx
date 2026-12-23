@@ -312,7 +312,7 @@ describe("TranscriptView images", () => {
     render(<TranscriptView entries={[imageTurn("t1", IMG)]} />);
     expect(screen.getByAltText("render.png")).toHaveAttribute(
       "src",
-      `/api/gallery/file?p=${encodeURIComponent(IMG)}`,
+      `/api/gallery/file?p=${encodeURIComponent(IMG)}&thumb=1`,
     );
     // The collapsed "Read /path" row is gone — that's the whole point of the change.
     expect(screen.queryByText("Read")).not.toBeInTheDocument();

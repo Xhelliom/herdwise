@@ -3,7 +3,7 @@ import { useT } from "@/i18n";
 import { ChevronLeft, ChevronRight, ExternalLink, Maximize, Minus, Plus, X } from "lucide-react";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchContentRef } from "react-zoom-pan-pinch";
 
-import { GalleryImg, imageSrc } from "@/components/gallery-img";
+import { GalleryFull, GalleryThumb, imageSrc } from "@/components/gallery-img";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { closeLightbox, imageName, useLightbox } from "@/lib/lightbox";
 
@@ -22,8 +22,8 @@ import { closeLightbox, imageName, useLightbox } from "@/lib/lightbox";
 // drag stays the scroller's swipe; past 1 the scroller is locked and the drag moves the image.
 // `touch-action` on the panes keeps the browser from pinch-zooming the PAGE instead.
 //
-// Which image you are on is scroll position over pane width. `loading="lazy"` then means a swipe-through fetches one image at a time, not the whole set:
-// these are full-size renders and this is a phone on a tailnet.
+// Which image you are on is scroll position over pane width. Only the image you are on loads
+// at full size (GalleryFull): these are full-size renders and this is a phone on a tailnet.
 
 /**
  * Mounted once at the root; shows whatever lib/lightbox.ts currently holds. Nothing renders until
@@ -200,7 +200,7 @@ export function ImageLightbox({
                     wrapperStyle={{ width: "100%", height: "100%", containerType: "size" }}
                     wrapperClass={zoomed ? "cursor-grab active:cursor-grabbing" : ""}
                   >
-                    <GalleryImg path={path} className="block max-h-[100cqh] max-w-[100cqw]" />
+                    <GalleryFull path={path} current={i === current} className="block max-h-[100cqh] max-w-[100cqw]" />
                   </TransformComponent>
                 </TransformWrapper>
               </div>
@@ -234,7 +234,7 @@ export function ImageLightbox({
                   aria-current={i === current}
                   className="size-12 shrink-0 overflow-hidden rounded-md opacity-50 outline-offset-[-2px] hover:opacity-80 aria-[current=true]:opacity-100 aria-[current=true]:outline-2 aria-[current=true]:outline-white"
                 >
-                  <GalleryImg path={path} alt="" className="size-full object-cover" />
+                  <GalleryThumb path={path} alt="" className="size-full object-cover" />
                 </button>
               ))}
             </div>
