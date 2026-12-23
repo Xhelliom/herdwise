@@ -97,6 +97,8 @@ export interface RunPorts {
   reviewing(): boolean;
   /** Commits the card's branch has over its base; null when it cannot be told (never blocks). */
   commits(card: Card): Promise<number | null>;
+  /** The card's checkout holds uncommitted work. */
+  dirty(card: Card): Promise<boolean>;
   /** The commit the card's branch points at; null when it cannot be told (never blocks). */
   head?(card: Card): Promise<string | null>;
   /** The tail of the worker's pane: its last word, for the operator. */
@@ -306,6 +308,9 @@ export function stepFor(
   // land step asks GitHub again — a wait is answered later, a refusal halts or goes back (`landed`).
   return after(landing(events), pr) ? { kind: "file" } : proven({ kind: "land" });
 }
+
+const UNCOMMITTED_EXPLORE =
+  "the exploration has no commit but its checkout holds uncommitted work — commit or discard it, then resume the run";
 
 /** How {@link orphanedHalt}'s reasons open: infrastructure, which resume.ts reads as mechanical. */
 export const PANE_GONE = "its agent's pane is gone";
@@ -625,6 +630,7 @@ export class RunCoordinator {
         return this.triage(run, card, step.sessionId);
       case "fold": {
         if (await this.moved(run, card)) return;
+        if ((await this.emptyExplore(card, card)) && (await this.ports.dirty(card))) return this.halt(run, card.id, UNCOMMITTED_EXPLORE);
         const r = await this.ports.fold(run, card);
         if (r.ok) return void this.db.recordEvent(card.id, "card.lot_merged", { runId, lot: this.db.getRun(runId)?.lotBranch });
         if (r.error.kind === "busy") return;
@@ -635,6 +641,11 @@ export class RunCoordinator {
       }
       case "pr": {
         if (await this.moved(run, card)) return;
+        // Nothing for a PR or a merge to carry. Measured as it would be opened: a lot's last card carries the others'.
+        if (await this.emptyExplore(card, lotPrCard(run, card))) {
+          if (await this.ports.dirty(card)) return this.halt(run, card.id, UNCOMMITTED_EXPLORE);
+          return this.ports.fileAsDone(card);
+        }
         if (this.ports.direct(run.repoPath)) return this.mergeDirect(run, card);
         // A lot cut from a board branch (an older lot's, a card's) would be "merged" into it, never into the repo's.
         if (run.integration === "lot" && run.lotBase?.startsWith(boardBranchPrefix()))
@@ -666,6 +677,11 @@ export class RunCoordinator {
       case "file":
         return this.ports.fileAsDone(card);
     }
+  }
+
+  /** An explore card ships a conclusion: with no commit (an unknown count is not none) there is nothing to integrate. */
+  private async emptyExplore(card: Card, integrated: Card): Promise<boolean> {
+    return card.category === "explore" && (await this.ports.commits(integrated)) === 0;
   }
 
   /**
@@ -1026,6 +1042,8 @@ export function runHook(
       if (!card.repoPath || !card.branch) return null;
       return (await integrationOf(card.repoPath, card.branch, await baseOf(card)))?.ahead ?? null;
     },
+    dirty: async (card) =>
+      !!card.repoPath && !!card.branch && ((await integrationOf(card.repoPath, card.branch, await baseOf(card)))?.branchDirty ?? false),
     head: async (card) => (card.repoPath && card.branch ? await revOf(card.repoPath, `refs/heads/${card.branch}`) : null),
     lastReply: async (paneId) => (await herdr.readPane(paneId, "recent", 40)).text.slice(-1500),
     sendBack: async (card, failure, index) => {
