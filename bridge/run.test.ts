@@ -38,7 +38,8 @@ function world(
   const seen: { workerReport?: string | null }[] = [];
   let pr: Awaited<ReturnType<RunPorts["openPr"]>> = { ok: true };
   let gate: string | null = null;
-  let commits: number | null = 1;
+  let commits: number | null | ((c: Card) => number) = 1;
+  let dirty = false;
   /** Where the worker's branch points. */
   let head = "h1";
   const gates: GateResult[] = [];
@@ -120,7 +121,8 @@ function world(
     report: async () => opts.report ?? null,
     freeSlots: () => (opts.slots ?? 3) - db.listOpenSessions().length,
     reviewing: () => opts.reviewing ?? false,
-    commits: async () => commits,
+    commits: async (c) => (typeof commits === "function" ? commits(c) : commits),
+    dirty: async () => dirty,
     head: async () => head,
     lastReply: async () => "bilan du worker",
     advance: async (c, role, report) => {
@@ -146,7 +148,8 @@ function world(
     rechecks,
     setPr: (r: typeof pr) => (pr = r),
     setGate: (cmd: string | null) => (gate = cmd),
-    setCommits: (n: number | null) => (commits = n),
+    setCommits: (n: typeof commits) => (commits = n),
+    setDirty: (d: boolean) => (dirty = d),
     setHead: (h: string) => (head = h),
     setPredPr: (p: PrStatus | null) => (predPr = p),
     clock,
@@ -1619,5 +1622,70 @@ describe("a repo set to merge direct (ADR 0043)", () => {
     await toIntegration(db, a, w);
     expect(w.calls.slice(-2)).toEqual(["merge a", "done a"]);
     expect(w.calls.some((c) => c.startsWith("lot ") || c.startsWith("fold "))).toBe(false);
+  });
+});
+
+describe("an exploration with no commit ships no PR: filed as done", () => {
+  async function run(opts: { category?: "explore"; commits: number | null; direct?: boolean; integration?: "card" | "lot"; dirty?: boolean }) {
+    const db = new BoardDb(":memory:");
+    const a = db.createCard({ title: "a", repoPath: "/r", status: "ready", ...(opts.category && { category: opts.category }) });
+    const lot = db.createRun({ repoPath: "/r", cardIds: [a.id], foldInCap: 0, integration: opts.integration ?? "card" });
+    if (opts.integration === "lot") db.setLotBranch(lot.id, "board/lot-x", "main");
+    const w = world(db, { direct: opts.direct });
+    w.setCommits(opts.commits);
+    w.setDirty(opts.dirty ?? false);
+    w.coord.update(snap());
+    await flush();
+    land(db, a);
+    for (let i = 0; i < 8; i++) (w.coord.update(snap({ "p-a": "idle" })), await flush());
+    return { db, a, w, integrated: w.calls.filter((c) => /^(pr|merge|done) /.test(c)) };
+  }
+
+  for (const [name, opts] of [["a PR per card", {}], ["merge direct", { direct: true }], ["one PR for the lot", { integration: "lot" as const }]] as const) {
+    it(`${name}: filed, the lot finishes, no halt`, async () => {
+      const { db, a, w, integrated } = await run({ category: "explore", commits: 0, ...opts });
+      expect(integrated).toEqual(["done a"]);
+      expect(events(db, a, "run.halted")).toHaveLength(0);
+      expect(db.getCard(a.id)!.status).toBe("done");
+      w.coord.update(snap());
+      await flush();
+      expect(db.runFinishedAt(db.getCard(a.id)!.runId!)).not.toBeNull();
+    });
+  }
+
+  it("with commits, or an unknown count, it follows the usual path", async () => {
+    for (const commits of [2, null]) expect((await run({ category: "explore", commits })).integrated).toEqual(["pr a", "done a"]);
+  });
+
+  it("uncommitted work is not filed away: the card halts and says so", async () => {
+    for (const opts of [{}, { integration: "lot" as const }]) {
+      const { db, a, integrated } = await run({ category: "explore", commits: 0, dirty: true, ...opts });
+      expect(integrated).toEqual([]);
+      expect((events(db, a, "run.halted")[0]!.payload as { reason: string }).reason).toContain("uncommitted work");
+    }
+  });
+
+  it("a code card with no commit still halts", async () => {
+    const { db, a, integrated } = await run({ commits: 0 });
+    expect(integrated).toEqual([]);
+    expect(events(db, a, "run.halted")).toHaveLength(1);
+  });
+
+  it("last card of a one-PR lot: the lot's PR still opens for the others", async () => {
+    const db = new BoardDb(":memory:");
+    const a = db.createCard({ title: "a", repoPath: "/r", status: "ready", position: 0 });
+    const x = db.createCard({ title: "x", repoPath: "/r", status: "ready", position: 1, category: "explore" });
+    const lot = db.createRun({ repoPath: "/r", cardIds: [a.id, x.id], foldInCap: 0, integration: "lot" });
+    db.setLotBranch(lot.id, "board/lot-x", "main");
+    const w = world(db);
+    // x has nothing of its own; the lot's branch holds a's commit.
+    w.setCommits((c) => (c.title === "x" && c.branch !== "board/lot-x" ? 0 : 1));
+    w.coord.update(snap());
+    await flush();
+    land(db, a);
+    for (let i = 0; i < 8; i++) (w.coord.update(snap({ "p-a": "idle" })), await flush());
+    land(db, x);
+    for (let i = 0; i < 8; i++) (w.coord.update(snap({ "p-x": "idle" })), await flush());
+    expect(w.calls.filter((c) => /^(pr|done) /.test(c))).toEqual(["done a", "pr x", "done x"]);
   });
 });
