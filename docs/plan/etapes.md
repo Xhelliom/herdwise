@@ -835,7 +835,7 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
 
 ### Lot — Chefs · un chef sur une phase (launched, one at a time)
 
-- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — working
+- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — review
   - after: Chef de phase : le démarrer, lui donner un prénom et une mémoire
 
   Montrer dans l'app le chef d'une phase, livré côté bridge par la carte précédente. Pas de nouvel écran : on suit des phases, pas des équipes.
@@ -873,6 +873,23 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   - [x] Un autre terminal que l’opérateur ou l’orchestrateur autorisé reçoit 403, et la limite de 3 est tenue (testé)
   - [x] Un chef n’est jamais pris pour l’orchestrateur, ni l’inverse (testé)
   - [x] ADR écrit, routes documentées dans la skill, fragment changes/ en bump minor
+
+### Lot — Chefs · verrou et alertes (planned, one at a time)
+
+- **Chef de phase : un vrai verrou sur les lancements, et des alertes qui vont au bon endroit** — backlog
+
+  Trois points relevés en livrant le chef de phase (`bridge/phase-chief.ts`, ADR 0087), à régler avant qu'il serve pour de vrai.
+  
+  1. **« Ne lance pas de lot » n'est qu'une consigne.** Quand l'autonomie du dépôt permet un lancement, la route de lancement d'un lot accepte n'importe quel terminal d'agent. Seul l'orchestrateur vivant du dépôt doit pouvoir lancer un lot, ou reprendre un lot arrêté ; un chef, un agent de carte ou tout autre terminal reçoit un 403 avec une raison claire. L'opérateur, depuis l'app, n'est pas concerné. Vérifier aussi le cas sous objectif actif. Partir de la vérification qui reconnaît déjà l'orchestrateur, ne pas en écrire une deuxième.
+  2. **Un chef bloqué doit pouvoir réveiller l'orchestrateur à chaque fois** (`bridge/mention-wake.ts`). La garde anti-boucle ignore le deuxième `@orchestrateur` d'un agent sans message d'une personne entre les deux. Pour un chef de phase vivant du même dépôt, l'autoriser, avec une borne simple qui empêche toujours deux agents de se répondre sans fin. Pour les autres agents, rien ne change.
+  3. **Les fins de tour d'un chef ne sonnent pas sur le téléphone** (`bridge/index.ts`) : il rend compte à l'orchestrateur, pas à l'opérateur. Un chef arrêté sur une question à l'écran, lui, doit rester signalé.
+  
+  Mettre à jour l'ADR 0087 (la consigne devient un verrou) et `skills/herdwise/SKILL.md`.
+
+  - [ ] Un chef ou un agent de carte qui lance ou reprend un lot reçoit 403, autonomie ou objectif actif compris ; l’orchestrateur et l’opérateur gardent leurs droits (testé)
+  - [ ] Deux « bloqué » de suite d’un chef réveillent chacun l’orchestrateur, sans boucle sans fin possible (testé)
+  - [ ] La fin de tour d’un chef ne notifie pas le téléphone ; un chef bloqué à l’écran, si (testé)
+  - [ ] ADR 0087 et skill à jour, fragment changes/ en bump patch
 
 ### Not in a lot
 

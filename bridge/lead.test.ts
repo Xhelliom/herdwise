@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import { CALM_SETTINGS } from "./cards.ts";
 import { BUILTIN_ADAPTERS } from "./adapters.ts";
@@ -213,11 +213,11 @@ describe("the lead is silent only when a typed request ran out its deadline", ()
       },
       async promptAgent(opts: { text: string }) {
         if (failPrompt) throw new Error("herdr agent.prompt: agent_blocked");
-        const req = /Read (\S+\.md)/.exec(opts.text);
+        const req = /Read "(.+\.md)"/.exec(opts.text);
         if (!req) return true; // the /clear and /model typed before a request
-        const rel = readFileSync(join(dir, req[1]!), "utf8").match(/\.board\/out\/\w+\.json/)![0];
+        const rel = /Write ONLY this JSON to (.+\.json) \(/.exec(readFileSync(req[1]!, "utf8"))![1]!;
         const body = reply(++n);
-        if (body !== null) writeFileSync(join(dir, rel), body);
+        if (body !== null) writeFileSync(rel, body);
         // The submission confirmed, as hc says it: no real 1.5 s settle per request, which a loaded gate ran past 5 s.
         return true;
       },
@@ -249,6 +249,49 @@ describe("the lead is silent only when a typed request ran out its deadline", ()
     const err = await leadWith(() => null).check(input).catch((e: Error) => e);
     expect(err).toBeInstanceOf(LeadSilent);
     expect((err as LeadSilent).paneId).toBe("wL:p1");
+  });
+});
+
+describe("the lead is given absolute paths, wherever it has moved to", () => {
+  /** A lead that `cd`s into the card's checkout before reading, then writes where `target` says. */
+  function movedLead(target: (answerPath: string, card: string) => string) {
+    const dir = mkdtempSync(join(tmpdir(), "lead test-")); // a space, as in C:\Users\John Doe
+    const card = mkdtempSync(join(tmpdir(), "lead-card-"));
+    const snap = { agents: [{ paneId: "wL:p1", cwd: dir, status: "idle" }], shellPanes: [], workspaces: [], tabs: [], bridge: "connected" };
+    const seen: string[] = [];
+    const herdr = {
+      async getAgent() {
+        return { agent: "claude", interactive_ready: true, agent_status: "working" };
+      },
+      async promptAgent(opts: { text: string }) {
+        const req = /Read "(.+\.md)"/.exec(opts.text);
+        if (!req) return true;
+        const asked = resolve(card, req[1]!);
+        const out = /Write ONLY this JSON to (.+\.json) \(/.exec(readFileSync(asked, "utf8"))![1]!;
+        seen.push(req[1]!, out);
+        const written = target(out, card);
+        mkdirSync(dirname(written), { recursive: true });
+        writeFileSync(written, '{"decision": "finished", "reason": "ok"}');
+        return true;
+      },
+      async sendPaneKeys() {},
+    };
+    const cfg = { boardAgentKind: "claude", boardCopilotKind: "" };
+    const l = new Lead(...([herdr, cfg, dir, () => snap, {}, { timeoutMs: 60, pollMs: 10 }] as unknown as ConstructorParameters<typeof Lead>));
+    return { l, seen };
+  }
+  const input = { ...brief, statSummary: " a.ts | 1 +" };
+
+  it("cites the request file and the answer file by absolute path", async () => {
+    const { l, seen } = movedLead((out, card) => resolve(card, out));
+    expect(await l.check(input)).toEqual({ decision: "finished", reason: "ok" });
+    expect(seen).toHaveLength(2);
+    for (const path of seen) expect(isAbsolute(path)).toBe(true);
+  });
+
+  it("never reads a .board/out file in the card's folder as a verdict", async () => {
+    const { l } = movedLead((out, card) => join(card, ".board", "out", basename(out)));
+    expect(await l.check(input).catch((e: Error) => e)).toBeInstanceOf(LeadSilent);
   });
 });
 
@@ -313,9 +356,9 @@ describe("each request of the lead starts from an empty context, on Sonnet unles
         return { agent: "claude", interactive_ready: true, agent_status: "working" };
       },
       async promptAgent(opts: { text: string }) {
-        const req = /Read (\S+\.md)/.exec(opts.text);
+        const req = /Read "(.+\.md)"/.exec(opts.text);
         typed.push(req ? "request" : opts.text);
-        if (req) writeFileSync(join(dir, readFileSync(join(dir, req[1]!), "utf8").match(/\.board\/out\/\w+\.json/)![0]), '{"decision": "finished", "reason": "ok"}');
+        if (req) writeFileSync((/Write ONLY this JSON to (.+\.json) \(/.exec(readFileSync(req[1]!, "utf8"))![1]!), '{"decision": "finished", "reason": "ok"}');
         return true;
       },
       async sendPaneKeys() {},
