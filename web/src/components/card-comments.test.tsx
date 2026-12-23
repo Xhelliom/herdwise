@@ -40,6 +40,21 @@ describe("CardComments", () => {
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
   });
 
+  it("signs a phase chief's messages with its name and the agent sign, apart from another agent's", async () => {
+    server.use(
+      http.get("/api/cards/c1/comments", () =>
+        HttpResponse.json({ comments: [{ ...c(1, "Fait : prêt.", "agent"), chiefName: "Léa", chiefPhase: "Hors ligne" }, c(2, "on it", "agent")] }),
+      ),
+    );
+    render(<CardComments thread="/api/cards/c1/comments" repoPath={null} />);
+    const [chief, agent] = await screen.findAllByRole("listitem");
+    expect(chief!).toHaveTextContent("Léa · Hors ligne");
+    expect(chief!.querySelector("[data-agent-sign]")).not.toBeNull();
+    // Two agents in a row are two authors: the second is named too.
+    expect(agent!).toHaveTextContent("Agent");
+    expect(agent!.querySelector("[data-agent-sign]")).toBeNull();
+  });
+
   it("proposes the members after an @ and inserts a handle the bridge resolves", async () => {
     server.use(http.get("/api/cards/c1/comments", () => HttpResponse.json({ comments: [] })));
     const names = {

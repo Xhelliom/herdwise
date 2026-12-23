@@ -1,3 +1,5 @@
+import { Bot } from "lucide-react";
+
 import { useT } from "@/i18n";
 import type { Actor } from "@/lib/card-fiche";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,17 @@ export function ActorToken({
     <span className={cn("inline-flex items-center gap-1.5", className)}>
       {token}
       <span>{name}</span>
+    </span>
+  );
+}
+
+/** Beside a first name: this one is an agent, not a colleague — square with a robot, where a person is round with initials. */
+export function AgentSign({ className }: { className?: string }) {
+  const t = useT();
+  const label = t("chief.sign");
+  return (
+    <span data-agent-sign data-actor="agent" role="img" aria-label={label} title={label} className={cn("actor-token", className)}>
+      <Bot aria-hidden className="size-3.5" />
     </span>
   );
 }

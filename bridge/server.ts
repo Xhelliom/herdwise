@@ -10,6 +10,7 @@ import { recordOperatorSaid } from "./operator-said.ts";
 import { handleFilesRoute } from "./files-view.ts";
 import { handleGalleryRoute } from "./gallery.ts";
 import { withCardFields } from "./cards.ts";
+import { withChiefs } from "./phase-chief.ts";
 import type { ContextTracker } from "./context.ts";
 import type { CostTracker } from "./cost.ts";
 import type { CopilotCoordinator } from "./copilot.ts";
@@ -346,7 +347,8 @@ export function startServer(opts: {
         // transcript to read. The `isPrimary` gate is CORRECTNESS, not thrift — pane ids are only
         // unique within one herdr server, so a "w1:p1" from another session would otherwise be
         // handed the primary's percentage.
-        const agentViews = withCardFields(agents, openSessions, board);
+        const cardViews = withCardFields(agents, openSessions, board);
+        const agentViews = rt.isPrimary ? withChiefs(cardViews, board) : cardViews;
         // Tag every snapshot poll with the on-disk build id so an open client notices a live rebuild
         // between polls — the no-service-worker self-update path (web/src/lib/self-update.ts).
         const snap = {

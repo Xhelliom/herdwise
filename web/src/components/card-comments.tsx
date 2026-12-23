@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { Link } from "react-router";
 
-import { ActorToken } from "@/components/actor-token";
+import { ActorToken, AgentSign } from "@/components/actor-token";
 import { personOf } from "@/components/card-people";
 import { AttachedImages, ImagePreviewSheet } from "@/components/image-attach";
 import { MarkdownText } from "@/components/markdown-text";
@@ -253,11 +253,11 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
 
   // Mine: a person's line written by this pair — every person's line on an unshared repo (no identities).
   const mine = (c: CardComment) => c.as === "person" && (!ids || !c.by || !ids.me || mainEmail(c.by, ids) === mainEmail(ids.me, ids));
-  const author = (c: CardComment) => (c.as === "person" ? `p:${c.by ? mainEmail(c.by, ids) : ""}` : c.as);
+  const author = (c: CardComment) => (c.as === "person" ? `p:${c.by ? mainEmail(c.by, ids) : ""}` : `${c.as}:${c.chiefName ?? ""}:${c.chiefPhase ?? ""}`);
   const token = (c: CardComment) =>
-    c.as !== "person" ? <ActorToken actor={c.as} /> : !ids ? <ActorToken actor="you" /> : c.by ? <ActorToken person={personOf(c.by, ids)} /> : null;
+    c.chiefName ? <AgentSign /> : c.as !== "person" ? <ActorToken actor={c.as} /> : !ids ? <ActorToken actor="you" /> : c.by ? <ActorToken person={personOf(c.by, ids)} /> : null;
   const name = (c: CardComment) =>
-    c.as !== "person" ? t(`fiche.actor.${c.as}`) : !ids ? t("fiche.actor.you") : c.by ? personName(c.by, ids) : "";
+    c.chiefName ? [c.chiefName, c.chiefPhase].filter(Boolean).join(" · ") : c.as !== "person" ? t(`fiche.actor.${c.as}`) : !ids ? t("fiche.actor.you") : c.by ? personName(c.by, ids) : "";
   const today = dayKey(Date.now());
   const yesterday = dayKey(Date.now() - 86_400_000);
   const dayLabel = (ts: number) =>
