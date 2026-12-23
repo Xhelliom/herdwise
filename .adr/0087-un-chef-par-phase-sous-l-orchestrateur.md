@@ -18,13 +18,21 @@ elle seule : la découper en cartes et en lots planifiés, suivre, débloquer.
 - **Un chef par phase, pas par lot ni par thème.** La phase a déjà un objectif, un début et une fin que
   l'opérateur valide (0025) : le chef vit autant qu'elle. Un lot est trop court pour amortir un contexte ;
   un thème n'a pas de fin.
-- **Il ne lance rien pour l'instant**, et n'a aucun droit de plus qu'un agent ordinaire. Les bornes de
+- **Il ne lance rien pour l'instant**, et c'est un verrou : lancer ou reprendre un lot n'est ouvert, côté
+  agents, qu'à l'orchestrateur vivant du dépôt. Un chef, un agent de carte ou tout autre terminal reçoit un
+  403, autonomie ou objectif actif compris. Les bornes de
   l'autonomie (0030, 0047, 0063) se comptent par dépôt et pour un seul décideur : trois chefs qui lancent
   se disputeraient les mêmes places et le même quota. Il dit qu'un lot est prêt ; l'orchestrateur ou
   l'opérateur le lance. Lui ouvrir ce droit demandera un autre ADR.
 - **L'opérateur ne parle qu'à l'orchestrateur.** Trois chefs qui l'interrogent, ce sont trois conversations
   à tenir et des arbitrages contradictoires. Le chef écrit « Fait », « Bloqué » ou « À décider » dans la
   discussion du projet ; l'orchestrateur, qui voit toutes les phases, tranche ou transmet.
+- **Un chef bloqué réveille l'orchestrateur à chaque `@orchestrateur`**, son seul droit de plus qu'un agent
+  ordinaire : la garde anti-boucle, qui veut le message d'une personne entre deux appels d'agents, l'aurait
+  rendu muet au deuxième blocage. La borne : dix réveils de suite dus à des agents, par dépôt, sans message
+  d'une personne dans la discussion ; ensuite l'appel attend ce message.
+- **Ses fins de tour ne sonnent pas sur le téléphone** : il rend compte à l'orchestrateur. Arrêté sur une
+  question à l'écran, il reste signalé, car personne d'autre ne la verrait.
 - **Qui le démarre :** l'opérateur, ou l'orchestrateur vivant du dépôt quand l'autonomie est active. Tout
   autre pane reçoit un 403. Trois chefs vivants au plus par dépôt : chacun dépense le quota.
 - **Durable :** son prénom et sa note (table `phase_chief`, locale, jamais journalisée). Le prénom est tenu
@@ -37,5 +45,5 @@ elle seule : la découper en cartes et en lots planifiés, suivre, débloquer.
 
 ## Consequences
 
-Le cadre « ne code pas, ne lance pas » est une consigne, pas un verrou : le bridge ne lui refuse que ce
-qu'il refuse à tout agent. Un chef d'une phase validée compte parmi les trois tant que son terminal vit.
+« Ne lance pas » est un verrou du bridge ; « ne code pas » reste une consigne. Le verrou reconnaît un agent
+à l'en-tête `x-herdwise-pane` (0010) : un appel sans lui passe toujours pour l'opérateur. Un chef d'une phase validée compte parmi les trois tant que son terminal vit.

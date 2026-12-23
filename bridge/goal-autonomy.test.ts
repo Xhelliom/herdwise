@@ -22,7 +22,7 @@ const ctx = (db: BoardDb) =>
   ({
     db,
     herdr: {},
-    engine: { current: () => ({ agents: [], shellPanes: [], workspaces: [], tabs: [], bridge: "connected" }) },
+    engine: { current: () => live },
     cfg: {},
     audit: { record: () => {} },
     session: "default",
