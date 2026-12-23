@@ -1,7 +1,8 @@
 // Phases, lots and the roadmap — ADR 0021. The routes a planner uses (the project panel's
 // orchestrator, or any session with the herdwise skill) to PREPARE a project. Nothing here
 // launches: `POST /api/runs/:id/launch` is the operator's gesture, and it refuses a caller that
-// identifies itself as an agent pane (ADR 0010's header), as does the old unplanned `POST /api/runs`.
+// identifies itself as an agent pane (ADR 0010's header) — save the repo's live orchestrator, when the operator
+// allowed it (ADR 0030, 0047, 0056) — as does the old unplanned `POST /api/runs`.
 
 import { basename } from "node:path";
 
@@ -18,6 +19,7 @@ import { assignedElsewhere, lotOwnerRefusal } from "./claim.ts";
 import { parseDecision, parseRoadmapBody, roadmapMarkdown, stepsMarkdown } from "./roadmap.ts";
 import { repoPathOf, samePath } from "./paths.ts";
 import { chiefView } from "./phase-chief.ts";
+import { findOrchestrator } from "./orchestrator.ts";
 
 const MAX_NAME = 200;
 const MAX_GOAL = 2_000;
@@ -230,6 +232,11 @@ export async function handleProjectRoute(
       // The planner prepares; the operator launches. A caller that names itself an agent pane is
       // refused whatever else it says — consent is not something an agent can give itself.
       const run = db.getRun(id);
+      // Whatever grants a launch grants it to the repo's live orchestrator alone (ADR 0087): not a phase's chief,
+      // not a card's agent. Before `refuse`: someone else's try says nothing of the chain.
+      const snap = pane ? ctx.engine.current() : null;
+      if (snap && run && (snap.bridge === "disconnected" || findOrchestrator(snap, run.repoPath) !== pane))
+        return ctx.text("only the operator or the repo's live orchestrator may launch a lot — tell the orchestrator it is ready", 403);
       // Unless the operator turned autonomy on for this repo and the end-of-lot wake armed one launch
       // (ADR 0030), or allowed a start when none of its lots is running (ADR 0047).
       const auto = run ? db.autonomyOf(run.repoPath) : null;

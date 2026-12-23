@@ -190,7 +190,7 @@ export interface OrchestratorDeps {
   /** Where the repo's last orchestrator conversation is looked for, so a plain start resumes it (a reboot, herdr 0.9 gone). */
   transcripts?: TranscriptSource;
   /** The board, for an `@orchestrateur` owed from the project thread (mention-wake.ts) — none in tests that don't care. */
-  db?: Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities">;
+  db?: Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities" | "getPhase" | "getPhaseChief" | "listPhaseChiefs">;
 }
 
 /** Starts in flight, so two taps on "Démarrer" make one agent, not a name clash. */
@@ -231,7 +231,7 @@ async function doStart(deps: OrchestratorDeps, repoPath: string, ignore?: string
   }
   await launchAgent(herdr, paneId, kind, orchestratorName(repoPath), wait, args);
   // An `@orchestrateur` left while none ran rides the start prompt (mention-wake.ts); a resumed one is told by the waker.
-  const mention = deps.db ? projectMentionOwed(deps.db, repoPath) : null;
+  const mention = deps.db ? projectMentionOwed(deps.db, repoPath, snapshot()) : null;
   const prompt = orchestratorPrompt(repoPath, memory?.(repoPath) ?? null, cfg.allowedOrigins?.[0] ?? null);
   const landed = await promptAndConfirm(herdr, paneId, mention ? `${prompt}\n\n${projectMentionNotice(repoPath, mention.from, threadImageFiles(cfg.stateDir, repoPath, mention.images))}` : prompt, wait, { firstAfterLaunch: true });
   if (mention && landed) recordProjectMentionTold(deps.db!, repoPath, mention);

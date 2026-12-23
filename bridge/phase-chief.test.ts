@@ -6,13 +6,15 @@ import { join } from "node:path";
 import { handleBoardRoute } from "./board-routes.ts";
 import { CALM_SETTINGS } from "./cards.ts";
 import { BoardDb, MEMORY_MAX_CHARS, projectThreadKey } from "./db.ts";
-import { authorLabel } from "./mention-wake.ts";
+import { DEFAULT_BUDGET } from "./goal-routes.ts";
+import { authorLabel, MAX_CHIEF_WAKES, MentionWaker } from "./mention-wake.ts";
+import { NotificationCoordinator } from "./notifications.ts";
 import { findOrchestrator, isOrchestratorAgent, orchestratorLabel, orchestratorMarker, ORCH_MODEL_KEY } from "./orchestrator.ts";
-import { CHIEF_NAMES, chiefLabel, chiefMarker, chiefOfPane, findChief, MAX_CHIEFS, withChiefs } from "./phase-chief.ts";
+import { CHIEF_NAMES, chiefLabel, chiefMarker, chiefOfPane, findChief, heardStatus, MAX_CHIEFS, withChiefs } from "./phase-chief.ts";
 import { LostAgentResumer } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { ClaudeTranscriptSource, mangleProjectDir } from "./transcript.ts";
-import type { AgentView } from "./types.ts";
+import type { AgentStatus, AgentView } from "./types.ts";
 
 const ORCH = { "x-herdwise-pane": "orch" };
 const pane = (paneId: string, workspaceLabel: string, cwd: string, o: Partial<AgentView> = {}) =>
@@ -267,4 +269,131 @@ it.concurrent("its messages in the project's thread carry its name and its phase
   expect(got[1].chiefName).toBeUndefined();
   expect(authorLabel(got[0])).toBe(`${name}, chef de la phase « Socle »`);
   expect(w.db.listEventsOf(projectThreadKey(w.repo), ["project.comment"])).toHaveLength(2);
+});
+
+describe("only the operator and the repo's live orchestrator launch or resume a lot", () => {
+  const as = (id: string) => ({ "x-herdwise-pane": id });
+  /** A lot ready to launch and one halted for a mechanical reason, with a chief, a card's agent and another repo's orchestrator around. */
+  const lots = async () => {
+    const w = world();
+    const chief = (await w.start(w.phase("Socle").id)).body.paneId as string;
+    w.agents.push(pane("worker", "card-x", w.repo), pane("other", orchestratorLabel("/g/other"), "/g/other"));
+    const card = (title: string) => w.db.createCard({ title, repoPath: w.repo, status: "ready" }).id;
+    const planned = w.db.createRun({ repoPath: w.repo, cardIds: [card("a")], foldInCap: 0, planned: true });
+    const stuck = card("b");
+    const halted = w.db.createRun({ repoPath: w.repo, cardIds: [stuck], foldInCap: 0 });
+    w.db.recordRunEvent(stuck, "run.halted", { runId: halted.id, reason: "start failed: x" });
+    const launch = (h: Record<string, string>) => w.call("POST", `/api/runs/${planned.id}/launch`, undefined, h);
+    const resume = (h: Record<string, string>) => w.call("POST", `/api/runs/${halted.id}/resume`, undefined, h);
+    return { w, planned, launch, resume, intruders: [chief, "worker", "other", "gone"] };
+  };
+  const grants: [string, (w: ReturnType<typeof world>) => void][] = [
+    ["autonomy, start when idle", (w) => w.db.setAutonomy(w.repo, { enabled: true, maxChain: null, stopOnRed: false, startWhenIdle: true, maxRounds: 5, maxLots: 3 })],
+    ["autonomy, a launch armed", (w) => {
+      w.db.setAutonomy(w.repo, { enabled: true, maxChain: null, stopOnRed: false, startWhenIdle: false, maxRounds: 5, maxLots: 3 });
+      w.db.armAutonomy(w.repo, true);
+    }],
+    ["an active objective", (w) => {
+      w.db.setAutonomy(w.repo, { enabled: false, maxChain: 1, stopOnRed: false, startWhenIdle: false, maxRounds: 5, maxLots: 3 });
+      w.db.createGoal({ repoPath: w.repo, text: "v1", criteria: ["CI"], budget: DEFAULT_BUDGET });
+    }],
+  ];
+
+  for (const [name, grant] of grants)
+    it.concurrent(`under ${name}`, async () => {
+      const { w, planned, launch, resume, intruders } = await lots();
+      grant(w);
+      const before = w.db.autonomyOf(w.repo);
+      for (const id of intruders)
+        for (const act of [launch, resume]) {
+          const r = await act(as(id));
+          expect(r.status).toBe(403);
+          expect(r.text).toContain("live orchestrator");
+        }
+      expect(w.db.getRun(planned.id)!.launchedAt).toBeNull();
+      expect(w.db.autonomyOf(w.repo)).toEqual(before); // the grant is not spent
+      expect(w.db.eventsAfter(0, 1000).some((e) => e.type === "run.chain")).toBe(false); // nor its chain said stopped
+      w.bridge = "disconnected"; // nobody can be recognised
+      expect((await launch(ORCH)).status).toBe(403);
+      w.bridge = "connected";
+      expect((await resume(ORCH)).status).toBe(200);
+      expect((await launch(ORCH)).status).toBe(200);
+    });
+
+  it.concurrent("the operator keeps both, with nothing granted", async () => {
+    const { launch, resume } = await lots();
+    expect((await resume({})).status).toBe(200);
+    expect((await launch({})).status).toBe(200);
+  });
+});
+
+describe("a blocked chief wakes the orchestrator each time", () => {
+  const talk = async () => {
+    const w = world();
+    w.db.setPeerIdentity(w.repo, "me@corp.io");
+    const { paneId } = (await w.start(w.phase("Socle").id)).body;
+    w.agents.push(pane("worker", "card-x", w.repo));
+    let now = 0;
+    const sent: string[] = [];
+    const waker = new MentionWaker(w.db, {} as never, "/no-state", () => (now += 10_000), async (_h, to) => (sent.push(to), true));
+    const say = async (h: Record<string, string>, text = "Bloqué : il manque X @orchestrateur") => {
+      await w.call("POST", `/api/project/comments?repo=${encodeURIComponent(w.repo)}`, { text }, h);
+      waker.update(w.snap());
+      await Bun.sleep(0);
+      return sent.length;
+    };
+    return { w, sent, say, chief: { "x-herdwise-pane": paneId as string }, worker: { "x-herdwise-pane": "worker" } };
+  };
+
+  it.concurrent("two in a row, one wake each; another agent's second call still waits for a person", async () => {
+    const c = await talk();
+    expect(await c.say(c.chief)).toBe(1);
+    expect(await c.say(ORCH, "vu")).toBe(1);
+    expect(await c.say(c.chief)).toBe(2);
+    expect(c.sent).toEqual(["orch", "orch"]);
+    const a = await talk();
+    expect(await a.say(a.worker)).toBe(1);
+    expect(await a.say(a.worker)).toBe(1);
+  });
+
+  it.concurrent(`stops after ${MAX_CHIEF_WAKES} with no person's message, and starts again after one`, async () => {
+    const c = await talk();
+    for (let i = 1; i <= MAX_CHIEF_WAKES; i++) expect(await c.say(c.chief)).toBe(i);
+    for (let i = 0; i < 3; i++) expect(await c.say(c.chief)).toBe(MAX_CHIEF_WAKES);
+    expect(await c.say({ origin: "http://x" }, "je regarde")).toBe(MAX_CHIEF_WAKES + 1); // what was owed goes out
+    expect(await c.say(c.chief)).toBe(MAX_CHIEF_WAKES + 2);
+  });
+
+  it.concurrent("a chief no longer alive falls back under the ordinary guard", async () => {
+    const c = await talk();
+    expect(await c.say(c.chief)).toBe(1);
+    const agents = c.w.agents;
+    await c.w.call("POST", `/api/project/comments?repo=${encodeURIComponent(c.w.repo)}`, { text: "@orchestrateur" }, c.chief);
+    c.w.agents = agents.filter((a) => a.paneId !== c.chief["x-herdwise-pane"]);
+    expect(await c.say(ORCH, "rien")).toBe(1);
+  });
+});
+
+it.concurrent("the phone hears a chief's question, never its end of turn — which still clears the question", async () => {
+  const w = world();
+  const { paneId } = (await w.start(w.phase("Socle").id)).body;
+  const chief = w.agents.find((a) => a.paneId === paneId)!;
+  const worker = pane("worker", "card-x", w.repo);
+  const timers: (() => void)[] = [];
+  const heard: string[] = [];
+  const c = new NotificationCoordinator(
+    { schedule: (fn) => timers.push(fn), cancel: (h: number) => void (timers[h - 1] = () => {}) },
+    { render: (s) => void heard.push(s.paneId!), clear: () => void heard.push("clear") },
+    0,
+    (s) => s === "blocked" || s === "done",
+  );
+  const turn = (a: AgentView, from: AgentStatus, to: AgentStatus) => {
+    c.onTransition(a, from, heardStatus(w.db, a, to));
+    for (const fn of timers.splice(0)) fn();
+    return heard.splice(0);
+  };
+  expect(turn(chief, "working", "done")).toEqual([]);
+  expect(turn(chief, "working", "blocked")).toEqual([paneId]);
+  expect(turn(chief, "blocked", "done")).toEqual(["clear"]);
+  expect(turn(worker, "working", "done")).toEqual(["worker"]);
 });

@@ -40,6 +40,7 @@ import { OrchestratorNudger } from "./orchestrator-nudge.ts";
 import { HelpIdleStopper } from "./help-agent.ts";
 import { HaltedWaker } from "./halted-wake.ts";
 import { MentionWaker } from "./mention-wake.ts";
+import { heardStatus } from "./phase-chief.ts";
 import { StuckCards } from "./stuck-card.ts";
 import { prFollowHook } from "./pr-follow.ts";
 import { reviewRelayHook } from "./pr-review.ts";
@@ -324,7 +325,7 @@ const makeSession: SessionFactory = (name, socketPath, isPrimary) => {
     const withCard = isPrimary
       ? (withCardFields([agent], board.listOpenSessions(), board)[0] ?? agent)
       : agent;
-    notifications.onTransition(withCard, from, to);
+    notifications.onTransition(withCard, from, isPrimary ? heardStatus(board, agent, to) : to);
   });
   engine.onRemove((paneId) => notifications.onRemove(paneId));
 
