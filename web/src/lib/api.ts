@@ -277,13 +277,63 @@ const ETAG_CACHE_MAX = 20;
 
 export async function conditionalGet<T>(url: string, signal?: AbortSignal): Promise<T> {
   const cached = etagCache.get(url);
+  const limit = silenceLimit(signal, GET_TIMEOUT_MS);
+  try {
+    return await conditionalRead<T>(url, cached, limit);
+  } finally {
+    limit.stop();
+  }
+}
+
+/**
+ * A deadline on SILENCE, not on the whole request: `alive()` restarts it. A big body on a slow line is
+ * then read to its end instead of being cut at 10 s and asked again from zero, for ever.
+ */
+function silenceLimit(signal: AbortSignal | undefined, ms: number) {
+  const ac = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ac.abort(new DOMException("no data received", "TimeoutError")), ms);
+  };
+  const onAbort = () => ac.abort(signal!.reason);
+  if (signal?.aborted) onAbort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+  alive();
+  const stop = () => {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  };
+  return { signal: ac.signal, alive, stop };
+}
+
+/** Past this, a body still arriving vouches for the connection by itself: the polls are queued behind it. */
+const LONG_BODY_MS = 2_000;
+
+async function readJson<T>(res: Response, alive: () => void): Promise<T> {
+  if (!res.body) return (await res.json()) as T;
+  const since = Date.now();
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return JSON.parse(text + decoder.decode()) as T;
+    text += decoder.decode(value, { stream: true });
+    alive();
+    if (Date.now() - since > LONG_BODY_MS) markLive();
+  }
+}
+
+async function conditionalRead<T>(url: string, cached: { etag: string; body: unknown } | undefined, limit: ReturnType<typeof silenceLimit>): Promise<T> {
   // The timeout is the point, not a nicety: the poller only fires again once the revalidator is
   // idle (use-polling.ts), so ONE fetch left pending by a black-holed link — a phone waking up, a
   // Tailscale route gone dark — stops the whole app polling, silently and for good.
   const res = await fetch(url, {
-    signal: withTimeout(signal, GET_TIMEOUT_MS),
+    signal: limit.signal,
     headers: cached ? { "if-none-match": cached.etag } : {},
   });
+  limit.alive();
   captureBuild(res); // the snapshot's build header rides its 304 too (self-update)
 
   if (res.status === 304 && cached) return cached.body as T;
@@ -291,7 +341,7 @@ export async function conditionalGet<T>(url: string, signal?: AbortSignal): Prom
   // Error would turn a 403 from the same-origin gate into a generic "can't reach the board".
   if (!res.ok) throw new ApiError(`${url} → ${res.status} ${(await res.text()).slice(0, 200)}`, res.status);
 
-  const body = (await res.json()) as T;
+  const body = await readJson<T>(res, limit.alive);
   const etag = res.headers.get("etag");
   if (etag) {
     etagCache.set(url, { etag, body });

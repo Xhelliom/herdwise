@@ -37,7 +37,7 @@ describe("ImageLightboxHost", () => {
     act(() => openLightbox([A]));
     expect(screen.getByRole("img")).toHaveAttribute(
       "src",
-      `/api/gallery/file?p=${encodeURIComponent(A)}`,
+      `/api/gallery/file?p=${encodeURIComponent(A)}&thumb=1`,
     );
   });
 

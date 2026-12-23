@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigation, useRevalidator } from "react-router";
 
 import { beginCatchUp, endCatchUp, isLocked, useLocked } from "@/lib/idle";
+import { lastLive } from "@/lib/connection-health";
 import { runTick } from "@/lib/tick";
 import type { Lot } from "@/lib/board";
 import type { HomeData } from "@/lib/loaders";
@@ -128,7 +129,8 @@ export function usePolling(
       // Already loading: normally we leave it be, but a revalidation stuck past SUPERSEDE_MS is
       // almost certainly a black-holed fetch — kick a fresh one to supersede it and self-heal.
       const since = loadingSince.current;
-      if (since !== null && Date.now() - since >= SUPERSEDE_MS) r.revalidate();
+      // Unless its bytes are still arriving (lib/api readJson): cutting a slow list only restarts it from zero.
+      if (since !== null && Date.now() - Math.max(since, lastLive()) >= SUPERSEDE_MS) r.revalidate();
     };
     const id = window.setInterval(tick, ms);
     const onWake = () => tick();

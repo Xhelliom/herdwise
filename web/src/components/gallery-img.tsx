@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { galleryImageUrl } from "@/lib/api";
+import { fetchInPieces, takeTurn } from "@/lib/image-pieces";
 import { imageName } from "@/lib/lightbox";
 import { useT } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 // The one <img> every gallery surface uses — the transcript thumbnail, the grid tile, the viewer's
 // pane. It exists for a single behaviour that none of them can have on their own: RETRY.
@@ -76,3 +78,101 @@ export function GalleryImg({
     />
   );
 }
+
+/** A scratchpad picture, which the bridge can reduce; an inline or a card's one is already its own source. */
+const isScratch = (path: string) => !path.startsWith("data:") && !path.startsWith("/api/");
+
+/** True once the element is on screen or close to it, false again when it leaves. */
+function useNear(ref: RefObject<HTMLElement | null>, on: boolean): boolean {
+  const [near, setNear] = useState(() => typeof IntersectionObserver !== "function");
+  useEffect(() => {
+    if (!on || !ref.current || typeof IntersectionObserver !== "function") return;
+    // `scrollMargin` is the one that reaches inside a scrolling list; a browser without it loads at the edge.
+    const options = { rootMargin: "300px", scrollMargin: "300px" } as IntersectionObserverInit;
+    const io = new IntersectionObserver((entries) => setNear(entries.at(-1)!.isIntersecting), options);
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [ref, on]);
+  return near;
+}
+
+/**
+ * A picture of the conversation: the reduced version, asked only near the screen and one at a time — five
+ * originals at once filled a phone's line, and the poll waiting behind them read as a lost connection.
+ */
+export function GalleryThumb(props: { path: string; className?: string; alt?: string }) {
+  return isScratch(props.path) ? <QueuedThumb key={props.path} {...props} /> : <GalleryImg {...props} />;
+}
+
+function QueuedThumb({ path, className, alt }: { path: string; className?: string; alt?: string }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [turn, setTurn] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [settled, setSettled] = useState(false);
+  const release = useRef<(() => void) | null>(null);
+  const near = useNear(ref, !turn);
+  // Its turn once come is kept (scrolling away must not cut a download); a place in the queue is not.
+  useEffect(() => {
+    if (!near || turn) return;
+    let started = false;
+    const leave = takeTurn(() => {
+      started = true;
+      setTurn(true);
+    });
+    release.current = leave;
+    return () => {
+      if (!started) leave();
+    };
+  }, [near, turn]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      release.current?.();
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  return (
+    <img
+      ref={ref}
+      src={turn ? `${galleryImageUrl(path)}&thumb=1${attempt ? `&retry=${attempt}` : ""}` : undefined}
+      alt={alt ?? imageName(path) ?? ""}
+      // Room kept while it waits, or five empty pictures would all count as near.
+      className={cn(className, !settled && "min-h-24 min-w-24")}
+      onLoad={() => {
+        release.current?.();
+        setSettled(true);
+      }}
+      onError={() => {
+        release.current?.();
+        const delay = RETRY_DELAYS_MS[attempt];
+        if (delay === undefined) return setSettled(true); // out of attempts: the alt text stands
+        timer.current = setTimeout(() => setAttempt(attempt + 1), delay);
+      }}
+    />
+  );
+}
+
+/** The viewer's picture: the reduced one at once, then the original — only for the one being looked at. */
+export function GalleryFull({ path, className, current }: { path: string; className?: string; current: boolean }) {
+  const [full, setFull] = useState<string | null>(null);
+  const wanted = current && full === null && isScratch(path);
+  useEffect(() => {
+    if (!wanted) return;
+    const ac = new AbortController();
+    fetchInPieces(galleryImageUrl(path), ac.signal)
+      .then(asDataUrl)
+      .then((url) => !ac.signal.aborted && setFull(url), () => {}); // the reduced one stays
+    return () => ac.abort();
+  }, [path, wanted]);
+  return full ? <img src={full} alt={imageName(path) ?? ""} className={className} /> : <GalleryThumb path={path} className={className} />;
+}
+
+/** `data:`, not `blob:`: the page's CSP allows no blob image. */
+const asDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
