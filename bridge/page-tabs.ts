@@ -1,14 +1,12 @@
 import { readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
 import type { BoardContext } from "./board-routes.ts";
 import { deliverablesRoot, listDeliverables, sanitizeName, servedAs } from "./deliverables.ts";
-import { knownRepoRoot } from "./docs.ts";
+import { boardRepoRoot } from "./docs.ts";
 import { defaultBranchOf, isSafePageName, pagesOnRef } from "./git.ts";
+import { memoOn } from "./http-cache.ts";
 import { repoPathOf, samePath } from "./paths.ts";
-import { listRepos, scanRootsFor } from "./repos.ts";
 
 // Documents › Pages: every HTML page of a project the board can show — its docs/pages/*.html on the
 // default branch and the HTML deliverables published on its cards — and which of them the operator put
@@ -41,13 +39,16 @@ export function parsePageKey(key: string): { page: string } | { cardId: string; 
 async function cardPages(ctx: BoardContext, repo: string): Promise<CardPage[]> {
   const root = deliverablesRoot(ctx.cfg.stateDir);
   const stored = new Set(await readdir(root).catch(() => [] as string[]));
-  const out: CardPage[] = [];
-  for (const card of ctx.db.listCards({ includeArchived: true })) {
-    if (!stored.has(card.id) || !card.repoPath || !samePath(card.repoPath, repo)) continue;
-    for (const d of await listDeliverables(join(root, card.id)))
-      if (servedAs(d.name).kind === "html") out.push({ cardId: card.id, cardTitle: card.title, name: d.name, size: d.size });
-  }
-  return out;
+  // Rebuilt only once the db has moved; the files are read off disk every time.
+  const cards = memoOn(ctx.db, `page-cards:${repo}`, [ctx.db.revision()], () =>
+    ctx.db.listCards({ includeArchived: true }).flatMap((c) => (c.repoPath && samePath(c.repoPath, repo) ? [{ id: c.id, title: c.title }] : [])),
+  );
+  const perCard = await Promise.all(
+    cards.filter((c) => stored.has(c.id)).map(async (c) =>
+      (await listDeliverables(join(root, c.id))).filter((d) => servedAs(d.name).kind === "html").map((d) => ({ cardId: c.id, cardTitle: c.title, name: d.name, size: d.size })),
+    ),
+  );
+  return perCard.flat();
 }
 
 export async function handlePageTabsRoute(pathname: string, req: Request, ctx: BoardContext): Promise<Response | null> {
@@ -61,8 +62,7 @@ export async function handlePageTabsRoute(pathname: string, req: Request, ctx: B
   const body = write ? (((await req.json().catch(() => null)) ?? {}) as { repo?: unknown; key?: unknown; on?: unknown; showcase?: unknown }) : null;
   const repo = repoPathOf(body ? body.repo : new URL(req.url).searchParams.get("repo"));
   if (!repo) return ctx.text("repo must be an absolute path", 400);
-  const known = await listRepos(ctx.db, ctx.engine.current(), scanRootsFor(ctx.cfg.boardRepoRoots, homedir(), existsSync));
-  const root = await knownRepoRoot(repo, known.map((r) => r.path));
+  const root = await boardRepoRoot(repo, ctx);
   if (!root) return ctx.text("unknown repository: not one of the board's projects", 403);
 
   const ref = await defaultBranchOf(root).catch(() => undefined);

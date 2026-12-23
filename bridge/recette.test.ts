@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { handleBoardRoute } from "./board-routes.ts";
 import { BoardDb } from "./db.ts";
+import { deliverablesRoot, writeDeliverable } from "./deliverables.ts";
 import { Hlc } from "./journal.ts";
 import { deliveredAt, manualChecksPrompt, parseRecetteBody, prepareMessage, recetteState } from "./recette.ts";
 import { wrapupPrompt } from "./wrapup.ts";
@@ -349,5 +353,55 @@ describe("mise de côté", () => {
     b.setRepoShare(REPO, "origin");
     b.applyJournal(REPO, entries, new Hlc("bbbbbbbbbbbb"));
     expect(b.getCard(card.id)!.checkAside).toMatchObject({ aside: true, note: "n" });
+  });
+});
+
+describe("GET /api/recette — held between two writes, never stale", () => {
+  const read = async (db: BoardDb, stateDir?: string) => {
+    const c = { ...(ctx(db) as object), cfg: { stateDir } } as never;
+    const res = (await handleBoardRoute("/api/recette", new Request("http://x/api/recette?all=1"), c)) as Response;
+    return ((await res.json()) as { groups: { entries: { cardId: string; state: string; shots: string[]; prUrl: string | null }[] }[] }).groups.flatMap((g) => g.entries);
+  };
+
+  test("a verdict, a card, a PR or a deliverable shows on the very next read", async () => {
+    const db = board();
+    const stateDir = await mkdtemp(join(tmpdir(), "recette-"));
+    try {
+      const card = delivered(db);
+      expect(await read(db, stateDir)).toMatchObject([{ cardId: card.id, state: "todo", shots: [], prUrl: null }]);
+      await call(db, "POST", `/api/cards/${card.id}/checks/a`, { status: "ko" });
+      expect((await read(db, stateDir))[0]!.state).toBe("ko");
+      db.recordEvent(card.id, "card.pr_opened", { url: "https://x/pull/1" });
+      expect((await read(db, stateDir))[0]!.prUrl).toBe("https://x/pull/1");
+      await writeDeliverable(join(deliverablesRoot(stateDir), card.id), "a.png", new Uint8Array([1])); // no db write at all
+      expect((await read(db, stateDir))[0]!.shots).toEqual(["a.png"]);
+      await writeDeliverable(join(deliverablesRoot(stateDir), card.id), "b.png", new Uint8Array([1]));
+      expect((await read(db, stateDir))[0]!.shots.toSorted()).toEqual(["a.png", "b.png"]);
+      delivered(db, "autre");
+      expect(await read(db, stateDir)).toHaveLength(2);
+    } finally {
+      await rm(stateDir, { recursive: true, force: true });
+    }
+  });
+
+  test("two reads with no write in between go through the cards once", async () => {
+    const db = board();
+    delivered(db);
+    let lists = 0;
+    const list = db.listCards.bind(db);
+    db.listCards = (o) => (lists++, list(o));
+    await read(db);
+    await read(db);
+    expect(lists).toBe(1);
+  });
+
+  test("the journal window is the same as listEvents': an event past it is not read", () => {
+    const db = board();
+    const card = db.createCard({ title: "t", repoPath: REPO });
+    db.recordEvent(card.id, "card.pr_opened", { url: "old" });
+    const types = ["card.pr_opened"];
+    expect(db.recentEventsOf(card.id, types)).toEqual(db.listEvents(card.id, 200).filter((e) => types.includes(e.type)));
+    for (let i = 0; i < 200; i++) db.recordEvent(card.id, "card.note", { i });
+    expect(db.recentEventsOf(card.id, types)).toEqual([]);
   });
 });
