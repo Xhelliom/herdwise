@@ -6,6 +6,7 @@
 
 import { getLocale } from "@/i18n";
 import { apiRequest } from "@/lib/api";
+import { knownAgentSaid } from "@/lib/loaders";
 import { addTickPull } from "@/lib/tick";
 import { holdScreen } from "@/lib/wake-lock";
 
@@ -49,9 +50,11 @@ const WORDS = {
     earlyYes: /\b(oui|ouais)\b/i,
     you: "Opérateur : ",
     voice: "Voix : ",
-    wait: "Attends, il cherche.",
-    stillAt: "Il cherche encore. Dis en une phrase où il en est : ",
-    still: "Il cherche toujours.",
+    point: (asked: string) => `Point d'attente. Demandé : « ${asked} ».`,
+    later: "La réponse peut prendre un moment.",
+    since: (s: number) => `Depuis ${s < 60 ? `${s} s` : `${Math.round(s / 60)} min`}.`,
+    doing: "Activité de l'agent : ",
+    nothing: "Rien de nouveau de l'agent.",
     bye: "À plus !",
     failed: (why: string) => `Je n'ai pas pu transmettre la question à l'agent (${why}).`,
     error: "erreur",
@@ -61,20 +64,23 @@ const WORDS = {
     earlyYes: /\b(yes|yeah|yep)\b/i,
     you: "Operator: ",
     voice: "Voice: ",
-    wait: "Hang on, it's looking.",
-    stillAt: "It's still looking. Say in one sentence where it is: ",
-    still: "Still looking.",
+    point: (asked: string) => `Waiting update. Asked: “${asked}”.`,
+    later: "The answer may take a while.",
+    since: (s: number) => `For ${s < 60 ? `${s} s` : `${Math.round(s / 60)} min`}.`,
+    doing: "What the agent is doing: ",
+    nothing: "Nothing new from the agent.",
     bye: "See you!",
     failed: (why: string) => `I couldn't pass the question on to the agent (${why}).`,
     error: "error",
   },
 };
 const GOODBYE_MS = 1500;
-/** While an answer is owed, the voice says so: once early, then rarely. */
-const FIRST_WAIT_MS = 8_000;
-const WAIT_AGAIN_MS = 20_000;
-/** Reminders without news before it keeps quiet. */
-const MAX_QUIET = 4;
+/** Once the request is with the agent the voice says so, unless the answer is already back by then. */
+const ANNOUNCE_MS = 2_000;
+/** How often news of a wait is looked for; without any, silence. */
+const NEWS_MS = 20_000;
+/** This long without a word of the wait: one sign of life, the only one. */
+const SIGN_MS = 60_000;
 
 export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<LiveCall> {
   // Read once: a call keeps the language it opened in.
@@ -125,6 +131,10 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
   };
   let owed = false; // the bridge's last word on whether an answer is due
   let progress = ""; // the agent's latest `thinking`, not yet spoken of
+  // The wait in hand: the request, since when, the pane it is with, and the sentence that pane had said before.
+  let wait = { asked: "", at: 0, announced: false, signed: false };
+  let pane = "";
+  let before: string | undefined | null = null;
   /** The answers since the last look; one look at a time, or an answer would be said twice. */
   let pulling: Promise<void> | undefined;
   let look = async () => {};
@@ -139,20 +149,37 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
       return;
     }
     progress = "";
-    let quiet = 0;
-    const remind = (ms: number, first: boolean) => {
+    let spoke = Date.now();
+    const remind = (ms: number) => {
       const mine = (waitTimer = setTimeout(async () => {
         // On a hidden page nothing polls: the voice may have had the answer already.
         await pull();
         if (waitTimer !== mine || ended) return;
-        if (first) tell({ say: words.wait });
-        else if (progress) tell({ say: words.stillAt + progress.slice(0, 600) });
-        else if (quiet++ < MAX_QUIET) tell({ say: words.still });
+        if (!owed) return remind(1_000); // not with the agent yet
+        const said = pane ? knownAgentSaid(pane) : undefined;
+        // What it had said before the wait is not what it is doing about this request.
+        if (before === null && pane) before = said;
+        const news = progress || (said && said !== before ? said : "");
+        if (said) before = said;
         progress = "";
-        remind(WAIT_AGAIN_MS, false);
+        const now = Date.now();
+        const doing = news && `${words.doing}${news.slice(0, 600)}`;
+        let rest = "";
+        if (!wait.announced) rest = [words.later, doing].filter(Boolean).join(" ");
+        else if (doing) rest = `${words.since(Math.round((now - wait.at) / 1000))} ${doing}`;
+        else if (!wait.signed && now - spoke >= SIGN_MS) {
+          wait.signed = true;
+          rest = `${words.since(Math.round((now - wait.at) / 1000))} ${words.nothing}`;
+        }
+        wait.announced = true;
+        if (rest) {
+          spoke = now;
+          tell({ say: `${words.point(wait.asked)} ${rest}` });
+        }
+        remind(NEWS_MS);
       }, ms));
     };
-    remind(FIRST_WAIT_MS, true);
+    remind(wait.announced ? NEWS_MS : ANNOUNCE_MS);
   };
   const hangUp = (error?: string, notice?: string) => {
     if (ended) return;
@@ -252,6 +279,10 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
         turn = "";
         const answer = confirm?.words ?? "";
         confirm = null;
+        if (waitTimer === undefined) {
+          wait = { asked: text.slice(0, 200), at: Date.now(), announced: false, signed: false };
+          before = null;
+        }
         think(true);
         ask({ text, answer }).then(
           (r) => {
@@ -291,9 +322,10 @@ export async function startLiveCall(target: VoiceTarget, h: Handlers): Promise<L
     // The agent's answers since the call began, on each poll tick.
     let cursor = (await apiRequest<{ cursor: number }>(replies())).cursor;
     look = async () => {
-      const r = await apiRequest<{ cursor: number; replies: { say: string; thinking: string; more?: boolean; said?: boolean }[]; ended?: string }>(replies(cursor)).catch(() => null);
+      const r = await apiRequest<{ cursor: number; replies: { say: string; thinking: string; more?: boolean; said?: boolean }[]; ended?: string; pane?: string }>(replies(cursor)).catch(() => null);
       if (!r || ended) return;
       cursor = r.cursor;
+      pane = r.pane ?? pane;
       for (const reply of r.replies) {
         if (reply.say) {
           think(false);

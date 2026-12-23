@@ -419,6 +419,15 @@ describe("call journal and closing lines", () => {
     expect(replies.some((x) => /je gère/.test(x.say))).toBe(false);
   });
 
+  it("tells the voice to word a wait itself, once, inventing nothing, in both languages", () => {
+    const fr = liveSessionBody(repo, "v=0").session.instructions;
+    expect(fr).toContain("Point d'attente");
+    expect(fr).toContain("n'invente aucun avancement");
+    const en = liveSessionBody(repo, "v=0", undefined, "marin", [], undefined, "en").session.instructions;
+    expect(en).toContain("Waiting update");
+    expect(en).toContain("never invent progress");
+  });
+
   it("tells the voice never to say the closing lines, nor to announce without delegating, in both languages", () => {
     expect(liveSessionBody(repo, "v=0").session.instructions).toContain("Ne dis jamais les formules de clôture");
     expect(liveSessionBody(repo, "v=0").session.instructions).toContain("sans déléguer dans la même réponse");

@@ -105,6 +105,8 @@ interface Call {
   /** A delegation came since the voice's last answer ended; the bridge nudged it since the operator last spoke. */
   delegated: boolean;
   nudged: boolean;
+  /** An answer is due: the voice may talk of waiting without having announced an action. */
+  owed?: () => boolean;
   /** The board's state for this call (voice-state.ts), the newest read of it, and the last one the voice was given. */
   state?: (snap: EngineSnapshot) => string;
   known: string;
@@ -177,13 +179,13 @@ export class VoiceCalls {
   }
 
   /** Attaches to the session; false when the sideband cannot be had — a call nothing counts is not opened. */
-  async open({ id, repo, key, db, capMin, lang = "fr", stateDir, target, state, told = "", bridgeSays = false }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang; stateDir?: string; target?: string; state?: (snap: EngineSnapshot) => string; told?: string; bridgeSays?: boolean }): Promise<boolean> {
+  async open({ id, repo, key, db, capMin, lang = "fr", stateDir, target, owed, state, told = "", bridgeSays = false }: { id: string; repo: string; key: string; db: BoardDb; capMin: number; lang?: VoiceLang; stateDir?: string; target?: string; owed?: () => boolean; state?: (snap: EngineSnapshot) => string; told?: string; bridgeSays?: boolean }): Promise<boolean> {
     const sock = await this.attach(id, key);
     if (!sock) return false;
     const now = this.deps.now();
     const call: Call = {
       id, key, repo, db, capMin, lang, sock, up: true, bridgeSays, delegation: null, pending: new Map(), seen: new Set(), stateDir, target, startedAt: now, paused: true, since: now, activeMs: 0, pausedMs: 0, closing: false,
-      stopStandby: () => {}, stopCap: () => {}, heard: { at: now, text: "" }, spoken: { at: now, text: "" }, stopSpoken: () => {}, delegated: false, nudged: false, state, known: told, told,
+      stopStandby: () => {}, stopCap: () => {}, heard: { at: now, text: "" }, spoken: { at: now, text: "" }, stopSpoken: () => {}, delegated: false, nudged: false, owed, state, known: told, told,
     };
     this.open_.set(id, call);
     if (stateDir && target) startJournal(stateDir, id, target, now);
@@ -323,7 +325,7 @@ export class VoiceCalls {
     this.journal(call, { at: call.spoken.at, who: "voice", text: said });
     const delegated = call.delegated;
     call.delegated = false;
-    if (call.closing || delegated || call.nudged || !announcesAction(said)) return;
+    if (call.closing || delegated || call.nudged || call.owed?.() || !announcesAction(said)) return;
     call.nudged = true;
     const content = SAID[call.lang].nudge;
     this.send(call, { type: "session.instructions.append", event_id: `nudge-${this.deps.now()}`, delegation_id: null, content });
