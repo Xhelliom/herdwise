@@ -2553,7 +2553,8 @@ describe("Copilot.ensurePane — adoption", () => {
     await pending;
     expect(typed).toHaveLength(1);
     expect(typed[0]).not.toContain("\n");
-    expect(typed[0]).toMatch(/Read \.board\/prompts\/[0-9a-f]{8}\.md/);
+    expect(typed[0]).toContain(`Read "${join(dir, "")}`);
+    expect(typed[0]).toMatch(/[0-9a-f]{8}\.md"/);
     expect(written).toContain("LONG REQUEST");
     expect(readdirSync(dir)).toEqual([]); // cleaned once the request is over
   });
