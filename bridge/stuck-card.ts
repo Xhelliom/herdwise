@@ -168,7 +168,8 @@ export class StuckCards {
     if (!s || now - s.readAt >= READ_EVERY_MS) {
       const entry = { print: s?.print, readAt: now };
       this.screens.set(paneId, entry);
-      void this.herdr.readPane(paneId, "recent", SCREEN_LINES, "text").then(
+      // "visible": history that comes one time and not the next (hc.ts) would read as the screen moving.
+      void this.herdr.readPane(paneId, "visible", SCREEN_LINES, "text").then(
         (r) => void (entry.print = screenPrint(r.text)),
         () => {},
       );

@@ -17,7 +17,7 @@ Partie de [`HERDR_CORE_API.md`](../HERDR_CORE_API.md), qui en est le sommaire.
 | `subscribeEvents()` | `events.subscribe` | `events.subscribe {labels?}` **[mesuré]** | flux unique, `seq`, heartbeats |
 | `createWorkspace({cwd,label})` | `workspace.create` | **manque** ; `herdr-app do space.new` si on veut l'afficher **[doc]** | sinon rien : un terminal suffit |
 | `createTab(ws,{cwd,label})` | `tab.create` | `terminal.run {cwd, labels}` ; `herdr-app do tab.new` pour l'onglet **[doc]** | |
-| `readPane(id, …)` | `pane.read` | `terminal.read {lines}` **[mesuré]** | texte sans ANSI ; ANSI = `terminal.attach` |
+| `readPane(id, …)` | `pane.read` | `terminal.read {lines}` **[mesuré]** | texte sans ANSI ; ANSI = `terminal.attach` ; l’historique peut tarder, voir [ci-dessous](#terminalread--lhistorique-peut-prendre-des-secondes) |
 | `sendPaneText(id, text)` | `pane.send_text` | `terminal.send` (colle + Enter) **[mesuré]** | pas de « coller sans Enter » ; **[supposé]** `terminal.keys` pour des caractères |
 | `sendPaneKeys(id, keys)` | `pane.send_keys` | `terminal.keys` **[mesuré : `down enter`, `esc`, `enter`]** | grammaire différente : `ctrl+c`, `esc`, `up` (minuscules) |
 | `closePane(id)` | `pane.close` | `terminal.kill` puis `terminal.rm` **[mesuré]** | |
@@ -34,6 +34,27 @@ Partie de [`HERDR_CORE_API.md`](../HERDR_CORE_API.md), qui en est le sommaire.
 | `reportPaneMetadata()` | `pane.report_metadata` | `terminal.label` **[supposé]** | herdr-app n'affiche pas nos labels |
 | `paneProcess(id)` | `pane.process_info` | `terminal.get` → `foreground {pid, cwd, argv}` **[mesuré]** | |
 | `agent.notify` | `agent.notify` | **manque** (les notes `<hc>` vont dans un parent, pas dans l'UI) | la cloche/push restent à nous |
+
+## `terminal.read` : l’historique peut prendre des secondes
+
+**[mesuré, hc 0.1.23, 24/12/2026]** `lines` compte les lignes **au-dessus** de l’écran : `lines: 0` rend l’écran seul
+(`how: "screen"`), `lines: 200` sur un terminal de 109 lignes en rend 309 (`how: "stitched"`).
+
+| terminal | `lines: 0` | `lines: 50` | `lines: 200` | `lines: 600` |
+|---|---|---|---|---|
+| A, au moment du défaut | 0 à 3 ms | plus de 9 s | 4,4 s | — |
+| A, quelques minutes après | — | 1 ms | — | — |
+| B, première lecture avec historique | — | 2,5 s, puis 0 ms | — | — |
+| C (Claude Code) | 0 ms | 1,9 s | 3,4 s | plus de 5 s |
+| 5 autres Claude Code | 0 à 3 ms | 0 à 11 ms | 0 à 2 ms | plus de 5 s à la première lecture |
+| l’un de ces 5, relu ensuite | 1 à 6 ms | 0 ms | 1 ms | 1 à 2 ms |
+| 5 shells | 0 à 7 ms | 0 à 4 ms | 0 à 3 ms | 0 à 1 ms |
+
+- C’est la collecte de l’historique qui est lente, jamais l’écran. Une fois faite, les lectures suivantes sont immédiates.
+- **[supposé]** hc finit la collecte même quand le client a coupé, puis la garde : le terminal relu était rapide
+  après une lecture abandonnée à 5 s.
+- `Hc.readPane` (`bridge/mux/hc.ts`) attend donc l’historique 500 ms, puis rend l’écran seul (`truncated: true`). Une
+  seule lecture d’historique en vol par terminal ; sa réponse tardive sert aux lectures suivantes, sous l’écran du moment.
 
 ## Événements
 

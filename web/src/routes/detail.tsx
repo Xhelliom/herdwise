@@ -95,6 +95,7 @@ export function DetailRoute() {
       text={pane.text}
       requestedLines={pane.requestedLines}
       revision={pane.revision}
+      unread={pane.unread}
       device={root.device}
       bridge={root.bridge}
       error={root.error}

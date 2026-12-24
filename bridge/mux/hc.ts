@@ -298,6 +298,31 @@ export function decodeHcLine(line: string): HcLine {
 
 let seq = 0;
 
+/** How long a read waits for the history above the screen; past it, the screen alone (which answers in ms). */
+const HISTORY_WAIT_MS = 500;
+/** A history read outlives its caller: it can take over 9 s (measured, hc 0.1.23), and the next reads want it. */
+const HISTORY_TIMEOUT_MS = 30_000;
+
+/** A history read in flight. `answer` is null once it is `slow`. */
+interface HistoryRead {
+  lines: number;
+  slow: boolean;
+  answer: Promise<PaneRead | null>;
+}
+
+/**
+ * A late history above the screen of NOW, so a dialog is never an old one. Null when the output moved on
+ * since (rows no longer line up): the lines in between are unknown. A few rows may differ — a spinner.
+ */
+function underHistory(late: PaneRead, screen: PaneRead): PaneRead | null {
+  const rows = screen.text.split("\n");
+  const old = late.text.split("\n");
+  const above = old.length - rows.length;
+  if (above < 0) return null;
+  const changed = rows.filter((r, i) => r.trimEnd() !== old[above + i]!.trimEnd()).length;
+  return changed > rows.length / 10 ? null : { ...late, text: [...old.slice(0, above), ...rows].join("\n") };
+}
+
 export class Hc implements Mux {
   private readonly dial: HcDial;
 
@@ -487,12 +512,61 @@ export class Hc implements Mux {
     return toWirePane(await this.request<HcTerminal>("terminal.get", { terminal: paneId }));
   }
 
-  /** Plain text, no ANSI (that would be `terminal.attach`); `visible` is the screen alone. */
+  /** One history read in flight per terminal: a slow one is never stacked. */
+  private readonly history = new Map<string, HistoryRead>();
+  /** The last history that came too late for its caller, until a read answers in time again. */
+  private readonly late = new Map<string, { lines: number; read: PaneRead }>();
+
+  /**
+   * Plain text, no ANSI (that would be `terminal.attach`); `visible` is the screen alone. So is any
+   * other read whose history does not come in HISTORY_WAIT_MS — `truncated`, never an error.
+   */
   async readPane(paneId: string, source: ReadSource, lines: number): Promise<PaneRead> {
-    const r = await this.request<{ text: string; complete: boolean }>("terminal.read", {
-      terminal: paneId,
-      lines: source === "visible" ? 0 : lines,
-    });
+    if (source === "visible") return this.terminalRead(paneId, 0);
+    let read = this.history.get(paneId);
+    // Another depth, still within its normal time: after it, not beside it.
+    while (read && !read.slow && read.lines !== lines) {
+      await read.answer.catch(() => null);
+      read = this.history.get(paneId);
+    }
+    read ??= this.readHistory(paneId, lines);
+    const answer = read.slow ? null : await read.answer;
+    if (answer) return answer;
+    const screen = await this.terminalRead(paneId, 0);
+    const late = this.late.get(paneId);
+    return (late?.lines === lines ? underHistory(late.read, screen) : null) ?? { ...screen, truncated: true };
+  }
+
+  private readHistory(paneId: string, lines: number): HistoryRead {
+    const reply = this.terminalRead(paneId, lines, HISTORY_TIMEOUT_MS).finally(() => this.history.delete(paneId));
+    const read: HistoryRead = {
+      lines,
+      slow: false,
+      answer: new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          read.slow = true;
+          resolve(null);
+        }, HISTORY_WAIT_MS);
+        reply.then(
+          (r) => {
+            clearTimeout(timer);
+            if (read.slow) this.late.set(paneId, { lines, read: r });
+            else this.late.delete(paneId);
+            resolve(r);
+          },
+          (e) => {
+            clearTimeout(timer);
+            reject(e);
+          },
+        );
+      }),
+    };
+    this.history.set(paneId, read);
+    return read;
+  }
+
+  private async terminalRead(paneId: string, lines: number, timeoutMs?: number): Promise<PaneRead> {
+    const r = await this.request<{ text: string; complete: boolean }>("terminal.read", { terminal: paneId, lines }, timeoutMs);
     return { pane_id: paneId, text: r.text, truncated: !r.complete, revision: 0 };
   }
 

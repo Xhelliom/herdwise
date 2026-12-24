@@ -66,6 +66,17 @@ function renderChat(overrides: Partial<ComponentProps<typeof AgentChat>> = {}) {
   return props;
 }
 
+describe("AgentChat — a terminal that stopped answering", () => {
+  it("says so quietly, and leaves the word to the banner in a real outage", () => {
+    renderChat({ unread: true });
+    expect(screen.getByText(/slow to answer/)).toBeInTheDocument();
+    expect(screen.getByText("recent pane output")).toBeInTheDocument();
+    cleanup();
+    renderChat({ unread: true, bridge: "disconnected" });
+    expect(screen.queryByText(/slow to answer/)).toBeNull();
+  });
+});
+
 describe("AgentChat — reply flow", () => {
   it("sends a typed reply and clears the composer on success", async () => {
     const user = userEvent.setup();
