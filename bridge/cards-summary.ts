@@ -16,6 +16,15 @@ export type CardSummary = Omit<CardView, "spec" | "acceptance" | "rawInput"> & {
   acceptanceCount: number;
 };
 
+/** What the lists read of a FINISHED card: its tile, the filters, its place in a progress bar, a cited title. */
+const DONE_FIELDS = [
+  "id", "title", "status", "repoPath", "phaseId", "parentId", "position", "createdAt", "updatedAt",
+  "tag", "origin", "category", "createdBy", "assignee", "claim", "runtime",
+] as const satisfies readonly (keyof CardView)[];
+
+/** A finished card in the summary: {@link DONE_FIELDS}, a null one left out (the web puts it back, `fetchCardsSummary`). */
+export type DoneCardSummary = Pick<CardView, "id" | "title" | "status" | "updatedAt"> & Partial<Pick<CardView, (typeof DONE_FIELDS)[number]>>;
+
 /** What the screens count over EVERY finished card, kept in the list or not. */
 export interface CardCounts {
   /** Done, updated in the last 7 days — the home KPI (containers included, as the full list counts them). */
@@ -32,7 +41,8 @@ export function specLine(spec: string | null): string | null {
   return line ? line.slice(0, 160) : null;
 }
 
-export function summarize(card: CardView): CardSummary {
+export function summarize(card: CardView): CardSummary | DoneCardSummary {
+  if (card.status === "done") return Object.fromEntries(DONE_FIELDS.filter((k) => card[k] != null).map((k) => [k, card[k]])) as unknown as DoneCardSummary;
   const { spec, acceptance, rawInput: _raw, ...rest } = card;
   return { ...rest, specLine: specLine(spec), acceptanceCount: acceptance.length };
 }
@@ -51,7 +61,7 @@ export function cardsSummary(
   cards: CardView[],
   openPhaseIds: ReadonlySet<string>,
   now = Date.now(),
-): { cards: CardSummary[]; counts: CardCounts } {
+): { cards: (CardSummary | DoneCardSummary)[]; counts: CardCounts } {
   const parents = new Set(cards.map((c) => c.parentId).filter((id): id is string => !!id));
   const live = cards.filter((c) => c.status !== "done");
   const livePhases = new Set(live.map((c) => c.phaseId).filter(Boolean));
