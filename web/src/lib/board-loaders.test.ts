@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { boardLoader, boardRouteLoader, forgetProjectSettled, homeLoader, projectLoader, roadmapLoader } from "./board-loaders";
+import { boardLoader, boardRouteLoader, forgetProjectSettled, homeLoader, orchestratorConversation, projectLoader, roadmapLoader } from "./board-loaders";
+import type { OrchestratorState } from "./board";
 
 // The home screen never reads the facts, and they are the heaviest thing on its poll: its loader must not ask.
 function stubFetch() {
@@ -208,5 +209,27 @@ describe("the summary's finished cards", () => {
     );
     const { cards } = await (await homeLoader()).board;
     expect(cards[0]).toMatchObject({ origin: null, phaseId: null, parentId: null, repoPath: null, tag: null, runtime: null, session: null, assignee: null, claim: null, acceptance: [], copilotBusy: false });
+  });
+});
+
+describe("the orchestrator's pane does not hold the Project page", () => {
+  it("a terminal that does not answer: the page loads anyway, with its last screen", async () => {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    let pane: () => Promise<Response> = () => Promise.resolve(json({ paneId: "slow1", text: "screen", revision: 3, truncated: false }));
+    let reads = 0;
+    vi.stubGlobal("fetch", (url: string) => {
+      if (url.includes("/history")) return Promise.resolve(json({ available: true, entries: [] }));
+      return url.includes("/api/pane/") ? (reads++, pane()) : Promise.resolve(json({ memory: null }));
+    });
+    const load = () => orchestratorConversation("/r", { paneId: "slow1", memoryUpdatedAt: 1 } as OrchestratorState);
+    expect((await load()).orchestratorScreen).toEqual({ text: "screen", revision: 3 });
+
+    pane = () => new Promise(() => {});
+    reads = 0;
+    const t0 = performance.now();
+    expect((await load()).orchestratorScreen).toEqual({ text: "screen", revision: 3 });
+    expect((await load()).orchestratorScreen).toEqual({ text: "screen", revision: 3 });
+    expect(performance.now() - t0).toBeLessThan(4_000);
+    expect(reads).toBe(1); // the second tick waits on the read in flight
   });
 });

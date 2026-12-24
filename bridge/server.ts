@@ -786,7 +786,7 @@ export function startupWarnings(cfg: Config): string[] {
   return warnings;
 }
 
-async function readPane(
+export async function readPane(
   herdr: Mux,
   cfg: Config,
   paneId: string,

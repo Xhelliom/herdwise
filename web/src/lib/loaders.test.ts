@@ -156,6 +156,21 @@ describe("paneLoader", () => {
     expect(data.authError).toBe(false);
   });
 
+  it("a 502 of this route alone keeps the text and is no connection error; it is said only once it lasts", async () => {
+    const { paneLoader } = await import("./loaders");
+    await paneLoader({ params: { paneId: "w1:p1" } });
+    server.use(http.get(/\/api\/pane\/[^/]+$/, () => new HttpResponse("herdr read failed", { status: 502 })));
+    const now = vi.spyOn(Date, "now");
+    const t0 = Date.now();
+    const first = await paneLoader({ params: { paneId: "w1:p1" } });
+    expect(first).toMatchObject({ error: false, text: "hello from the pane" });
+    expect(first.unread).toBeFalsy();
+    now.mockReturnValue(t0 + 60_000);
+    expect((await paneLoader({ params: { paneId: "w1:p1" } })).unread).toBe(true);
+    server.resetHandlers();
+    expect((await paneLoader({ params: { paneId: "w1:p1" } })).unread).toBeFalsy();
+  });
+
   it("returns empty text + error when no last-good exists for that pane", async () => {
     failPane();
     const { paneLoader } = await import("./loaders");
