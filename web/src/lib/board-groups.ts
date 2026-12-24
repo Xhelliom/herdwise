@@ -157,7 +157,7 @@ export interface DependencyInfo {
  * Lives here rather than in either component because BOTH need it: a dependency can be set on any
  * card, so a top-level tile wants it as much as one nested in a group.
  */
-export function dependencyInfo(card: CardView, byId: Map<string, CardView>): DependencyInfo | undefined {
+export function dependencyInfo(card: CardView, byId: ReadonlyMap<string, Pick<CardView, "title" | "status">>): DependencyInfo | undefined {
   if (!card.dependsOn) return undefined;
   const predecessor = byId.get(card.dependsOn);
   if (!predecessor) return undefined;

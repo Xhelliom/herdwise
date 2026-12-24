@@ -31,8 +31,12 @@ export interface CardFacts {
   deliverables?: { name: string; size: number; ts: number }[];
 }
 
-export const fetchFacts = (repo?: string, signal?: AbortSignal): Promise<{ facts: CardFacts[] }> =>
-  conditionalGet(`/api/project/facts${repo ? `?repo=${encodeURIComponent(repo)}` : ""}`, signal);
+/** What the Board and the project page show of a card's facts; the rest of {@link CardFacts} is not in it.
+ *  `tiles` (the Board) leaves out `deliverables` and `title`; a card with none of these has no entry. */
+export type CardFactsSummary = Pick<CardFacts, "cardId" | "lot" | "awaiting" | "title" | "deliverables"> & { pr?: CardFacts["pr"] };
+
+export const fetchFacts = (view: "summary" | "tiles", repo?: string, signal?: AbortSignal): Promise<{ facts: CardFactsSummary[] }> =>
+  conditionalGet(`/api/project/facts?view=${view}${repo ? `&repo=${encodeURIComponent(repo)}` : ""}`, signal);
 
 /**
  * "5 min ago" / "il y a 5 min" in the current language — the platform's own formatter, so no table to

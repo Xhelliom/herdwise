@@ -12,7 +12,7 @@ import type { AgentView } from "@/lib/types";
 import type { Awaiting, CardView } from "@/lib/board";
 import type { DependencyInfo } from "@/lib/board-groups";
 import type { LotHold } from "@/lib/lot-hold";
-import type { CardFacts } from "@/lib/project-facts";
+import type { CardFactsSummary } from "@/lib/project-facts";
 import { TILE_TONE as TONE, tileState } from "@/lib/tile-state";
 import { AGE_TONE_CLASS, ageTone } from "@/lib/status-age";
 import { useUnread } from "@/lib/unread";
@@ -103,7 +103,7 @@ export function CardTile({
   /** The orchestrator's open question about this card. */
   awaiting?: Awaiting;
   /** What the journal knows of it (its PR above all). */
-  facts?: CardFacts;
+  facts?: CardFactsSummary;
   /** The herd's view of its pane, for the agent's state and age. */
   agent?: AgentView;
   /**

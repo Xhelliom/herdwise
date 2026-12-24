@@ -207,6 +207,7 @@ describe("mcp: tools", () => {
     });
     const r = await call("project_roadmap", { repoPath: "/r/", format: "steps" });
     expect(calls.find((c) => c.url.startsWith("/api/roadmap"))!.url).toContain("format=steps");
+    expect(calls.find((c) => c.url.startsWith("/api/cards"))!.url).toBe("/api/cards?view=summary&repo=%2Fr&done=all");
     expect(r.text).toContain("Détail X");
     expect(r.text.length).toBeLessThan(7000);
     expect(r.text).toContain("phase « Explore » (en cours, 1/2 faites)");

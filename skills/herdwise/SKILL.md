@@ -85,8 +85,10 @@ an unfinished card). A `done` card there carries only `id`, `title`, `status`, `
 `claim` and `runtime`, a null one left out. `counts` covers every done card: `delivered` (last 7 days), `doneByRepo`,
 `doneByPhase`. Read one card's spec with `/api/cards/<id>`.
 Add `&repo=<path>` for one project's cards: every one but the steps of its validated phases (still in
-`counts`), a `done` card also carrying `runId`, `dependsOn` and `statusSince`; `repos` lists every repo with a
+`counts`), a `done` card also carrying `runId`, `dependsOn`, `statusSince`, `templateId` and `pipelineId`; `repos` lists every repo with a
 card. `&done=all`, with or without `repo`, leaves no finished card out.
+`/api/cards/<id>` also lists its sub-cards: `childCards` (each without its long text, archived ones left out) and
+`childPredecessors` (the cards those follow).
 
 Every card (but a `done` one of the summary), in both views and in `/api/cards/<id>`, carries `statusSince` (epoch ms): since when it is
 in its current status — its last status change, else its creation. Derived from the journal, read-only.
@@ -1134,6 +1136,9 @@ curl -s "$B/api/repos/model?repo=/abs/repo" | jq '.harnesses[] | {kind, value}' 
 curl -s "$B/api/project/facts[?repo=/abs/repo]"                # per card, read off its journal: gate result, the lead's
                                                               # verdict and reason, review verdict, PR + auto-merge,
                                                               # times sent back, template, start/end
+                                                              # &view=summary: only PR, running lot, open question and
+                                                              # deliverables (&view=tiles: without these); a card with
+                                                              # none of them is left out
 ```
 
 Use the facts to say *why* a card is stuck or sent back before proposing a next step, instead of guessing.

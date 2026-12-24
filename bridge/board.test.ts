@@ -5438,6 +5438,30 @@ describe("GET /api/cards?view=summary", () => {
   });
 });
 
+describe("GET /api/cards/<id> — its sub-cards' rows", () => {
+  it("carries each live sub-card without its long text, and names what they follow", async () => {
+    const store = db();
+    const box = store.createCard({ title: "box" });
+    const before = store.createCard({ title: "before", status: "done" });
+    const gone = store.createCard({ title: "gone", status: "archived" });
+    const kid = store.createCard({ title: "kid", spec: "long", acceptance: ["a"], parentId: box.id, dependsOn: before.id, tag: "ui", branch: "b", status: "done" });
+    store.createCard({ title: "late", parentId: box.id, dependsOn: gone.id });
+    store.createCard({ title: "shelved", parentId: box.id, status: "archived" });
+    const body = (await (await handleBoardRoute(`/api/cards/${box.id}`, new Request(`http://x/api/cards/${box.id}`), routeCtx(store)))!.json()) as {
+      children: unknown[];
+      unread: unknown;
+      childCards: Record<string, unknown>[];
+      childPredecessors: unknown[];
+    };
+    expect(body.children).toHaveLength(3);
+    expect(body.unread).toEqual({});
+    expect(body.childCards.map((c) => c.title)).toEqual(["kid", "late"]);
+    expect(body.childCards[0]).toMatchObject({ id: kid.id, tag: "ui", branch: "b", session: null, runtime: null });
+    for (const k of ["spec", "acceptance", "rawInput"]) expect(body.childCards[0]).not.toHaveProperty(k);
+    expect(body.childPredecessors).toEqual([{ id: before.id, title: "before", status: "done" }]);
+  });
+});
+
 // ── who created a card, and who it is for (ADR 0048 §5) ──────────────────────
 
 describe("POST/PATCH /api/cards — createdBy derived, assignee declared (ADR 0048 §5)", () => {

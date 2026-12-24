@@ -115,7 +115,7 @@ describe("CardTile — three lines", () => {
       <CardTile
         card={card({ status: "done", updatedAt: Date.now() - 60 * MIN })}
         onClick={() => {}}
-        facts={{ cardId: "c1", gate: null, lead: null, triage: null, review: null, pr: { url: null, state: "merged" }, sentBack: 0, operatorSaid: 0, startedAt: null, endedAt: null }}
+        facts={{ cardId: "c1", pr: { url: null, state: "merged" } }}
       />,
     );
     expect(stateLine(/^merged /).className).toContain("text-status-done");
@@ -141,7 +141,7 @@ describe("CardTile — three lines", () => {
       <CardTile
         card={card({ status: "review" })}
         onClick={() => {}}
-        facts={{ cardId: "c1", gate: null, lead: null, triage: null, review: null, pr: { url: "u", state: "open" }, sentBack: 0, operatorSaid: 0, startedAt: null, endedAt: null }}
+        facts={{ cardId: "c1", pr: { url: "u", state: "open" } }}
       />,
     );
     expect(stateLine("PR open")).toBeInTheDocument();
