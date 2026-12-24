@@ -16,7 +16,7 @@ import { projectMentionNotice, projectMentionOwed, recordProjectMentionTold, whi
 import { threadImageFiles } from "./thread-images.ts";
 import type { Config } from "./config.ts";
 import { HC_SPACE } from "./mux/hc.ts";
-import { boardTab, type Mux } from "./mux/mux.ts";
+import { boardTab, isPaneGone, type Mux } from "./mux/mux.ts";
 import { samePath } from "./paths.ts";
 import { priorConversation } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
@@ -270,7 +270,7 @@ export async function restartOrchestrator(deps: OrchestratorDeps, repoPath: stri
   } catch (err) {
     const msg = (err as Error).message;
     // A pane already gone is the outcome we wanted; anything else leaves the old one running.
-    if (!msg.includes("pane_not_found")) {
+    if (!isPaneGone(msg)) {
       console.warn(`[orchestrator] restart: closing ${old} failed (${repoPath}): ${msg}`);
       throw new Error(`L'ancien orchestrateur n'a pas pu être fermé (${msg}). Il tourne toujours : ferme son pane à la main, puis « Démarrer l'orchestrateur ».`);
     }

@@ -19,11 +19,11 @@ import {
   startupWarnings,
   withBuildHeader,
   type ReplySender,
-  isPaneGone,
+  readPane,
 } from "./server.ts";
 import type { Config } from "./config.ts";
 import { DEFAULT_NOTIFY_PREFS } from "./notify-prefs.ts";
-import type { PaneRead } from "./mux/mux.ts";
+import { isPaneGone, type Mux, type PaneRead } from "./mux/mux.ts";
 
 // checkAccess is the API security gate (same-origin/CSRF + optional Tailscale identity). A
 // regression here silently opens remote shell access, so it gets the most direct coverage.
@@ -807,8 +807,32 @@ describe("isPaneGone", () => {
     expect(isPaneGone("herdr pane.read: pane_not_found: pane w1F:p1 not found")).toBe(true);
   });
 
+  test("recognises hc's closed terminal, not another missing thing", () => {
+    expect(isPaneGone('hc terminal.read: not_found: no terminal "t3"')).toBe(true);
+    expect(isPaneGone("herdr worktree.remove: workspace_not_found: workspace wGONE not found")).toBe(false);
+  });
+
   test("leaves a real upstream failure alone", () => {
     expect(isPaneGone("herdr pane.read: connection refused")).toBe(false);
     expect(isPaneGone("socket timeout")).toBe(false);
+  });
+});
+
+describe("readPane on a terminal that does not answer", () => {
+  const read = (error: string) =>
+    readPane(
+      { readPane: async () => Promise.reject(new Error(error)) } as unknown as Mux,
+      { readLines: 100 } as Config,
+      "t3",
+      new URL("http://x/api/pane/t3"),
+      new Request("http://x/api/pane/t3"),
+    );
+
+  test("a closed hc terminal is a 404", async () => {
+    expect((await read('hc terminal.read: not_found: no terminal "t3"')).status).toBe(404);
+  });
+
+  test("a slow one stays a 502", async () => {
+    expect((await read("hc terminal.read: timed out after 5000ms")).status).toBe(502);
   });
 });
