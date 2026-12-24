@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StatusSignal } from "@/components/status-signal";
 import { ChevronDown } from "lucide-react";
 
@@ -6,8 +6,9 @@ import { useFold } from "@/components/fold";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
 import { getLocale, t, useT } from "@/i18n";
-import { boardErrorMessage, closePhase, reopenPhase, sealPhase } from "@/lib/board";
-import type { ProjectPhase } from "@/lib/project";
+import { boardErrorMessage, closePhase, fetchProjectCards, reopenPhase, sealPhase, type CardView } from "@/lib/board";
+import { containerIds } from "@/lib/board-groups";
+import { byPosition, type ProjectPhase } from "@/lib/project";
 import { setStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -163,8 +164,60 @@ export function SealSheet({
   );
 }
 
-/** The validated phases, folded at the end of the page: what was delivered, one line each. */
-export function ClosedPhases({ closed, onReopened }: { closed: ProjectPhase[]; onReopened: () => void }) {
+/** One validated phase's steps, read when it is unfolded: the page opens without them. */
+function ClosedSteps({ repo, phaseId, count }: { repo: string; phaseId: string; count: number }) {
+  const tt = useT();
+  const [steps, setSteps] = useState<CardView[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // `count` moves when a step joins or leaves the phase: read again then, the list on screen meanwhile.
+  useEffect(() => {
+    const ctl = new AbortController();
+    setError(null);
+    fetchProjectCards(repo, true, ctl.signal).then(
+      ({ cards }) => {
+        const own = cards.filter((c) => c.repoPath === repo);
+        const containers = containerIds(own);
+        setSteps(own.filter((c) => c.phaseId === phaseId && c.status === "done" && !containers.has(c.id)).sort(byPosition));
+      },
+      (e) => {
+        if (!ctl.signal.aborted) setError(boardErrorMessage(e));
+      },
+    );
+    return () => ctl.abort();
+  }, [repo, phaseId, count, attempt]);
+
+  if (error)
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        <span>{tt("project.closed.stepsError", { reason: error })}</span>
+        <Button variant="outline" className="h-11 px-3 text-xs sm:h-8" onClick={() => setAttempt((n) => n + 1)}>
+          {tt("conn.retry")}
+        </Button>
+      </div>
+    );
+  if (!steps)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {tt("common.loading")}
+      </p>
+    );
+  return <StepTitles steps={steps} />;
+}
+
+const StepTitles = ({ steps }: { steps: CardView[] }) => (
+  <ul className="flex flex-col gap-1 text-sm">
+    {steps.map((s) => (
+      <li key={s.id} className="truncate text-muted-foreground">
+        {s.title}
+      </li>
+    ))}
+  </ul>
+);
+
+/** The validated phases, folded at the end of the page: what was delivered, one line each.
+ *  `partialOf`: the repo whose cards the page holds without these phases' steps. */
+export function ClosedPhases({ closed, partialOf, onReopened }: { closed: ProjectPhase[]; partialOf?: string; onReopened: () => void }) {
   const tt = useT();
   const [open, setOpen] = useState<string | null>(null);
   // `closed` is oldest first: the three most recent lead, the rest is one tap away.
@@ -201,20 +254,14 @@ export function ClosedPhases({ closed, onReopened }: { closed: ProjectPhase[]; o
                 <StatusSignal status="done" decorative />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{p.title}</span>
-                  <span className="block text-xs text-muted-foreground">{tt("project.closed.row", { count: p.steps.length, date })}</span>
+                  <span className="block text-xs text-muted-foreground">{tt("project.closed.row", { count: p.delivered ?? p.steps.length, date })}</span>
                 </span>
                 <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-300", isOpen && "rotate-180")} />
               </button>
               {isOpen && (
                 <div className="flex flex-col gap-2 px-3.5 pb-3.5">
                   {p.phase!.closedNote && <p className="text-sm text-muted-foreground">{p.phase!.closedNote}</p>}
-                  <ul className="flex flex-col gap-1 text-sm">
-                    {p.steps.map((s) => (
-                      <li key={s.id} className="truncate text-muted-foreground">
-                        {s.title}
-                      </li>
-                    ))}
-                  </ul>
+                  {partialOf ? <ClosedSteps repo={partialOf} phaseId={p.key} count={p.delivered ?? 0} /> : <StepTitles steps={p.steps} />}
                   <Button variant="outline" className="h-8 self-start px-3 text-xs" onClick={() => void reopen(p)}>
                     {tt("project.closed.reopen")}
                   </Button>

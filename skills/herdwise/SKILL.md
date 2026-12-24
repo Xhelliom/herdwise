@@ -84,6 +84,9 @@ an unfinished card). A `done` card there carries only `id`, `title`, `status`, `
 `parentId`, `position`, `createdAt`, `updatedAt`, `tag`, `origin`, `category`, `createdBy`, `assignee`,
 `claim` and `runtime`, a null one left out. `counts` covers every done card: `delivered` (last 7 days), `doneByRepo`,
 `doneByPhase`. Read one card's spec with `/api/cards/<id>`.
+Add `&repo=<path>` for one project's cards: every one but the steps of its validated phases (still in
+`counts`), a `done` card also carrying `runId`, `dependsOn` and `statusSince`; `repos` lists every repo with a
+card. `&done=all`, with or without `repo`, leaves no finished card out.
 
 Every card (but a `done` one of the summary), in both views and in `/api/cards/<id>`, carries `statusSince` (epoch ms): since when it is
 in its current status — its last status change, else its creation. Derived from the journal, read-only.

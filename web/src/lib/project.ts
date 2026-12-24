@@ -25,6 +25,8 @@ export interface ProjectPhase {
   container: CardView | null;
   steps: CardView[];
   done: number;
+  /** A validated phase's delivered steps, all of them: `steps` may leave some out (the page reads them when unfolded). */
+  delivered?: number;
   lots: ProjectLot[];
   /** Only what is still going on in the "no phase" section: shown like a phase, with none of its gestures. */
   slice?: boolean;
@@ -67,10 +69,12 @@ const GROUP: Record<string, StepGroup> = {
   backlog: "todo",
 };
 export const stepGroup = (c: Pick<CardView, "status">): StepGroup => GROUP[c.status] ?? "todo";
-const byPosition = (a: CardView, b: CardView) => a.position - b.position || a.createdAt - b.createdAt;
+/** A phase's order: the board's own, oldest first when equal. */
+export const byPosition = (a: CardView, b: CardView) => a.position - b.position || a.createdAt - b.createdAt;
 
-/** Pure over the cards handed in (already scoped to one repo by the caller). */
-export function projectOf(cards: CardView[], phaseRows: Phase[] = [], lotRows: Lot[] = []): ProjectView {
+/** Pure over the cards handed in (already scoped to one repo by the caller). `doneByPhase`: the finished steps per
+ *  phase, when the cards leave out those of the validated ones. */
+export function projectOf(cards: CardView[], phaseRows: Phase[] = [], lotRows: Lot[] = [], doneByPhase?: Record<string, number>): ProjectView {
   const live = cards.filter((c) => c.status !== "archived");
   const byId = new Map(live.map((c) => [c.id, c]));
   const parents = new Set(live.map((c) => c.parentId).filter((id): id is string => !!id && byId.has(id)));
@@ -106,7 +110,7 @@ export function projectOf(cards: CardView[], phaseRows: Phase[] = [], lotRows: L
       return open && p.closedAt != null ? { ...sec, lots: sec.lots.filter((pl) => unfinishedLot(pl.lot)) } : sec;
     };
     phases = sorted.filter((p) => p.closedAt == null || stillRuns.has(p.id)).map(build(true));
-    closed = sorted.filter((p) => p.closedAt != null).sort((a, b) => a.closedAt! - b.closedAt!).map(build(false));
+    closed = sorted.filter((p) => p.closedAt != null).sort((a, b) => a.closedAt! - b.closedAt!).map(build(false)).map((p) => ({ ...p, delivered: doneByPhase ? (doneByPhase[p.key] ?? 0) : p.steps.length }));
     const loose = steps.filter((s) => !frozen(s) && (!s.phaseId || !known.has(s.phaseId) || (shutIds.has(s.phaseId) && !stillRuns.has(s.phaseId))));
     // What no phase has taken keeps the shape it had: a dictation's steps stay a section of their own, so an
     // old project can be validated one dictation at a time, not only as one lump.
@@ -135,7 +139,7 @@ export function projectOf(cards: CardView[], phaseRows: Phase[] = [], lotRows: L
     todo: ordered.filter((s) => stepGroup(s) === "todo").length,
     phases,
     closed,
-    deliveredSteps: closed.reduce((n, p) => n + p.steps.filter((s) => s.status === "done").length, 0),
+    deliveredSteps: closed.reduce((n, p) => n + p.delivered!, 0),
     closedCount: closed.length,
     awaiting: ["blocked", "review", "orphaned"].flatMap((st) => ordered.filter((s) => s.status === st)),
     next: ordered.find((s) => s.status === "ready" && dependencyMet(s.dependsOn ? byId.get(s.dependsOn) : null)) ?? null,

@@ -41,10 +41,27 @@ export function specLine(spec: string | null): string | null {
   return line ? line.slice(0, 160) : null;
 }
 
-export function summarize(card: CardView): CardSummary | DoneCardSummary {
-  if (card.status === "done") return Object.fromEntries(DONE_FIELDS.filter((k) => card[k] != null).map((k) => [k, card[k]])) as unknown as DoneCardSummary;
+/** What the project page reads of a finished card on top: its place in a lot, « after X », its age in its status. */
+const PROJECT_FIELDS = [...DONE_FIELDS, "runId", "dependsOn", "statusSince"] as const satisfies readonly (keyof CardView)[];
+
+export function summarize(card: CardView, doneFields: readonly (keyof CardView)[] = DONE_FIELDS): CardSummary | DoneCardSummary {
+  if (card.status === "done") return Object.fromEntries(doneFields.filter((k) => card[k] != null).map((k) => [k, card[k]])) as unknown as DoneCardSummary;
   const { spec, acceptance, rawInput: _raw, ...rest } = card;
   return { ...rest, specLine: specLine(spec), acceptanceCount: acceptance.length };
+}
+
+/** The counts over every finished card; `parents`: the containers, which are not steps. */
+function countDone(cards: CardView[], parents: ReadonlySet<string>, now: number): CardCounts {
+  const counts: CardCounts = { delivered: 0, doneByRepo: {}, doneByPhase: {} };
+  for (const c of cards) {
+    if (c.status !== "done") continue;
+    if (now - c.updatedAt < WEEK) counts.delivered++;
+    if (parents.has(c.id)) continue;
+    const repo = c.repoPath ?? "";
+    counts.doneByRepo[repo] = (counts.doneByRepo[repo] ?? 0) + 1;
+    if (c.phaseId) counts.doneByPhase[c.phaseId] = (counts.doneByPhase[c.phaseId] ?? 0) + 1;
+  }
+  return counts;
 }
 
 /**
@@ -69,17 +86,13 @@ export function cardsSummary(
   const liveParents = new Set([...live.map((c) => c.id), ...live.map((c) => c.parentId)].filter(Boolean));
   const linked = new Set(live.flatMap((c) => [c.parentId, c.dependsOn]).filter(Boolean));
 
-  const counts: CardCounts = { delivered: 0, doneByRepo: {}, doneByPhase: {} };
   const newest = new Map<string, CardView[]>();
   const keep = new Set<string>();
   for (const c of cards) {
     if (c.status !== "done") continue;
-    if (now - c.updatedAt < WEEK) counts.delivered++;
     if (linked.has(c.id)) keep.add(c.id);
     if (parents.has(c.id)) continue;
     const repo = c.repoPath ?? "";
-    counts.doneByRepo[repo] = (counts.doneByRepo[repo] ?? 0) + 1;
-    if (c.phaseId) counts.doneByPhase[c.phaseId] = (counts.doneByPhase[c.phaseId] ?? 0) + 1;
     newest.set(repo, [...(newest.get(repo) ?? []), c]);
     // The Board's Fini column lists this week's steps (web/src/lib/tile-state.ts doneThisWeek).
     if (now - c.updatedAt < WEEK) keep.add(c.id);
@@ -92,5 +105,58 @@ export function cardsSummary(
   // A kept step keeps its finished container, so the step still reads as part of it.
   for (const c of cards) if (keep.has(c.id) && c.parentId) keep.add(c.parentId);
 
-  return { cards: cards.filter((c) => c.status !== "done" || keep.has(c.id)).map(summarize), counts };
+  return { cards: cards.filter((c) => c.status !== "done" || keep.has(c.id)).map((c) => summarize(c)), counts: countDone(cards, parents, now) };
 }
+
+/** What decides, for a repo's project page, which steps of a validated phase it still shows by name. */
+export interface ProjectScope {
+  /** The repo's validated phases. */
+  closedPhaseIds: ReadonlySet<string>;
+  /** The repo's lots: the phase each is in, and whether it is over. */
+  lots: readonly { id: string; phaseId: string | null; finished: boolean }[];
+  /** Cards named elsewhere on the page (the open objective's). */
+  cited: ReadonlySet<string>;
+}
+
+/**
+ * `?view=summary&repo=` — the cards of ONE repo's project page: every one but the steps of its validated
+ * phases, which `counts.doneByPhase` counts and `&done=all` reads when one is unfolded. Such a step stays when
+ * the page shows it elsewhere: its lot is unfinished or sits outside a validated phase, the objective names it,
+ * or a listed card follows it. A listed step keeps its container, and a listed container at least one step —
+ * without any it would read as a step.
+ */
+export function projectSummary(cards: CardView[], scope: ProjectScope, now = Date.now()): ReturnType<typeof cardsSummary> {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const kids = new Map<string, CardView[]>();
+  for (const c of cards) if (c.parentId && byId.has(c.parentId)) kids.set(c.parentId, [...(kids.get(c.parentId) ?? []), c]);
+  const liveRuns = new Set(cards.filter((c) => c.status !== "done").map((c) => c.runId));
+  const shownRuns = new Set(
+    scope.lots.filter((l) => !l.finished || !l.phaseId || !scope.closedPhaseIds.has(l.phaseId) || liveRuns.has(l.id)).map((l) => l.id),
+  );
+  const shown = cards.filter(
+    (c) =>
+      c.status !== "done" ||
+      scope.cited.has(c.id) ||
+      (!kids.has(c.id) && (!c.phaseId || !scope.closedPhaseIds.has(c.phaseId) || (!!c.runId && shownRuns.has(c.runId)))),
+  );
+  const keep = new Set<string>();
+  const add = (id: string | null): void => {
+    const c = id ? byId.get(id) : undefined;
+    if (!c || keep.has(c.id)) return;
+    keep.add(c.id);
+    add(c.parentId);
+  };
+  for (const c of shown) (add(c.id), add(c.dependsOn));
+  // A Set hands over what is added while it is walked: a step added here that is itself a container gets its own.
+  for (const id of keep) {
+    const own = kids.get(id);
+    if (own && !own.some((k) => keep.has(k.id))) for (const k of own) add(k.id);
+  }
+  return { cards: cards.filter((c) => keep.has(c.id)).map((c) => summarize(c, PROJECT_FIELDS)), counts: countDone(cards, new Set(kids.keys()), now) };
+}
+
+/** `&done=all`: every card, finished ones as light as on the project page. */
+export const everyCard = (cards: CardView[], now = Date.now()): ReturnType<typeof cardsSummary> => ({
+  cards: cards.map((c) => summarize(c, PROJECT_FIELDS)),
+  counts: countDone(cards, new Set(cards.map((c) => c.parentId).filter((id): id is string => !!id)), now),
+});

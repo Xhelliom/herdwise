@@ -180,7 +180,7 @@ export function ProjectRoute() {
   const pickMine = (mine: boolean) => pickWho(mine ? "me" : null);
   const repoCards = useMemo(() => (repo ? data.cards.filter((c) => c.repoPath === repo) : data.cards), [data.cards, repo]);
   const cards = useMemo(() => repoCards.filter((c) => matchesWho(c, who, identities)), [repoCards, who, identities]);
-  const v = useMemo(() => projectOf(cards, data.phases, data.lots), [cards, data.phases, data.lots]);
+  const v = useMemo(() => projectOf(cards, data.phases, data.lots, data.counts?.doneByPhase), [cards, data.phases, data.lots, data.counts]);
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
   const running = liveLots(data.lots, byId, data.facts);
   const recette = useRecetteTodo(repo);
@@ -253,7 +253,11 @@ export function ProjectRoute() {
   const following = sections
     .filter((p) => !currents.includes(p) && !toValidate(p))
     .sort((a, b) => Number(b.steps.length + b.lots.length > 0) - Number(a.steps.length + a.lots.length > 0));
-  const deliverables = useMemo(() => recentDeliverables(cards, data.facts), [cards, data.facts]);
+  // A list that leaves cards out (`counts`) is not the one to walk: the facts name every card with a deliverable.
+  const deliverables = useMemo(() => {
+    const named = data.counts && Object.values(data.facts ?? {}).flatMap((f) => (f.title ? [{ id: f.cardId, title: f.title }] : []));
+    return recentDeliverables(named ?? cards, data.facts);
+  }, [cards, data.counts, data.facts]);
 
   // ── What waits for you: halted lots in one sentence, the lot ready to go, cards to read, phases to validate.
   const lots = v.phases.flatMap((p) => p.lots);
@@ -585,7 +589,7 @@ export function ProjectRoute() {
                     {t("project.hide")}
                   </button>,
                 )}
-                <ClosedPhases closed={v.closed} onReopened={reload} />
+                <ClosedPhases closed={v.closed} partialOf={data.counts && repo ? repo : undefined} onReopened={reload} />
               </section>
             )}
 
