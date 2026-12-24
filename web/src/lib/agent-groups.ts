@@ -38,10 +38,15 @@ export const AGENT_GROUPS: readonly AgentGroup[] = [
  */
 export const groupMembers = (agents: AgentView[], g: AgentGroup): AgentView[] => chiefsUnderOrchestrator(ranked(agents, g));
 
-/** The same list with each phase's chief right under its project's orchestrator; one whose orchestrator isn't listed keeps its place. */
+/**
+ * The same list with each phase's chief right under its project's orchestrator — the first one listed when
+ * two terminals carry the label, so no pane comes out twice (duplicate React keys leave ghost rows).
+ * A chief whose orchestrator isn't listed keeps its place.
+ */
 export function chiefsUnderOrchestrator(agents: AgentView[]): AgentView[] {
   const under = (c: AgentView, o: AgentView) => !!c.chief && isOrchestrator(o) && c.peer === o.peer && projectOf(c.cwd) === projectOf(o.cwd);
-  return agents.flatMap((a) => (isOrchestrator(a) ? [a, ...agents.filter((c) => under(c, a))] : agents.some((o) => under(a, o)) ? [] : [a]));
+  const home = new Map(agents.map((c) => [c, agents.find((o) => under(c, o))]));
+  return agents.flatMap((a) => (home.get(a) ? [] : [a, ...agents.filter((c) => home.get(c) === a)]));
 }
 
 function ranked(agents: AgentView[], g: AgentGroup): AgentView[] {
