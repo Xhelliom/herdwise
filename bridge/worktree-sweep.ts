@@ -1,7 +1,7 @@
 import type { BoardDb, CardStatus } from "./db.ts";
 import { hasRealChanges, parseWorktreeList, removeWorktreeAt, runGit, worktreeDirFor, type GitRunner } from "./git.ts";
 import { ownerOf } from "./mux/composite.ts";
-import type { Mux, WirePane } from "./mux/mux.ts";
+import { isPaneGone, type Mux, type WirePane } from "./mux/mux.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The end of a card's checkout, where the engine keeps no workspace for it.
@@ -17,16 +17,13 @@ export function hcPanesIn(panes: WirePane[], checkout: string): WirePane[] {
   return panes.filter((p) => ownerOf(p.pane_id) === "hc" && (p.cwd === checkout || p.cwd?.startsWith(`${checkout}/`)));
 }
 
-/** A close refused because the pane is already gone — the outcome we wanted (herdr: `pane_not_found`; hc: `no terminal "t3"`). */
-export const isUnknownPane = (err: unknown): boolean => /not_found|no terminal/.test((err as Error)?.message ?? "");
-
 /** Close panes; any refusal other than « already gone » is written on the card (`card.cleanup_failed`, stage `pane`). */
 export async function closePanes(db: BoardDb, herdr: Mux, cardId: string, paneIds: string[]): Promise<void> {
   for (const paneId of new Set(paneIds)) {
     try {
       await herdr.closePane(paneId);
     } catch (err) {
-      if (!isUnknownPane(err)) db.recordEvent(cardId, "card.cleanup_failed", { stage: "pane", paneId, error: (err as Error).message });
+      if (!isPaneGone((err as Error).message)) db.recordEvent(cardId, "card.cleanup_failed", { stage: "pane", paneId, error: (err as Error).message });
     }
   }
 }

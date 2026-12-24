@@ -41,8 +41,9 @@ export function specLine(spec: string | null): string | null {
   return line ? line.slice(0, 160) : null;
 }
 
-/** What the project page reads of a finished card on top: its place in a lot, « after X », its age in its status. */
-const PROJECT_FIELDS = [...DONE_FIELDS, "runId", "dependsOn", "statusSince"] as const satisfies readonly (keyof CardView)[];
+/** What one project's readers want of a finished card on top: its place in a lot, « after X », its age in its status,
+ *  and its own template / flow (the assistant's `project_roadmap`). */
+const PROJECT_FIELDS = [...DONE_FIELDS, "runId", "dependsOn", "statusSince", "templateId", "pipelineId"] as const satisfies readonly (keyof CardView)[];
 
 export function summarize(card: CardView, doneFields: readonly (keyof CardView)[] = DONE_FIELDS): CardSummary | DoneCardSummary {
   if (card.status === "done") return Object.fromEntries(doneFields.filter((k) => card[k] != null).map((k) => [k, card[k]])) as unknown as DoneCardSummary;

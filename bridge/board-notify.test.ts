@@ -400,6 +400,22 @@ describe("BoardNotifier — how a run ends (ADR 0017)", () => {
     expect(notifyContent(alert, null, "fr")).toEqual({ title: "collie-board · PR #596 mergée", body: "1 carte bloquée : conflit de merge « Second »" });
   });
 
+  test("a one-PR lot: a card halted then folded is merged once the lot's PR is, and not before", () => {
+    const fact = (lotPr: boolean) => {
+      const db = source([], { c1: row("First", "r1"), c2: row("Second", "r1") });
+      const alerts = sink();
+      const notifier = new BoardNotifier(db, new NotifyLog(() => 0), alerts);
+      const on = (id: number, type: string, cardId: string) => ({ ...event(id, type, { runId: "r1" }), cardId });
+      db.events.push(on(1, "run.halted", "c1"), on(2, "run.resumed", "c1"), on(3, "card.lot_merged", "c1"), on(4, "card.lot_merged", "c2"));
+      if (lotPr) db.events.push(merged(5, "c2", 7));
+      db.events.push(done(6));
+      notifier.update();
+      return alerts.armed.get("run:r1")!.fact;
+    };
+    expect(fact(true)).toMatchObject({ merged: 2, blocked: [] });
+    expect(fact(false)).toMatchObject({ merged: 1, blocked: [] });
+  });
+
   test("with another lot running, a finished lot only reaches the bell; one point once the repo is idle", () => {
     const db = source([], { c1: row("First", "r1"), c2: row("Second", "r2", { status: "working" }) });
     const alerts = sink();

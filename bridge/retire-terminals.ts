@@ -1,7 +1,6 @@
 import type { BoardDb, Card } from "./db.ts";
-import type { Mux, OwnTerminal } from "./mux/mux.ts";
+import { isPaneGone, type Mux, type OwnTerminal } from "./mux/mux.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
-import { isUnknownPane } from "./worktree-sweep.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // hc keeps a finished terminal until `rm`, and the snapshot only carries live ones — so nothing that
@@ -48,7 +47,7 @@ export function retireHook(db: BoardDb, herdr: Mux, now: () => number = Date.now
     });
     for (const paneId of gone) {
       await herdr.closePane(paneId).catch((err) => {
-        if (!isUnknownPane(err)) console.warn(`[terminals] removing ${paneId} failed: ${(err as Error).message}`);
+        if (!isPaneGone((err as Error).message)) console.warn(`[terminals] removing ${paneId} failed: ${(err as Error).message}`);
       });
     }
   };

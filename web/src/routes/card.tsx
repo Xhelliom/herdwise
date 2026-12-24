@@ -100,7 +100,7 @@ import {
   explainError,
   fetchPhases,
   fetchRepoModels,
-  fetchCards,
+  fetchProjectCards,
   fetchIntegration,
   fetchPrStatus,
   finishCardNow,
@@ -196,36 +196,9 @@ export function CardRoute() {
   // A launched lot that is not over has this card: the lead reviews, opens the PR and merges.
   const hold = card ? holdOf(card, detail?.lot, !!integrationHistory(detail?.events ?? []).pr) : null;
 
-  // Full CardView objects for a container's sub-tasks — `detail.children` is only `CardLink[]` (id,
-  // title, status), too thin for the dense row (tag, dependency, branch, ctx, drag position) the
-  // redesign wants. Same fetch CardEditor's LinkPicker already does (`fetchCards()`, ETag-cached),
-  // but here it rides the page's OWN poll: keyed on `data` (a new object every loader run), it
-  // refetches each tick, because unlike a link picker's one-off choice this list IS the screen.
-  const [boardCards, setBoardCards] = useState<CardView[]>([]);
-  // A container's list IS the screen, so it rides the poll (`data`); any other card reads it once, for
-  // the « Lier » and « Dépend de » pickers of its sub-cards panel.
-  const boardKey = detail && detail.children.length > 0 ? data : card?.id;
-  useEffect(() => {
-    if (!card || !detail) return;
-    let cancelled = false;
-    void fetchCards()
-      .then(({ cards }) => {
-        if (!cancelled) setBoardCards(cards);
-      })
-      .catch(() => {
-        // A failed refresh just leaves the list one tick stale — the next poll tries again.
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on boardKey: see above
-  }, [boardKey]);
-  const byId = new Map(boardCards.map((c) => [c.id, c]));
-  const childCards = card
-    ? boardCards
-        .filter((c) => c.parentId === card.id)
-        .sort((a, b) => a.position - b.position)
-    : [];
+  // The sub-tasks' rows come with the card, on the same poll; `byId` only names what they follow.
+  const childCards: CardView[] = (detail?.childCards ?? []).map((c) => ({ ...c, spec: null, acceptance: [], rawInput: null }));
+  const byId = new Map([...(detail?.childPredecessors ?? []), ...childCards].map((c) => [c.id, c]));
 
   // The card this one would become an action ON, or none. The container first, then the card a
   // copilot follow-up was filed against — which is the whole point of offering this: the copilot
@@ -308,7 +281,7 @@ export function CardRoute() {
   async function toTop() {
     if (!card) return;
     try {
-      const { cards } = await fetchCards();
+      const { cards } = await fetchProjectCards(null, true);
       await patchCard(card.id, { position: topOfColumn(cards, card) });
     } catch (e) {
       setStatus((e as Error).message, "error", null);
@@ -871,8 +844,6 @@ export function CardRoute() {
           onDependsOn={setSubtaskDependsOn}
           onDelete={deleteSubtask}
           onConvert={convertSubtask}
-          linkable={boardCards.filter((c) => c.id !== card.id && c.parentId !== card.id && !c.parentId)}
-          dependsOnCandidates={boardCards.filter((c) => c.id !== card.id)}
         />
       </PanelPart>
     </Panel>
@@ -2785,7 +2756,7 @@ function ContainerSidebar({
 interface SubtaskListProps {
   container: CardView;
   childCards: CardView[];
-  byId: Map<string, CardView>;
+  byId: ReadonlyMap<string, Pick<CardView, "title" | "status">>;
   session: string | undefined;
   onOpen: (childId: string) => void;
   onReorder: (childId: string, index: number) => void;
@@ -2796,11 +2767,6 @@ interface SubtaskListProps {
   onDelete: (childId: string) => Promise<void>;
   /** Turn a sub-task into an action on the container — see `convertSubtask`. */
   onConvert: (childId: string) => Promise<void>;
-  /** Cards offered by "Lier une carte existante" — unparented cards only (linking one already inside
-   *  another container would need a detach first, which this flow doesn't attempt). */
-  linkable: CardView[];
-  /** Cards offered by a row's "Dépend de…" — any other card, same rule LinkPicker itself follows. */
-  dependsOnCandidates: CardView[];
 }
 
 function SubtaskList({
@@ -2816,8 +2782,6 @@ function SubtaskList({
   onDependsOn,
   onDelete,
   onConvert,
-  linkable,
-  dependsOnCandidates,
 }: SubtaskListProps) {
   const t = useT();
   const navigate = useNavigate();
@@ -2827,6 +2791,24 @@ function SubtaskList({
   const [linking, setLinking] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [held, setHeld] = useState<string | null>(null);
+  // The « Lier » and « Dépend de » pickers offer the whole board: read when one is about to open, not with the page.
+  const [board, setBoard] = useState<CardView[] | null>(null);
+  const picking = linking || menuFor !== null;
+  useEffect(() => {
+    if (!picking) return;
+    const ctl = new AbortController();
+    fetchProjectCards(null, true, ctl.signal).then(
+      ({ cards }) => setBoard(cards),
+      () => {
+        if (!ctl.signal.aborted) setBoard((known) => known ?? []);
+      },
+    );
+    return () => ctl.abort();
+  }, [picking]);
+  // "Dépend de…" offers any other card, the rule LinkPicker itself follows.
+  const candidates = board && board.filter((c) => c.id !== container.id);
+  // "Lier" only unparented ones: one already inside another container would need a detach first.
+  const linkable = candidates && candidates.filter((c) => !c.parentId);
 
   async function submitNew() {
     const trimmed = title.trim();
@@ -3041,7 +3023,7 @@ function SubtaskList({
         onDetach={onDetach}
         onDelete={onDelete}
         onConvert={onConvert}
-        candidates={dependsOnCandidates}
+        candidates={candidates}
       />
     </>
   );
@@ -3060,7 +3042,8 @@ interface SubtaskActionsSheetProps {
   onDetach: (childId: string) => Promise<void>;
   onDelete: (childId: string) => Promise<void>;
   onConvert: (childId: string) => Promise<void>;
-  candidates: CardView[];
+  /** Null while they load. */
+  candidates: CardView[] | null;
 }
 
 /** A sub-task row's "⋯": open its pane, hand it off, set what it depends on, detach it from the

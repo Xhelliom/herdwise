@@ -81,6 +81,37 @@ describe("OrchestratorNudger (ADR 0028)", () => {
     expect(msg).not.toContain("Bloquées ou non mergées");
   });
 
+  describe("a one-PR lot: the halted card was folded, the lot's PR carries it", () => {
+    // `merged`: what GitHub says of the lot branch's PR — the card's own branch never has one.
+    const end = async (merged: boolean, journaled: boolean) => {
+      const w = world(async (c) => ((c as { branch?: string }).branch === "board/lot-x" ? { state: merged ? "merged" : "open" } : null));
+      w.db.patchCard(w.card.id, { status: "done", branch: "b" });
+      const last = w.db.createCard({ title: "z", repoPath: "/g/r", status: "done" });
+      const run = w.db.createRun({ repoPath: "/g/r", cardIds: [w.card.id, last.id], foldInCap: 0, integration: "lot" });
+      w.db.setLotBranch(run.id, "board/lot-x", "main");
+      w.db.recordRunEvent(w.card.id, "run.halted", { runId: run.id, reason: "x" });
+      w.db.recordRunEvent(w.card.id, "run.resumed", { runId: run.id });
+      for (const id of [w.card.id, last.id]) w.db.recordEvent(id, "card.lot_merged", { runId: run.id });
+      if (journaled) w.db.recordEvent(last.id, "card.pr_merged", { url: "https://github.com/o/r/pull/7" });
+      w.db.recordRunEvent(null, "run.finished", { runId: run.id });
+      w.nudger.update(snap(true));
+      await flush();
+      return w.sent.find((m) => m.includes("est terminé"))!;
+    };
+
+    it("is merged when GitHub says the lot's PR is", async () => {
+      expect(await end(true, false)).not.toContain("Bloquées ou non mergées");
+    });
+
+    it("is merged when the journal has the lot PR's merge, on the card that opened it", async () => {
+      expect(await end(false, true)).not.toContain("Bloquées ou non mergées");
+    });
+
+    it("stays apart while the lot's PR is not merged", async () => {
+      expect(await end(false, false)).toContain("Bloquées ou non mergées :\n- « a »");
+    });
+  });
+
   it("falls back on the journal when GitHub cannot be reached", async () => {
     const w = world(async () => {
       throw new Error("offline");

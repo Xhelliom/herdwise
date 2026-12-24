@@ -143,19 +143,35 @@ const withMilestones = (journal: BoardEvent[], milestones: BoardEvent[]): BoardE
   return [...journal, ...milestones.filter((e) => !seen.has(e.id))];
 };
 
-/** `GET /api/project/facts[?repo=]` — the facts of every live card (of one repo with `repo`). Read-only. */
+/** What the route adds to a card's facts. */
+type RouteFacts = CardFacts & { title?: string; lot?: ReturnType<typeof lotView>; awaiting?: ReturnType<typeof awaitingOn> };
+
+/** The light views, a card with nothing to say left out. `tiles`: what the Board's tiles show — its PR, its running
+ *  lot, its open question. `summary`: the project page's, with what it published (and the card's title). */
+function summaryOf({ cardId, pr, deliverables, title, lot, awaiting }: RouteFacts, view: "summary" | "tiles") {
+  const own = { ...(pr ? { pr } : {}), ...(lot ? { lot } : {}), ...(awaiting ? { awaiting } : {}), ...(view === "summary" && deliverables.length ? { title, deliverables } : {}) };
+  return Object.keys(own).length ? [{ cardId, ...own }] : [];
+}
+
+/** `GET /api/project/facts[?repo=][&view=summary|tiles]` — the facts of every live card (of one repo with `repo`). Read-only. */
 export function handleFactsRoute(pathname: string, req: Request, ctx: BoardContext): Response | null {
   if (pathname !== "/api/project/facts") return null;
   if (req.method !== "GET") return ctx.text("method not allowed", 405);
   const denied = ctx.guard("read");
   if (denied) return denied;
-  // No repo: every live card — the board's tiles read their dots from here (one request per poll).
-  const repo = new URL(req.url).searchParams.get("repo");
+  // No repo: every live card — the board's tiles read from here (one request per poll).
+  const query = new URL(req.url).searchParams;
+  const repo = query.get("repo");
+  const v = query.get("view");
+  if (v !== null && v !== "summary" && v !== "tiles") return ctx.text("bad view", 400);
   // Read from the db alone, so its revision is the whole key: an unchanged poll rebuilds nothing.
-  return ctx.json(memoOn(ctx.db, `facts:${repo}`, [ctx.db.revision()], () => buildFacts(ctx, repo)));
+  return ctx.json(memoOn(ctx.db, `facts:${v}:${repo}`, [ctx.db.revision()], () => {
+    const facts = buildFacts(ctx, repo);
+    return { facts: v ? facts.flatMap((f) => summaryOf(f, v)) : facts };
+  }));
 }
 
-function buildFacts(ctx: BoardContext, repo: string | null): { facts: unknown[] } {
+function buildFacts(ctx: BoardContext, repo: string | null): RouteFacts[] {
   // The launched lot that still drives a card, once per lot: the board's tiles say "the lead has it"
   // from here, without loading the lots themselves (audit perf #2).
   const lots = new Map<string, ReturnType<typeof lotView> | null>();
@@ -174,7 +190,7 @@ function buildFacts(ctx: BoardContext, repo: string | null): { facts: unknown[] 
     if (!decisions.has(c.repoPath)) decisions.set(c.repoPath, ctx.db.getRoadmap(c.repoPath)?.decisions);
     return awaitingOn(decisions.get(c.repoPath), c.id);
   };
-  const facts = ctx.db
+  return ctx.db
     .listCards()
     .filter((c) => !repo || c.repoPath === repo)
     .map((c) => {
@@ -184,5 +200,4 @@ function buildFacts(ctx: BoardContext, repo: string | null): { facts: unknown[] 
       // Its deliverables are listed by card, and the project page's own list leaves some finished cards out.
       return { ...f, ...(f.deliverables.length ? { title: c.title } : {}), ...(lot ? { lot } : {}), ...(wait ? { awaiting: wait } : {}) };
     });
-  return { facts };
 }

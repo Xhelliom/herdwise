@@ -1,6 +1,6 @@
 import { setPreference, t } from "@/i18n";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import userEvent from "@testing-library/user-event";
@@ -355,5 +355,36 @@ describe("the card's page keeps every gesture, on each of its four faces", () =>
     expect(screen.queryByRole("button", { name: t("int.discard") })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: t("lot.takeOver") }));
     expect(await screen.findByRole("button", { name: t("int.discard") })).toBeInTheDocument();
+  });
+});
+
+describe("a container's sub-cards", () => {
+  it("come with the card: the board is read only when a picker opens", async () => {
+    setPreference("en");
+    const reads: string[] = [];
+    server.use(
+      http.get("/api/cards", ({ request }) => {
+        reads.push(new URL(request.url).search);
+        return HttpResponse.json({ cards: [{ id: "free", title: "A free card", status: "done", updatedAt: 1 }, { id: "held", title: "In another box", status: "ready", updatedAt: 1, parentId: "z" }], counts: {} });
+      }),
+    );
+    const { spec: _s, acceptance: _a, rawInput: _r, ...row } = cardOf("ready");
+    await mount(
+      detailOf(cardOf("ready"), {
+        children: [{ id: "k1", title: "First step", status: "blocked" }],
+        childCards: [{ ...row, id: "k1", title: "First step", status: "blocked", parentId: "c1", dependsOn: "d9", branch: "b/first" }],
+        childPredecessors: [{ id: "d9", title: "The groundwork", status: "ready" }],
+      }),
+    );
+    expect(await screen.findByText("b/first")).toBeInTheDocument();
+    expect(screen.getByText(/The groundwork/)).toBeInTheDocument();
+    expect(reads).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: t("card.sub.link") }));
+    const sheet = await screen.findByRole("dialog");
+    await userEvent.click(within(sheet).getByRole("button", { name: t("editor.nothing") }));
+    expect(await within(sheet).findByText("A free card")).toBeInTheDocument();
+    expect(within(sheet).queryByText("In another box")).toBeNull();
+    expect(reads).toEqual(["?view=summary&done=all"]);
   });
 });

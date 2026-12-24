@@ -1,5 +1,5 @@
 import type { CardView, Lot } from "@/lib/board";
-import type { CardFacts } from "@/lib/project-facts";
+import type { CardFactsSummary } from "@/lib/project-facts";
 
 // The lot in progress, read for the project page's banner: each card's state now, from the cards and the
 // journal's facts the page already loaded. Nothing stored — a poll redraws it.
@@ -21,7 +21,7 @@ export interface LiveLot {
 }
 
 /** Pure. */
-export function liveState(card: CardView, lot: Lot, facts?: CardFacts): LiveState {
+export function liveState(card: CardView, lot: Lot, facts?: Pick<CardFactsSummary, "pr">): LiveState {
   const pr = facts?.pr?.state;
   // A one-PR lot (ADR 0041) folds a finished card into its branch: it is merged when THE PR is.
   const single = lot.integration === "lot";
@@ -34,7 +34,7 @@ export function liveState(card: CardView, lot: Lot, facts?: CardFacts): LiveStat
 }
 
 /** The launched lots not over yet, in their order, each card with its state. Pure. */
-export function liveLots(lots: readonly Lot[], byId: ReadonlyMap<string, CardView>, facts?: Record<string, CardFacts>): LiveLot[] {
+export function liveLots(lots: readonly Lot[], byId: ReadonlyMap<string, CardView>, facts?: Record<string, CardFactsSummary>): LiveLot[] {
   return lots
     .filter((l) => l.launchedAt !== null && !l.finished)
     .sort((a, b) => a.position - b.position)
