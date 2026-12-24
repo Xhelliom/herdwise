@@ -18,6 +18,7 @@ import { weekPercent } from "./goal-routes.ts";
 import { usageTracker } from "./usage.ts";
 import { LATE_COMMITS } from "./late-commits.ts";
 import { busyLots } from "./review-gate.ts";
+import { lotPrCard } from "./lot.ts";
 import type { AuditEntry } from "./audit.ts";
 
 const FILED = new Set<string>(["done", "archived"]);
@@ -241,10 +242,15 @@ export class OrchestratorNudger {
       // Autonomy (ADR 0030): decided here, once, at the wake — the only place a launch is armed. A bound
       // reached disarms, and the operator hears it on the bell (nothing to retract: it states a stop).
       // The journal only knows the merges the board did; a PR merged by hand is read from GitHub. Unreachable: journal alone.
+      // A one-PR lot (ADR 0041): a folded card's PR is the lot branch's, and its merge is journaled on one member only.
+      const has = (c: Card, type: string) => this.db.listEvents(c.id, 200).some((x) => x.type === type);
+      const lotMerged = run.integration === "lot" && cards.some((c) => has(c, "card.pr_merged"));
       const merged = new Set<string>();
       await Promise.all(cards.map(async (c) => {
+        const folded = has(c, "card.lot_merged");
+        if (folded && lotMerged) return void merged.add(c.id);
         try {
-          if ((await this.prState(c))?.state === "merged") merged.add(c.id);
+          if ((await this.prState(folded ? lotPrCard(run, c) : c))?.state === "merged") merged.add(c.id);
         } catch {}
       }));
       const v = endOfLot(this.db, run, weekPercent(usageTracker.peek()));

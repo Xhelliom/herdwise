@@ -59,5 +59,6 @@ des PR publiques de dépôts sans règle de relecture :
 - Une approbation est vue au plus tard 30 min après.
 - Quand l'agent reprend une carte relue, le nombre d'agents peut dépasser la limite d'autant.
 - Un auto-merge armé avant le passage en `review` reste armé sur GitHub.
-- Une demande de modification n'est pas encore transmise à l'agent : une personne le lui dit.
+- Une demande de modification est tapée à l'agent de la carte, une fois par avis (`bridge/pr-review.ts`) ;
+  sans agent joignable, elle reste due. Une carte en main n'en reçoit que sur le geste de l'opérateur.
 - Comme en 0077, un agent a un terminal : seul GitHub l'empêche de taper `gh pr merge`.

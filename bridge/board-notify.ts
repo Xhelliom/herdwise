@@ -229,7 +229,11 @@ function lotAlert(db: BoardNotifySource, runIds: string[]): Alert | null {
       const n = e.type === "card.pr_merged" ? str(e.payload, "url")?.match(/\/pull\/(\d+)/)?.[1] : undefined;
       if (n) prs.add(Number(n));
     }
-    const landed = events.some((e) => e.type === "card.pr_merged" || e.type === "card.merged" || e.type === "card.lot_merged");
+    // As the orchestrator's message says it (orchestrator-nudge.ts): a card once halted and folded into its lot's
+    // branch is merged only once the lot's PR is — journaled on one member, not on it.
+    const has = (...types: string[]) => events.some((e) => types.includes(e.type));
+    const lotMerged = () => members.some((m) => m.runId === runId && m.events.some((e) => e.type === "card.pr_merged"));
+    const landed = has("card.pr_merged", "card.merged") || (has("card.lot_merged") && (!has("run.halted") || lotMerged()));
     if (landed) merged++;
     if (card.manualChecks.length && recetteState(card) === "todo") recipes++;
     // The newest word on a halt of this lot: still a halt, and nothing landed — the card was left blocked.
