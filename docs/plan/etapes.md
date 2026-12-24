@@ -294,7 +294,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 - **GPT Live : journal de l appel, relance quand la voix annonce sans déléguer, plus de « Rien, je gère »** — done
 
-  Constat sur l appel GPT Live du projet D le 07/12 (~11:02-11:10 UTC) : les 9 messages [vocal] délégués ont tous reçu une réponse say de l orchestrateur. Mais l opérateur entend parfois la voix annoncer « je vais chercher / je regarde » SANS déléguer (rien n arrive à l orchestrateur), et la voix dit parfois « Rien, je gère » — la formule de clôture ÉCRITE de l orchestrateur, jamais présente dans ses say : la voix la reprend de ce qu elle lit (repli « fallback » qui résume la vue de l agent, et/ou l historique fourni). Le bridge ne garde rien de ce que dit la voix (seul journal : « [voice] raccrocher … »), donc le premier cas est invérifiable aujourd hui.
+  Constat sur l appel GPT Live d un projet privé le 07/12 (~11:02-11:10 UTC) : les 9 messages [vocal] délégués ont tous reçu une réponse say de l orchestrateur. Mais l opérateur entend parfois la voix annoncer « je vais chercher / je regarde » SANS déléguer (rien n arrive à l orchestrateur), et la voix dit parfois « Rien, je gère » — la formule de clôture ÉCRITE de l orchestrateur, jamais présente dans ses say : la voix la reprend de ce qu elle lit (repli « fallback » qui résume la vue de l agent, et/ou l historique fourni). Le bridge ne garde rien de ce que dit la voix (seul journal : « [voice] raccrocher … »), donc le premier cas est invérifiable aujourd hui.
   
   Fichiers : bridge/voice-live.ts (consignes TEXT fr/en, /api/voice/ask, replies, fallback), bridge/voice-calls.ts (canal latéral WebSocket vers l appel : event(call, raw) voit déjà les événements de la session), bridge/voice-persona.ts, bridge/voice-context.ts ; côté app web/src/lib/voice-live.ts, web/src/components/voice-call.tsx.
   
@@ -496,7 +496,7 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
 
 ### Lot — Discussions · mise en forme (launched)
 
-- **Discussions : gras, listes et code mis en forme** — review
+- **Discussions : gras, listes et code mis en forme** — done
   - after: Discussions : joindre une image, comme dans le fil d un agent
 
   Dans une discussion (fil d une carte ou d un projet, web/src/components/card-comments.tsx), la mise en forme Markdown s affiche en texte brut : **gras**, listes à tirets, `code`. Les agents et l orchestrateur en écrivent souvent.
@@ -505,13 +505,13 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Web seul. Tests dans web/src/components/card-comments.test.tsx : gras, liste, mention dans une puce, carte citée dans du gras, HTML laissé en texte, retour à la ligne simple conservé. Fragment bump minor. Recette 2 étapes, capture 412 px.
 
-  - [ ] Gras, listes et code rendus dans la bulle
-  - [ ] Mentions, cartes citées, images et retours à la ligne inchangés
-  - [ ] HTML laissé en texte, tests web verts
+  - [x] Gras, listes et code rendus dans la bulle
+  - [x] Mentions, cartes citées, images et retours à la ligne inchangés
+  - [x] HTML laissé en texte, tests web verts
 
-### Lot — Discussions · images partagées par GitHub (planned)
+### Lot — Discussions · images partagées par GitHub (launched)
 
-- **Discussions partagées : les images voyagent par GitHub avec les messages** — backlog
+- **Discussions partagées : les images voyagent par GitHub avec les messages** — done
   - after: Discussions : joindre une image, comme dans le fil d un agent
 
   Sur un dépôt au board partagé, les messages d une discussion voyagent par la branche orpheline collie-board du remote (ADR 0048, bridge/journal-sync.ts, bridge/git.ts), mais pas leurs images : un collègue ou une autre machine ne voit que la légende.
@@ -531,10 +531,10 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   
   Nom de la branche : la carte « Board partagé : tous les projets passent sur la branche herdwise-board » est à fusionner AVANT celle-ci. Partout où cette spec dit collie-board, lire herdwise-board.
 
-  - [ ] Une image envoyée sur une machine s affiche sur l autre
-  - [ ] Elle va sur la branche collie-board, jamais sur la branche principale
-  - [ ] Un dépôt non partagé ne pousse rien
-  - [ ] Contenu falsifié refusé, ADR écrite, tests à deux pairs verts
+  - [x] Une image envoyée sur une machine s affiche sur l autre
+  - [x] Elle va sur la branche collie-board, jamais sur la branche principale
+  - [x] Un dépôt non partagé ne pousse rien
+  - [x] Contenu falsifié refusé, ADR écrite, tests à deux pairs verts
 
 ### Lot — Partage · branche herdwise-board (launched)
 
@@ -565,13 +565,172 @@ Public : développeurs qui font déjà tourner plusieurs agents de code (Claude 
   - [x] L ancienne branche n est jamais supprimée automatiquement
   - [x] ADR écrite, tests à deux machines verts
 
+### Lot — GPT Live · moins d attente (launched, one at a time)
+
+- **GPT Live : répondre tout de suite sur l état du projet, et en deux temps pour le reste** — done
+
+  En appel GPT Live, chaque question sur le projet passe par l orchestrateur : 6, 18, 35 et 70 s d attente mesurées sur un appel réel. Les consignes disent à la voix qu elle ne sait rien du projet, même pour « qu est-ce qui tourne ? », que le board sait déjà.
+  
+  Voulu, trois points :
+  
+  1. Donner l état du board à la voix. Un résumé court, en phrases pour l oreille, dérivé de ce que le bridge a déjà : lots en cours, agents au travail, cartes bloquées ou arrêtées et pourquoi, livraisons récentes, ce qui attend l opérateur. Titres et nombres, jamais un id, un chemin ni du code (cleanForSpeech de bridge/voice-context.ts). Donné à l ouverture de l appel puis à chaque changement réel, en contexte silencieux (session.thinking.append) : la voix ne l annonce pas d elle-même. Aucune nouvelle boucle : accrocher à engine.onUpdate, limiter la fréquence dans le consommateur, ne rien envoyer si le texte n a pas changé ou si aucun appel n est ouvert ; ignorer un snapshot disconnected. Un envoi ne doit ni réveiller une session en veille ni retarder le raccrochage : le vérifier dans la doc OpenAI. Budget borné, compté avec celui de l historique à l ouverture (8 192 tokens en tout). Appel vers l agent d une carte : l état de sa carte et de son lot, pas tout le projet.
+  Consignes fr et en : la voix répond seule UNIQUEMENT à une question dont la réponse est écrite dans le dernier état reçu ; sinon, et pour toute action, elle délègue comme aujourd hui. Elle ne devine ni ne complète.
+  
+  2. Répondre en deux temps. La ligne [vocal] tapée à l agent demande : si la réponse exige une recherche, envoyer d abord un say d une phrase avec ce qu il sait déjà, puis un second say avec le résultat. La seconde réponse doit être dite aussi : vérifier ce que devient waiting après le premier say (raccrochage, relance, repli en fin de tour).
+  
+  3. Mesurer. Dans le journal d appel, horodater chaque étape d une délégation : reçue par le bridge, petit modèle terminé, tapée à l agent, réponse reçue, réponse remise au téléphone (le tick du navigateur peut ajouter des secondes). Le journal reste local et effacé après 7 jours. Publier sur la carte un court relevé : où va le temps, et un avis argumenté sur le petit modèle et sur le tick. Ne changer ni l un ni l autre ici.
+  
+  Contexte : ADR 0067, bridge/voice-live.ts (consignes, ask, replies), bridge/voice-calls.ts (session attachée), bridge/voice-journal.ts, bridge/voice-persona.ts, web/src/lib/voice-live.ts. Code neuf dans un nouveau fichier avec un branchement. Ce qui part chez OpenAI s élargit (titres de cartes et de lots) : nouvelle ADR qui amende la 0067 et le dit, et le guide d usage. Mettre à jour skills/herdwise/SKILL.md. Tests bridge. Fragment bump minor. Recette 2 étapes.
+
+  - [x] une question sur les lots en cours, les blocages ou les dernières livraisons reçoit sa réponse sans délégation à l agent
+  - [x] une question hors de l état fourni et toute action sont toujours déléguées
+  - [x] l état est renvoyé quand il change, sans nouvelle boucle, et jamais sans appel ouvert
+  - [x] une réponse longue arrive en deux temps et les deux sont dites
+  - [x] le journal donne la durée de chaque étape et un relevé est publié sur la carte
+  - [x] l ADR dit ce qui part en plus chez OpenAI
+
+### Lot — Connaître · dépôt public anonymisé (launched, one at a time)
+
+- **Dépôt public : retirer les mentions des projets privés avant l annonce** — done
+
+  Le dépôt est public et cite des projets privés de l opérateur : leurs noms, des chiffres d utilisation, une façon de fusionner, des chemins de sessions. Tout retirer avant l annonce, sans exception.
+  
+  Lesquels : chaque dépôt de GET /api/repos que gh repo view annonce PRIVATE. Un dépôt sans réponse de gh est traité comme privé. Chercher le nom du dossier, celui du dépôt GitHub s il diffère, celui de l organisation, et les noms de worktrees ou préfixes d outils propres à ces projets. Les dépôts PUBLIC restent cités. Garder la liste hors du dépôt : ne jamais écrire un de ces noms dans un commit, la PR, un rapport, un livrable ou un test.
+  
+  Voulu :
+  - git grep -i de chaque nom sur l arbre, et remplacer dans les fichiers actuels : ADR, docs/ (dev, conventions, explorations, notify-audit, revues, plan, archive), commentaires et tests de bridge/ et web/, fixtures ;
+  - dans les docs, des noms neutres et stables (« projet A », « projet B »…), le même projet gardant la même lettre partout pour que les comparaisons et les tableaux restent lisibles ; dans les tests et fixtures, un nom inventé ;
+  - retirer aussi ce qui identifie un projet sans le nommer : branche de production, offre GitHub, chemin ou id de session, numéros de PR de ces dépôts ;
+  - garder les chiffres et le raisonnement : seule l identité part ;
+  - un mot courant qui est aussi un nom de dépôt n est remplacé que s il désigne ce dépôt ;
+  - docs/plan est régénéré à chaque fin de lot depuis le board : lister dans le rapport, sans les noms, les cartes, lots, phases et décisions dont le texte les remettrait, pour que l orchestrateur corrige la source ;
+  - ne pas toucher à l historique git.
+  
+  Aucun changement de comportement. Fragment bump patch si bridge/ ou web/src/ est touché. Pas de recette.
+
+  - [x] git grep -i de chaque nom de dépôt privé ne renvoie plus aucune mention de ce dépôt
+  - [x] aucun détail restant ne permet d identifier un de ces projets
+  - [x] les documents et tableaux restent lisibles, les tests passent
+  - [x] le rapport liste les textes du board à corriger à la source, sans citer de nom
+
+### Lot — GPT Live · réponse remise par le bridge (launched, one at a time)
+
+- **GPT Live : la réponse arrive à la voix sans attendre le téléphone** — done
+  - after: GPT Live : répondre tout de suite sur l état du projet, et en deux temps pour le reste
+
+  Aujourd hui le téléphone va chercher la réponse de l agent à chaque tick : 0 à 4 s de plus, et plus rien si la page est cachée (écran éteint, autre app). Sur un appel réel, une réponse a été dite environ 63 s après son arrivée sur le bridge ; l ancien journal ne prouve pas que ce soit la cause (relevé publié sur la carte dont celle-ci dépend).
+  
+  Voulu : le bridge remet lui-même la réponse à la session OpenAI, par la connexion qu il garde déjà ouverte (bridge/voice-calls.ts), dès que l agent répond : say en session.commentary.append, thinking en session.thinking.append, comme le fait web/src/lib/voice-live.ts. Une réponse est dite une seule fois : le téléphone ne la redonne pas, y compris une app en cache d une version précédente. Si la connexion du bridge est perdue, le chemin du téléphone reste le repli. La raison de fin d appel et la question de raccrochage marchent comme avant. Vérifier dans la doc OpenAI que l envoi depuis cette connexion est permis et ce qu il fait en veille.
+  
+  Le journal d appel garde la durée de la remise, pour comparer avant et après. ADR courte qui amende la 0067, skills/herdwise/SKILL.md à jour, tests bridge et web, fragment bump patch, recette 1 à 2 étapes dont une page cachée.
+
+  - [x] une réponse est dite sans attendre le tick du téléphone, page visible ou cachée
+  - [x] chaque réponse est dite une seule fois, même avec une app en cache
+  - [x] connexion du bridge perdue : le téléphone prend le relais
+  - [x] le journal montre la durée de remise
+
+### Lot — Partage · avertir sur un dépôt public (launched, one at a time)
+
+- **Partage du board : prévenir avant de publier sur un dépôt public** — done
+  - after: Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer
+
+  Partager le board pousse tout son journal sur une branche du remote : specs, rapports d agents, commentaires, adresse e-mail des participants, chemins locaux. Si le dépôt est public, tout cela devient public, et l app ne le dit que pour les images d une discussion.
+  
+  Voulu :
+  - avant d activer le partage, la confirmation dit ce qui part (cartes, rapports, commentaires, e-mail). Si le remote est public, un avertissement net demande un second accord explicite et propose l autre voie : choisir un remote privé ;
+  - un projet DÉJÀ partagé sur un dépôt public montre le même avertissement dans ses réglages, sans rien couper ;
+  - la visibilité vient de gh repo view sur le remote choisi, à l ouverture du réglage, jamais au tick ; remote qui n est pas GitHub ou réponse illisible : dire que la visibilité est inconnue, ne pas deviner ;
+  - le refus est aussi côté bridge : activer sur un dépôt public sans l accord explicite est refusé avec la raison ;
+  - vérifier que le choix du remote est visible quand il y en a plusieurs.
+  
+  Contexte : ADR 0048, handleShareRoute de bridge/journal-sync.ts, bridge/git.ts, réglages du projet côté web/src. Code neuf dans un nouveau fichier avec un branchement. i18n en/fr, SECURITY.md, guide d usage, skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 étapes, capture 412 px.
+
+  - [x] activer le partage vers un dépôt public demande un accord explicite qui dit ce qui part
+  - [x] le bridge refuse cette activation sans l accord
+  - [x] un projet déjà partagé sur un dépôt public affiche l avertissement
+  - [x] visibilité inconnue dite telle quelle
+
+### Lot — Guide · travailler en équipe (launched, one at a time)
+
+- **Guide : relire, protéger et mettre en prod à plusieurs** — done
+
+  Le guide d'utilisation (docs/usage/guide/, lu par l'agent Aide et par les nouveaux venus) ne dit rien des fonctions d'équipe livrées ces derniers jours. Ajouter une page, en anglais comme le reste du guide, au même format court (où toucher, ce qu'on doit voir, pièges), et l'ajouter à la table de docs/usage/guide/README.md.
+  
+  À couvrir : la section de fusion des réglages d'un projet (Automatic / After review), la branche protégée et la branche de travail ; demander la relecture à un membre et retrouver les relectures qu'on te demande ; Approve et Request changes sur une PR, et pourquoi ces boutons manquent sur sa propre PR ; préparer la PR de mise en prod, que le board ne fusionne jamais ; l'avertissement avant de partager un board sur un dépôt public et ce qui part alors. Dire quoi faire quand on est seul sur le projet.
+  
+  Sources : ADR 0084 et 0085, web/src/i18n/messages/project.ts et prs.ts pour les noms exacts des écrans et boutons, skills/herdwise/SKILL.md. Lire le code quand un comportement n'est pas clair, ne rien inventer. Compléter d'un lien docs/usage/guide/12-machines-and-people.md et 11-settings.md au lieu de répéter. Aucun nom de personne, de projet privé ni chemin personnel : le dépôt est public.
+
+  - [x] Une page du guide couvre les cinq sujets, avec les noms exacts des boutons en anglais
+  - [x] La table du README du guide y mène
+  - [x] Les limites réelles sont dites : seul sur le projet, sa propre PR, visibilité du dépôt inconnue
+  - [x] Aucun fichier de code modifié
+
+### Lot — Recette · défilement sur téléphone (launched)
+
+- **Recette sur téléphone : défilement réparé et lignes lisibles** — done
+
+  Sur téléphone, la page Recette se retrouve coupée : la liste n'occupe plus que le tiers haut, les onglets ont disparu et tout le bas est vide.
+  
+  Cause mesurée (Chrome headless, 412×870) : dès qu'une entrée située loin dans la liste est dépliée, le document passe de 870 à 9317 px de haut et se met à défiler en plus de la liste. `<main>` défile (`overflow-y-auto`) mais n'est pas positionné ; les `sr-only` de `StepIcon` (`web/src/components/recette-entry.tsx`) sont en `position:absolute`, échappent donc à `<main>` et agrandissent la page. Avec `position: relative` sur `<main>`, le document revient à 870 px et ne défile plus.
+  
+  1. Corriger à la racine : une règle partagée pour tous les `<main>` défilants (par exemple `main { position: relative }` dans la couche base de `web/src/index.css`) plutôt que route par route ; la même structure existe dans `recette.tsx`, `recette-session.tsx`, `prs.tsx`, `pr.tsx`, `documents.tsx`, `settings.tsx`, `repo-settings.tsx`. Vérifier qu'aucun enfant absolu ne dépendait d'un parent plus haut.
+  2. Ligne repliée (`recette-entry.tsx`, bloc `!unfolded`) : sur téléphone, « Mettre de côté » et « Vérifier » prennent la moitié de la largeur et écrasent le texte. Sous `sm`, les passer sur une ligne à eux, sous le texte, qui prend toute la largeur. Les deux boutons restent visibles avec leur libellé ; écran large inchangé.
+  
+  Mesurer dans un vrai navigateur au format téléphone, avant et après : jsdom ne calcule pas la mise en page. Publier une capture après correction, avec des données de démonstration, sans nom de projet privé.
+
+  - [x] À 412×870, une entrée dépliée loin dans la liste : la hauteur du document reste égale à celle de la fenêtre, et seule la liste défile
+  - [x] Les onglets restent en place et la liste va jusqu'à la barre du bas
+  - [x] Sous 640 px, le texte d'une ligne repliée prend toute la largeur ; « Mettre de côté » et « Vérifier » restent visibles dessous
+  - [x] Affichage sur grand écran inchangé
+  - [x] Capture téléphone publiée sur la carte
+
+### Lot — Partage · activation avec gros livrables (launched)
+
+- **Activer le partage du board : ne plus échouer quand les livrables pèsent lourd** — done
+
+  Activer « Partager ce board sur git » échoue : `POST /api/repos/share failed: Out of memory`, après 55 s, avec un pic à près de 10 Go de mémoire pour le service.
+  
+  Cause : `activate()` (`bridge/journal-sync.ts`) commence par `writeSafetyBackup` (`bridge/backup.ts`), qui charge tout le dossier d'état en mémoire, encode les fichiers en base64 et sérialise le tout en une seule chaîne JSON. Avec 2,1 Go de livrables, ça ne passe plus. L'échec arrive avant toute modification : rien n'est perdu, mais le partage est impossible.
+  
+  Correction attendue, la plus petite : la sauvegarde prise avant un partage ne contient que les tables (`db`, avec `files: []`). `rebuildJournal` et `importJournal` n'écrivent que dans la base : vérifier que c'est bien tout ce que l'activation modifie, et sinon inclure précisément ce qui l'est. Le fichier garde le format actuel, accepté par `parseBackup` et `restoreBackup` ; vérifier que restaurer un document sans fichiers n'efface aucun livrable.
+  La sauvegarde d'avant restauration (route de restauration, `bridge/board-routes.ts`) ne change pas ici : elle peut écraser des fichiers et doit les contenir.
+  
+  Si la sauvegarde échoue quand même, le partage reste coupé et l'app affiche une phrase claire (« La sauvegarde a échoué, rien n'a été partagé : <raison> ») plutôt qu'une erreur brute.
+  
+  Aucun essai sur le vrai dossier d'état ni sur un vrai remote : dossiers temporaires et dépôts git locaux seulement.
+
+  - [x] Activer le partage n'ouvre ni n'encode aucun livrable : un test le prouve avec un fichier présent dans le dossier d'état
+  - [x] La sauvegarde écrite est relue par parseBackup et restaure les tables sans toucher aux fichiers existants
+  - [x] Une sauvegarde qui échoue laisse le partage coupé, l'ancien état intact, et renvoie une phrase claire affichée dans l'app
+  - [x] La sauvegarde d'avant restauration contient toujours les fichiers
+
+### Lot — Partage · garder l'historique au repartage (launched)
+
+- **Repartager un board : garder l'historique des cartes d'avant le premier partage** — done
+
+  Réactiver le partage d'un board (après un arrêt, ou vers un autre remote) efface localement l'historique que le journal partagé ne connaît pas. Mesuré sur une copie d'une vraie base, avec un remote local : 788 cartes intactes, mais 23 300 événements → 17 291 et 625 relectures → 243. Ce qui part : créations, changements de statut, PR ouvertes et fusionnées, verdicts du lead, gates, relectures des cartes d'avant le premier partage.
+  
+  Cause : `rebuildJournal` (`bridge/db.ts`) supprime tous les événements non locaux et toutes les relectures de chaque carte citée par le journal, puis ne réinsère que ce que le journal contient. Or le premier partage n'importe que les entités (`importJournal`), pas les événements ni les relectures déjà là : ils n'existent donc que sur cette machine. `activate()` et tout autre appelant de `rebuildJournal` sont concernés : les relire tous.
+  
+  Correction : une reconstruction ne supprime que ce que le journal sait remettre. Les événements et relectures locaux absents du journal restent en place, sans doublon avec ceux qu'il réinsère (comparer carte, type, horodatage et contenu JSON normalisé, l'ordre des clés pouvant changer). Ils restent sur cette machine : ne pas les envoyer au remote, ce serait une autre décision. Les champs des cartes continuent de suivre le journal, comme aujourd'hui. Même règle pour les commentaires du fil du projet.
+  
+  Deux activations de suite doivent donner le même résultat. Attention au temps : environ 23 000 événements, pas de comparaison quadratique.
+  
+  Essais sur des bases temporaires et des dépôts git locaux seulement.
+
+  - [x] Test : une carte avec des événements et des relectures antérieurs au premier partage les garde tous après arrêt puis réactivation
+  - [x] Test : aucun doublon d'événement, de relecture ou de commentaire après deux réactivations de suite
+  - [x] Test : réactiver vers un autre remote contenant la même branche garde l'historique local
+  - [x] Les champs des cartes suivent toujours le journal
+  - [x] Rien de cet historique local n'est ajouté à l'envoi
+
 ## Phase 74 — Travailler en équipe : relecture et mise en prod
 
 Fusionner après la relecture d un collègue et préparer la mise en prod depuis l app.
 
-### Lot — Équipe · protection par défaut et mise en prod (planned, one at a time)
+### Lot — Équipe · protection par défaut et mise en prod (launched, one at a time)
 
-- **Préparer la PR de mise en prod, avec la liste de ce qui part** — backlog
+- **Préparer la PR de mise en prod, avec la liste de ce qui part** — done
   - after: Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer
 
   Quand un projet a une branche de travail et une branche protégée différente, rien n aide à passer de l une à l autre.
@@ -581,11 +740,11 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Une seule PR de mise en prod, mise à jour au second toucher
-  - [ ] Son corps liste les cartes depuis la dernière mise en prod
-  - [ ] Aucun bouton de fusion dans l app pour cette PR
-  - [ ] Rien à envoyer : message, pas de PR vide
-- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — backlog
+  - [x] Une seule PR de mise en prod, mise à jour au second toucher
+  - [x] Son corps liste les cartes depuis la dernière mise en prod
+  - [x] Aucun bouton de fusion dans l app pour cette PR
+  - [x] Rien à envoyer : message, pas de PR vide
+- **Dépôt partagé : branche principale protégée par défaut, avec une case pour la retirer** — done
 
   Sur un projet partagé, la branche principale doit être protégée par défaut (le board n y fusionne pas), mais l opérateur doit pouvoir le désactiver d un toucher : sur certains projets partagés il fusionne beaucoup et vite.
   
@@ -600,14 +759,14 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Case visible sans rien déplier, avec sa phrase dans les deux états
-  - [ ] Cochée à l activation du partage, désactivable d un toucher, choix conservé
-  - [ ] Projets déjà partagés inchangés à la mise à jour
-  - [ ] Avertissement si GitHub ne protège pas la branche
+  - [x] Case visible sans rien déplier, avec sa phrase dans les deux états
+  - [x] Cochée à l activation du partage, désactivable d un toucher, choix conservé
+  - [x] Projets déjà partagés inchangés à la mise à jour
+  - [x] Avertissement si GitHub ne protège pas la branche
 
-### Lot — Équipe · fusion après relecture (planned, one at a time)
+### Lot — Équipe · fusion après relecture (launched, one at a time)
 
-- **Demander la relecture à un membre du projet** — backlog
+- **Demander la relecture à un membre du projet** — done
   - after: Relire une PR depuis l app : approuver ou demander une modification
 
   Au lancement d un lot ou sur une PR ouverte d un projet en mode relecture, choisir un relecteur parmi les membres, ou « n importe quel autre membre » (défaut).
@@ -616,10 +775,10 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Choisir un relecteur au lancement d un lot ou sur la PR
-  - [ ] Le relecteur voit la demande dans son app, elle disparaît une fois relue
-  - [ ] Sans identifiant GitHub, la demande marche quand même dans le board
-- **Relire une PR depuis l app : approuver ou demander une modification** — backlog
+  - [x] Choisir un relecteur au lancement d un lot ou sur la PR
+  - [x] Le relecteur voit la demande dans son app, elle disparaît une fois relue
+  - [x] Sans identifiant GitHub, la demande marche quand même dans le board
+- **Relire une PR depuis l app : approuver ou demander une modification** — done
   - after: Fusion après relecture : le board attend l accord d un collègue
 
   Sur l écran d une PR (bridge/pr-detail.ts et son écran web), deux boutons : « Approuver » et « Demander une modification » avec un texte, par gh pr review dans bridge/git.ts (ADR 0072). Refusés à tout pane : un agent n approuve jamais. Sur sa propre PR, les boutons sont remplacés par une phrase qui explique pourquoi.
@@ -627,10 +786,10 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Approuver et demander une modification depuis le téléphone
-  - [ ] Le texte arrive à l agent de la carte, une seule fois
-  - [ ] Refusé à un agent et sur sa propre PR
-- **Fusion après relecture : le board attend l accord d un collègue** — backlog
+  - [x] Approuver et demander une modification depuis le téléphone
+  - [x] Le texte arrive à l agent de la carte, une seule fois
+  - [x] Refusé à un agent et sur sa propre PR
+- **Fusion après relecture : le board attend l accord d un collègue** — done
   - after: Préparer la PR de mise en prod, avec la liste de ce qui part
 
   Aujourd hui le board fusionne dès que la CI est verte. Voulu : un réglage par projet, « Fusion : automatique | après relecture » (repo_pref.merge_mode, défaut automatique, comportement actuel inchangé).
@@ -641,8 +800,136 @@ Fusionner après la relecture d un collègue et préparer la mise en prod depuis
   
   Contexte : ADR 0077 (.adr/0077-le-board-ne-fusionne-jamais-dans-une-branche-protegee.md), bridge/merge-policy.ts, web/src/components/merge-policy-settings.tsx, section « Relecture et fusion » des réglages du projet (web/src/components/project-review-settings.tsx). Réglages de l opérateur : refusés à un pane. Code neuf dans de nouveaux fichiers avec un branchement. i18n en/fr. Route documentée dans skills/herdwise/SKILL.md. Tests bridge et web. Fragment bump minor. Recette 2 à 3 étapes, capture 412 px.
 
-  - [ ] Mode automatique inchangé
-  - [ ] Pas de fusion sans l accord d un autre compte
-  - [ ] L attente ne bloque ni ne consomme une place de lot
-  - [ ] Une personne seule peut toujours fusionner à la main
-  - [ ] ADR écrite
+  - [x] Mode automatique inchangé
+  - [x] Pas de fusion sans l accord d un autre compte
+  - [x] L attente ne bloque ni ne consomme une place de lot
+  - [x] Une personne seule peut toujours fusionner à la main
+  - [x] ADR écrite
+
+### Lot — Fiabilité · relecture et tests (launched, 2 at a time)
+
+- **Tests git : plus d'échec au hasard quand la machine est chargée** — done
+
+  Le 19/12, la vérification d'une carte a échoué à tort : le test « the remote branch deleted, then a local write » de bridge/git-journal.test.ts a dépassé les 5 s par défaut de Bun alors que d'autres agents travaillaient. Seul, le fichier passe. Ces tests lancent de vrais processus git, plus lents sous charge. Chaque faux échec renvoie un agent au travail et allonge le lot.
+  
+  Mesurer d'abord la durée des tests bridge qui lancent de vrais processus, seuls puis sous charge, et citer les mesures dans la PR. Puis donner un délai adapté en un seul endroit pour ces tests (option de bun test, préchargement bridge/test-preload.ts, ou constante partagée), plutôt qu'un chiffre recopié test par test. Vérifier que l'option choisie existe dans la version de Bun du dépôt et vaut aussi pour bun run check, le pre-push et la CI. Ne supprimer, ignorer ni relancer automatiquement aucun test. Un test réellement bloqué doit toujours finir par échouer.
+
+  - [x] Les durées mesurées, seules et sous charge, sont dans la PR
+  - [x] Trois passages de suite de la suite bridge sous charge sont verts
+  - [x] Un test qui ne finit jamais échoue toujours, dans un délai borné
+  - [x] Aucun test retiré, ignoré ou relancé automatiquement
+- **Après relecture : désarmer les fusions automatiques déjà programmées sur GitHub** — done
+
+  Quand un projet passe en « Après relecture » (ADR 0084), une PR dont l'auto-merge GitHub a été armé avant ce passage reste armée : GitHub la fusionne au vert, sans relecture. L'ADR 0084 le note comme limite connue ; la lever.
+  
+  Au passage de auto à review (route merge-policy, bridge/board-routes.ts), désarmer (gh pr merge --disable-auto, argv, jamais de shell) les PR ouvertes des cartes et des lots de ce dépôt que le board a armées (journal card.automerge_armed, armAutoMerge dans bridge/integrate.ts). Ne pas toucher aux PR que le board n'a pas armées. Le réglage est enregistré même si GitHub ne répond pas ; un échec se voit dans les réglages, avec les PR concernées, jamais avalé. Les lots en attente continuent ensuite par le chemin de relecture existant. Mettre à jour la conséquence par un nouvel ADR court si la règle des ADR l'exige (ne pas réécrire une décision).
+
+  - [x] Passer en « Après relecture » désarme l'auto-merge des PR ouvertes armées par le board, carte et lot, et lui seul (test)
+  - [x] Une PR armée à la main sur GitHub n'est pas touchée (test)
+  - [x] Si GitHub refuse ou ne répond pas, le réglage est enregistré et l'écran nomme les PR encore armées (test)
+  - [x] Repasser en automatique ne réarme rien de lui-même
+
+## Phase 75 — Chefs de phase
+
+Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’opérateur ne parle qu’à l’orchestrateur.
+
+### Lot — Chefs · un chef sur une phase (launched, one at a time)
+
+- **Chef de phase : son étiquette sur la phase et dans la liste des agents** — done
+  - after: Chef de phase : le démarrer, lui donner un prénom et une mémoire
+
+  Montrer dans l'app le chef d'une phase, livré côté bridge par la carte précédente. Pas de nouvel écran : on suit des phases, pas des équipes.
+  
+  **À faire.**
+  1. Sur une phase ouverte de la page Projet : une étiquette « Léa » avec son état, en mots et pas seulement en couleur (travaille, bloquée, à l'arrêt). La toucher ouvre sa conversation. Sans chef : un bouton discret « Confier à un chef », visible, qui le démarre.
+  2. Dans la liste des agents, la barre latérale et l'en-tête de sa conversation (`web/src/lib/agent-identity.ts`, `web/src/lib/agent-groups.ts`) : « Léa · nom de la phase », rangée juste sous l'orchestrateur de son projet.
+  3. Un signe qui dit que c'est un agent et non un collègue : sur un board partagé, les vraies personnes ont aussi un prénom et une pastille. L'orchestrateur garde seul son kelpie à anneau bleu.
+  4. Dans la discussion du projet, ses messages portent son prénom et ce même signe.
+  
+  Lisible sur téléphone d'abord, noms de phase longs compris ; textes en français et en anglais ; thèmes clair et sombre. Ne retire aucune action existante. Publie une capture téléphone et une capture ordinateur sur la carte. Mets à jour la page du guide concernée dans `docs/usage/guide/` (en anglais).
+
+  - [x] La phase montre le prénom de son chef et son état, et un toucher ouvre sa conversation
+  - [x] La liste des agents et l’en-tête disent « prénom · phase », avec un signe d’agent
+  - [x] Une phase sans chef propose « Confier à un chef »
+  - [x] Captures téléphone et ordinateur publiées, fragment changes/ en bump minor
+- **Chef de phase : le démarrer, lui donner un prénom et une mémoire** — done
+  - after: Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte
+
+  Un « chef de phase » est un agent Claude qui garde son contexte sur UNE phase, sous l'orchestrateur du projet. Cette carte pose le côté bridge : le démarrer, le reconnaître, le retrouver. Il ne code pas, et l'opérateur ne parle toujours qu'à l'orchestrateur.
+  
+  **À faire** (nouveau fichier `bridge/phase-chief.ts` et ses routes, sur le modèle de `bridge/orchestrator.ts` ; rien de plus que l'accroche dans `bridge/board-routes.ts`).
+  1. Démarrer le chef d'une phase ouverte, dans le dossier du dépôt, par `launchAgent()` / `promptAndConfirm()` : un seul par phase, jamais deux démarrages en parallèle, mêmes modèle et réglages que l'orchestrateur. Le reprendre avec son ancienne conversation si elle existe, sans jamais la confondre avec celle de l'orchestrateur, qui travaille dans le même dossier.
+  2. Un prénom tiré au hasard dans une courte liste (français, sans doublon entre chefs vivants du dépôt), gardé avec la phase jusqu'à sa validation, relances comprises. C'est un fait durable ; l'état du terminal, lui, se lit dans l'instantané.
+  3. Une note de mémoire par phase (même limite que celle de l'orchestrateur), écrite par le chef et relue à son démarrage.
+  4. Sa consigne de départ : la phase et son objectif, sa note, ce qu'il fait (découper en cartes et lots planifiés, suivre, débloquer), ce qu'il ne fait pas (coder, lancer un lot, valider), et ses trois retours : fait, bloqué, à décider. Il les écrit dans la discussion du projet, brièvement.
+  5. `GET /api/phases` donne le chef de chaque phase : prénom, terminal vivant ou non.
+  6. Qui démarre : l'opérateur, ou l'orchestrateur du dépôt quand l'autonomie est active, 3 chefs vivants au plus par dépôt. Tout autre terminal reçoit un 403. Un chef n'a aucun droit de plus qu'un agent ordinaire dans cette carte.
+  7. Ne jamais proposer un chef vivant dans « Faire le ménage » (`bridge/tidy.ts`), le reprendre après un redémarrage (`bridge/resume-lost.ts`), et marquer ses messages dans les fils (`bridge/comments.ts`). Valider la phase ne ferme pas son terminal de force : il devient proposé au ménage.
+  
+  Écris un ADR : pourquoi un chef par phase, pourquoi il ne lance rien pour l'instant, pourquoi l'opérateur ne parle qu'à l'orchestrateur. Documente les routes dans `skills/herdwise/SKILL.md`.
+
+  - [x] Démarrer le chef d’une phase ouvre un seul agent, qui connaît sa phase et sa note
+  - [x] Son prénom et sa note survivent à une relance et à un redémarrage du bridge (testé)
+  - [x] Un autre terminal que l’opérateur ou l’orchestrateur autorisé reçoit 403, et la limite de 3 est tenue (testé)
+  - [x] Un chef n’est jamais pris pour l’orchestrateur, ni l’inverse (testé)
+  - [x] ADR écrit, routes documentées dans la skill, fragment changes/ en bump minor
+
+### Lot — Chefs · verrou et alertes (launched, one at a time)
+
+- **Chef de phase : un vrai verrou sur les lancements, et des alertes qui vont au bon endroit** — done
+
+  Trois points relevés en livrant le chef de phase (`bridge/phase-chief.ts`, ADR 0087), à régler avant qu'il serve pour de vrai.
+  
+  1. **« Ne lance pas de lot » n'est qu'une consigne.** Quand l'autonomie du dépôt permet un lancement, la route de lancement d'un lot accepte n'importe quel terminal d'agent. Seul l'orchestrateur vivant du dépôt doit pouvoir lancer un lot, ou reprendre un lot arrêté ; un chef, un agent de carte ou tout autre terminal reçoit un 403 avec une raison claire. L'opérateur, depuis l'app, n'est pas concerné. Vérifier aussi le cas sous objectif actif. Partir de la vérification qui reconnaît déjà l'orchestrateur, ne pas en écrire une deuxième.
+  2. **Un chef bloqué doit pouvoir réveiller l'orchestrateur à chaque fois** (`bridge/mention-wake.ts`). La garde anti-boucle ignore le deuxième `@orchestrateur` d'un agent sans message d'une personne entre les deux. Pour un chef de phase vivant du même dépôt, l'autoriser, avec une borne simple qui empêche toujours deux agents de se répondre sans fin. Pour les autres agents, rien ne change.
+  3. **Les fins de tour d'un chef ne sonnent pas sur le téléphone** (`bridge/index.ts`) : il rend compte à l'orchestrateur, pas à l'opérateur. Un chef arrêté sur une question à l'écran, lui, doit rester signalé.
+  
+  Mettre à jour l'ADR 0087 (la consigne devient un verrou) et `skills/herdwise/SKILL.md`.
+
+  - [x] Un chef ou un agent de carte qui lance ou reprend un lot reçoit 403, autonomie ou objectif actif compris ; l’orchestrateur et l’opérateur gardent leurs droits (testé)
+  - [x] Deux « bloqué » de suite d’un chef réveillent chacun l’orchestrateur, sans boucle sans fin possible (testé)
+  - [x] La fin de tour d’un chef ne notifie pas le téléphone ; un chef bloqué à l’écran, si (testé)
+  - [x] ADR 0087 et skill à jour, fragment changes/ en bump patch
+
+### Not in a lot
+
+- **Reprise après redémarrage : une conversation n’est relancée que dans un seul terminal** — done
+
+  Constat (23/12, au démarrage de la machine) : deux terminaux portaient l’étiquette d’orchestrateur d’un même dépôt. `LostAgentResumer` (`bridge/resume-lost.ts`) a retrouvé la même conversation pour les deux et l’a relancée deux fois, à 5 s d’écart. Deux agents vivants écrivent donc dans la même conversation, et le projet affiche deux orchestrateurs.
+  
+  Cause : la mémoire `seen` est clé par `paneId|conversation` ; rien ne vérifie que la conversation est déjà tenue par un agent vivant ou déjà reprise dans la passe.
+  
+  À faire : ne pas relancer une conversation déjà ouverte par un agent vivant de l’instantané (`agentSessionId`) ni déjà reprise par ce processus dans un autre terminal ; l’écrire dans le journal comme les autres verdicts. De même, ne pas relancer un second orchestrateur si le dépôt en a déjà un vivant, ni un second chef pour la même phase. Ne fermer aucun terminal. Une reprise qui échoue ne doit pas empêcher l’autre terminal d’essayer.
+
+  - [x] Deux terminaux perdus d’orchestrateur du même dépôt : une seule relance (test)
+  - [x] Conversation déjà tenue par un agent vivant : aucune relance, une ligne de journal qui dit pourquoi
+  - [x] Si la première relance échoue, le second terminal peut être repris
+  - [x] Un terminal perdu seul est repris comme avant
+- **Liste des agents : un chef de phase s’affiche une seule fois** — done
+
+  Constat (23/12) : dans la liste des agents, chaque chef de phase apparaît deux ou trois fois. L’instantané du bridge n’en contient qu’un de chaque.
+  
+  Cause : `chiefsUnderOrchestrator` (`web/src/lib/agent-groups.ts`) place chaque chef sous CHAQUE orchestrateur du même projet. Quand deux terminaux portent l’étiquette d’orchestrateur d’un même dépôt, chaque chef sort deux fois ; les clés React (`paneId`) sont alors en double et des lignes fantômes restent à l’écran (d’où la troisième copie, avec un état périmé).
+  
+  À faire : un chef n’est rangé que sous UN orchestrateur (le premier listé de son projet). Aucun agent n’est perdu ni répété. Appelants à vérifier : `web/src/lib/agents-page.ts`, `web/src/components/sidebar-quick.tsx`, `groupMembers`.
+
+  - [x] Avec deux orchestrateurs du même dépôt et deux chefs, chaque paneId sort exactement une fois (test)
+  - [x] Le cas à un seul orchestrateur est inchangé
+  - [x] Les trois appelants sont couverts par la même correction
+- **Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte** — done
+
+  Deux sessions Claude ouvertes dans le même dossier (par exemple l'orchestrateur d'un projet et un second agent lancé à côté par `hc run`) sont confondues par le board. Constaté : `GET /api/snapshot` donne aux deux terminaux la même dernière phrase (`said`), le même contexte (`ctxPct`, `ctxTokens`), et ce sont ceux de l'agent qui a écrit en dernier. L'opérateur lit donc une jauge et une phrase fausses, sans rien qui le signale.
+  
+  **Cause constatée.** Ces terminaux herdr-core n'ont pas d'`agentSessionId` dans l'instantané. Le board se rabat alors sur la conversation la plus récente du dossier (`bridge/context.ts`, et le repli de l'historique dans `bridge/server.ts`).
+  
+  **À faire.**
+  1. Chercher une source sûre de l'identifiant de session d'un terminal herdr-core : ce que hc donne déjà (processus au premier plan, arguments `--resume` / `--session-id`), ou ce que Claude Code écrit lui-même par processus. Vérifier sur de vraies sessions, y compris après `/clear`, où l'identifiant change.
+  2. Quand l'identifiant est connu, l'utiliser partout où l'on devine aujourd'hui par le dossier : jauge, dernière phrase, historique, consommation.
+  3. Quand il reste inconnu et que plusieurs agents vivants partagent le dossier, ne rien afficher plutôt que de deviner (« a gauge that might be wrong is worse than no gauge », CLAUDE.md). Seul dans son dossier, le comportement actuel reste.
+  
+  **Ne pas changer.** Aucun nouveau processus lancé par le bridge (ADR 0072), aucune nouvelle boucle : la lecture suit le rythme existant et reste bon marché. Les cartes, chacune dans son dossier, ne doivent pas bouger.
+
+  - [x] Deux sessions Claude vivantes dans le même dossier montrent chacune leur propre dernière phrase, contexte et historique
+  - [x] Identifiant inconnu et dossier partagé : rien n’est affiché, jamais les données de l’autre (testé)
+  - [x] Un agent seul dans son dossier et les cartes se comportent comme avant (testé)
+  - [x] Un fragment changes/ en bump patch
