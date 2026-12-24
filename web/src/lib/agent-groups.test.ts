@@ -131,4 +131,9 @@ describe("a phase's chief", () => {
     const panes = [pane("card", { status: "working" }), chief("ca", "a"), { ...orch("oa", "a"), peer: "dev" }];
     expect(groupMembers(panes, working).map((p) => p.paneId)).toEqual(["oa", "card", "ca"]);
   });
+
+  it("comes out once when two terminals carry its project's orchestrator label", () => {
+    const panes = [orch("o1", "a"), orch("o2", "a"), chief("c1", "a"), chief("c2", "a")];
+    expect(groupMembers(panes, working).map((p) => p.paneId)).toEqual(["o1", "c1", "c2", "o2"]);
+  });
 });

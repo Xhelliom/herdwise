@@ -20,8 +20,8 @@
 // herdr populates it for SOME workspaces and not others (one of four, in a herd where all four were
 // git repos). Pane cwd is the field that is always there.
 
-import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 
 import type { BoardDb } from "./db.ts";
 import { baseOf, defaultBranchOf, runGit, type GitRunner } from "./git.ts";
@@ -145,6 +145,8 @@ export function basename(path: string, platform: NodeJS.Platform = process.platf
  * git-dir or a bare repo, where the derivation wouldn't name a working tree.
  */
 export async function repoRootOf(cwd: string, git: GitRunner = runGit): Promise<string | null> {
+  const onDisk = await rootOnDisk(cwd).catch(() => null);
+  if (onDisk) return normalizePath(onDisk);
   const top = await git(["rev-parse", "--show-toplevel"], cwd);
   const toplevel = top.stdout.trim();
   if (!top.ok || !toplevel) return null;
@@ -152,6 +154,32 @@ export async function repoRootOf(cwd: string, git: GitRunner = runGit): Promise<
   const dir = common.ok ? common.stdout.trim() : "";
   // Git for Windows prints `C:/…` here, which herdr and Node spell `C:\…`: normalized once, at the source.
   return normalizePath(dir.endsWith("/.git") ? dir.slice(0, -"/.git".length) : toplevel);
+}
+
+/**
+ * {@link repoRootOf} read straight from disk, for the two plain layouts — a main checkout and a linked
+ * worktree of one. Null (→ ask `git`) for anything else: a submodule, a separate git dir, another
+ * user's repo (git's `safe.directory`), Windows (no uid), a path inside `.git`, no repo at all.
+ */
+async function rootOnDisk(cwd: string): Promise<string | null> {
+  let dir = await realpath(cwd);
+  if (dir.split("/").includes(".git")) return null;
+  for (;;) {
+    const dotGit = join(dir, ".git");
+    const s = await stat(dotGit).catch(() => null);
+    if (s) {
+      if (s.uid !== process.getuid?.()) return null;
+      if (s.isDirectory()) return (await stat(join(dotGit, "HEAD"))).isFile() ? dir : null;
+      const pointer = /^gitdir:\s*(.+)$/m.exec(await readFile(dotGit, "utf8"))?.[1]?.trim();
+      if (!pointer) return null;
+      const gitDir = resolve(dir, pointer);
+      const common = await realpath(resolve(gitDir, (await readFile(join(gitDir, "commondir"), "utf8")).trim()));
+      return common.endsWith("/.git") ? common.slice(0, -"/.git".length) : null;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
 }
 
 /**
@@ -175,22 +203,23 @@ export async function withDefaultBaseRef<T extends { repoPath?: string | null; b
 async function scanRoot(root: string, out: Set<string>): Promise<void> {
   const walk = async (dir: string, depth: number): Promise<void> => {
     if (depth > SCAN_DEPTH || out.size >= SCAN_MAX) return;
-    let entries: string[];
+    let entries;
     try {
-      entries = await readdir(dir);
+      entries = await readdir(dir, { withFileTypes: true });
     } catch {
       return; // unreadable directory — not our problem to report
     }
-    if (entries.includes(".git")) {
+    if (entries.some((e) => e.name === ".git")) {
       out.add(dir);
       return; // a repo's subdirectories are its own business; nested repos aren't worth the walk
     }
     for (const entry of entries) {
       if (out.size >= SCAN_MAX) return;
-      if (entry.startsWith(".") || SCAN_SKIP.has(entry)) continue;
-      const child = join(dir, entry);
+      if (entry.isFile() || entry.name.startsWith(".") || SCAN_SKIP.has(entry.name)) continue;
+      const child = join(dir, entry.name);
       try {
-        if ((await stat(child)).isDirectory()) await walk(child, depth + 1);
+        // Only a symlink (or a filesystem that does not say) still costs a stat.
+        if (entry.isDirectory() || (await stat(child)).isDirectory()) await walk(child, depth + 1);
       } catch {
         continue;
       }
@@ -213,13 +242,9 @@ export async function listRepos(
 ): Promise<RepoChoice[]> {
   const hidden = db.hiddenRepos();
   // 1. Cards — already persisted, newest first.
-  const carded = new Map<string, number>();
-  for (const card of db.listCards({ includeArchived: true })) {
-    if (!card.repoPath) continue;
-    carded.set(card.repoPath, Math.max(carded.get(card.repoPath) ?? 0, card.updatedAt));
-  }
+  const carded = db.cardedRepos();
 
-  // 2. The herd — one `rev-parse` per DISTINCT cwd, not per pane.
+  // 2. The herd — one lookup per DISTINCT cwd, not per pane.
   const cwds = new Set([...snap.agents, ...snap.shellPanes].map((p) => p.cwd).filter(Boolean));
   const roots = await Promise.all([...cwds].map((cwd) => repoRootOf(cwd, git).catch(() => null)));
   const herd = roots.filter((r): r is string => r !== null);
@@ -233,7 +258,7 @@ export async function listRepos(
   // with the herd, ahead of the scan, since someone chose it.
   const listed = db.listedRepos();
   const choices = mergeRepoChoices(
-    [...carded].map(([path, lastUsedAt]) => ({ path, lastUsedAt })),
+    carded,
     [...herd, ...listed],
     [...scanned],
   );

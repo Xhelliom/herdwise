@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 
 import { CALM_SETTINGS } from "./cards.ts";
 import { BoardDb } from "./db.ts";
@@ -165,6 +165,54 @@ describe("LostAgentResumer — one pass", () => {
     db.setRepoModel("/wt/a", "orchestrator", { provider: null, model: "opus", effort: null });
     await resumer.scan(snap([shell("t3", "/wt/a", { paneLabel: "orchestrator-a" })]));
     expect(starts).toEqual([`t3 claude --model opus --resume aaaaaaaa-0000-4000-8000-000000000001 --settings ${CALM_SETTINGS}`]);
+  });
+
+  const ONE = "aaaaaaaa-0000-4000-8000-000000000001";
+  const orch = (paneId: string) => shell(paneId, "/wt/a", { paneLabel: "orchestrator-a" });
+  const live = (extra: Partial<AgentView>): EngineSnapshot["agents"][number] => ({ ...shell("t9", "/wt/a"), agent: "claude", status: "working", kind: "agent", ...extra });
+
+  it("two lost orchestrator terminals of one repo: one relaunch", async () => {
+    const { resumer, starts } = setup();
+    expect((await resumer.scan(snap([orch("t1"), orch("t2")]))).resume).toHaveLength(1);
+    await resumer.scan(snap([orch("t2")]));
+    expect(starts).toHaveLength(1);
+  });
+
+  it("a conversation a live agent holds, or a role it fills: left, and the journal says why", async () => {
+    const lines: string[] = [];
+    const log = spyOn(console, "log").mockImplementation((l: string) => void lines.push(l));
+    try {
+      for (const agent of [live({ agentSessionId: ONE }), live({ paneLabel: "orchestrator-a", agentSessionId: "other" })]) {
+        const { resumer, starts } = setup();
+        expect((await resumer.scan({ ...snap([orch("t1")]), agents: [agent] })).resume).toEqual([]);
+        expect(starts).toEqual([]);
+      }
+    } finally {
+      log.mockRestore();
+    }
+    expect(lines).toEqual([expect.stringContaining("conversation déjà ouverte dans t9"), expect.stringContaining("rôle déjà tenu par t9")]);
+  });
+
+  it("a live chief of the phase: no second one", async () => {
+    const { db, resumer, starts } = setup();
+    const phase = db.createPhase({ repoPath: "/wt/a", name: "p" });
+    db.setPhaseChiefName(phase.id, "ana");
+    const paneLabel = `chef-ana-${phase.id.slice(0, 8)}`;
+    await resumer.scan({ ...snap([shell("t1", "/wt/a", { paneLabel })]), agents: [live({ paneLabel })] });
+    expect(starts).toEqual([]);
+  });
+
+  it("the first relaunch failed: the other terminal still gets its try", async () => {
+    const { db } = setup();
+    const tried: string[] = [];
+    const herdr = {
+      async startAgent(o: { paneId: string }) { tried.push(o.paneId); if (o.paneId === "t1") throw new Error("no"); },
+      async getAgent() { return { interactive_ready: true }; },
+    } as never;
+    const source = { resolveByCwd: async () => `/p/${ONE}.jsonl`, load: async () => ({ text: log(user("fais X")) }) } as unknown as TranscriptSource;
+    const resumer = new LostAgentResumer(db, herdr, source, "claude", () => T0, async () => {});
+    expect((await resumer.scan(snap([orch("t1"), orch("t2")]))).resume).toHaveLength(1);
+    expect(tried.at(-1)).toBe("t2");
   });
 
   it("a card just started is a shell waiting for its agent, not a lost one", async () => {

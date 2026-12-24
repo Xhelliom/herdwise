@@ -9,6 +9,38 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.3.0] - 2026-12-24
+
+### Added
+
+- Phase chief (API only for now): one agent per open phase, with its own first name and memory note, 3 alive at most per repo (96e2356)
+- `GET /api/phases` says who each phase's chief is and whether it is alive (96e2356)
+- A phase chief is resumed after a restart, signs its messages in threads, and is offered for tidying only once its phase is validated (96e2356)
+- Project page: an open phase shows its chief's first name and state, one tap from its conversation; “Assign a chief” starts one, “Restart” wakes a stopped one (9baddb9)
+- Agent lists, sidebar and conversation header name a chief “first name · phase”, under its project's orchestrator (9baddb9)
+- A robot sign tells a phase chief from a colleague, in the lists and in the project's discussion (9baddb9)
+
+### Changed
+
+- Live call: a clear goodbye closes the call three seconds after the voice answers it, with no question; speaking again keeps it open. (1ccd02a)
+- Live call: the voice words the goodbye and the hang-up question itself instead of reading a set line, and only asks when it is in doubt. (1ccd02a)
+
+### Fixed
+
+- Live call: the goodbye is no longer typed to the agent. (1ccd02a)
+- Live call: the voice words the wait itself (what was asked, what the agent is doing) instead of repeating fixed lines; silence without news. (71fc598)
+- Live call: no more « delegate it » reminder while an answer is due. (71fc598)
+- Only you or the project's live orchestrator can launch or resume a lot: a phase chief, a card's agent or any other terminal is refused, autonomy or objective included (051de5e)
+- A blocked phase chief wakes the orchestrator every time it calls it, up to 10 in a row without a person's message (051de5e)
+- A phase chief's end of turn no longer rings your phone; a question on its screen still does (051de5e)
+- Two Claude agents in one folder no longer share a context gauge, last sentence, history and token count (4737a95)
+- An agent whose conversation can't be identified in a shared folder now shows nothing, instead of its neighbour's data (4737a95)
+- A finished exploration with no commit is filed as done instead of halting its lot on “nothing to merge”. (3f5c1d1)
+- On a slow phone line, a conversation with large pictures no longer flips between "Reconnecting…" and "Connected": pictures load reduced, near the screen and one at a time; the original loads in the full-screen viewer. (bf4c8dd)
+- Opening a conversation no longer downloads the full card list. (bf4c8dd)
+- A long download that is still progressing is no longer cut at 10 s and started again from zero. (bf4c8dd)
+- A lot no longer stops on "the lead is not answering" when the lead changed folder: its request and answer files are now given as absolute paths. (4344e89)
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

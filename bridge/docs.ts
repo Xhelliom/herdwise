@@ -271,6 +271,18 @@ export async function knownRepoRoot(repo: string, known: readonly string[]): Pro
   return root && known.some((k) => samePath(k, root) || samePath(k, repo)) ? root : null;
 }
 
+/**
+ * {@link knownRepoRoot} against the board's own repos. The cards and the hand-listed ones answer from
+ * the db; the herd and the disk scan are only walked for a repo neither of them names.
+ */
+export async function boardRepoRoot(repo: string, ctx: Pick<BoardContext, "db" | "engine" | "cfg">): Promise<string | null> {
+  const own = [...ctx.db.cardedRepos().map((r) => r.path), ...ctx.db.listedRepos()];
+  const root = await knownRepoRoot(repo, own);
+  if (root) return root;
+  const known = await listRepos(ctx.db, ctx.engine.current(), scanRootsFor(ctx.cfg.boardRepoRoots, homedir(), existsSync));
+  return knownRepoRoot(repo, known.map((r) => r.path));
+}
+
 /** An image of `ref`'s tree, by repo-relative path. The deliverables' types and headers; never SVG. ADR 0079. */
 async function serveImage(root: string, ref: string, path: string, ifNoneMatch: string | null, ctx: BoardContext): Promise<Response> {
   if (!isSafeDocPath(path, /./)) return ctx.text("path must be relative to the repo", 400);
@@ -293,8 +305,7 @@ export async function handleDocsRoute(pathname: string, req: Request, ctx: Board
   const q = new URL(req.url).searchParams;
   const repo = repoPathOf(q.get("repo"));
   if (!repo) return ctx.text("repo must be an absolute path", 400);
-  const known = await listRepos(ctx.db, ctx.engine.current(), scanRootsFor(ctx.cfg.boardRepoRoots, homedir(), existsSync));
-  const root = await knownRepoRoot(repo, known.map((r) => r.path));
+  const root = await boardRepoRoot(repo, ctx);
   if (!root) return ctx.text("unknown repository: not one of the board's projects", 403);
   const ref = await defaultBranchOf(root).catch(() => undefined);
   if (!ref) return ctx.text("no default branch", 404);

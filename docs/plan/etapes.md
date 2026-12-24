@@ -893,6 +893,29 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
 
 ### Not in a lot
 
+- **Reprise après redémarrage : une conversation n’est relancée que dans un seul terminal** — done
+
+  Constat (23/12, au démarrage de la machine) : deux terminaux portaient l’étiquette d’orchestrateur d’un même dépôt. `LostAgentResumer` (`bridge/resume-lost.ts`) a retrouvé la même conversation pour les deux et l’a relancée deux fois, à 5 s d’écart. Deux agents vivants écrivent donc dans la même conversation, et le projet affiche deux orchestrateurs.
+  
+  Cause : la mémoire `seen` est clé par `paneId|conversation` ; rien ne vérifie que la conversation est déjà tenue par un agent vivant ou déjà reprise dans la passe.
+  
+  À faire : ne pas relancer une conversation déjà ouverte par un agent vivant de l’instantané (`agentSessionId`) ni déjà reprise par ce processus dans un autre terminal ; l’écrire dans le journal comme les autres verdicts. De même, ne pas relancer un second orchestrateur si le dépôt en a déjà un vivant, ni un second chef pour la même phase. Ne fermer aucun terminal. Une reprise qui échoue ne doit pas empêcher l’autre terminal d’essayer.
+
+  - [x] Deux terminaux perdus d’orchestrateur du même dépôt : une seule relance (test)
+  - [x] Conversation déjà tenue par un agent vivant : aucune relance, une ligne de journal qui dit pourquoi
+  - [x] Si la première relance échoue, le second terminal peut être repris
+  - [x] Un terminal perdu seul est repris comme avant
+- **Liste des agents : un chef de phase s’affiche une seule fois** — done
+
+  Constat (23/12) : dans la liste des agents, chaque chef de phase apparaît deux ou trois fois. L’instantané du bridge n’en contient qu’un de chaque.
+  
+  Cause : `chiefsUnderOrchestrator` (`web/src/lib/agent-groups.ts`) place chaque chef sous CHAQUE orchestrateur du même projet. Quand deux terminaux portent l’étiquette d’orchestrateur d’un même dépôt, chaque chef sort deux fois ; les clés React (`paneId`) sont alors en double et des lignes fantômes restent à l’écran (d’où la troisième copie, avec un état périmé).
+  
+  À faire : un chef n’est rangé que sous UN orchestrateur (le premier listé de son projet). Aucun agent n’est perdu ni répété. Appelants à vérifier : `web/src/lib/agents-page.ts`, `web/src/components/sidebar-quick.tsx`, `groupMembers`.
+
+  - [x] Avec deux orchestrateurs du même dépôt et deux chefs, chaque paneId sort exactement une fois (test)
+  - [x] Le cas à un seul orchestrateur est inchangé
+  - [x] Les trois appelants sont couverts par la même correction
 - **Deux agents dans le même dossier : ne plus confondre leur conversation ni leur contexte** — done
 
   Deux sessions Claude ouvertes dans le même dossier (par exemple l'orchestrateur d'un projet et un second agent lancé à côté par `hc run`) sont confondues par le board. Constaté : `GET /api/snapshot` donne aux deux terminaux la même dernière phrase (`said`), le même contexte (`ctxPct`, `ctxTokens`), et ce sont ceux de l'agent qui a écrit en dernier. L'opérateur lit donc une jauge et une phrase fausses, sans rien qui le signale.

@@ -652,6 +652,13 @@ export async function fetchCards(signal?: AbortSignal): Promise<{ cards: CardVie
   return r;
 }
 
+/** What the summary leaves out of a finished card (bridge/cards-summary.ts), empty rather than undefined. */
+const SUMMARY_BLANK = {
+  repoPath: null, baseRef: null, branch: null, workspaceId: null, agentKind: null, parentId: null, duplicateOf: null, dependsOn: null,
+  phaseId: null, createdBy: null, assignee: null, claim: null, origin: null, originCardId: null, category: null, tag: null,
+  position: 0, createdAt: 0, session: null, runtime: null, sessionCount: 0, copilotBusy: false, wrapupPending: false, keepWorktree: false, autoHandoff: null,
+} satisfies Partial<CardView>;
+
 /**
  * The list screens' cards (audit perf #4): no spec, no criteria, no raw input, and only the finished
  * cards still on screen — `counts` covers the rest. The text fields come back empty so the screens
@@ -659,15 +666,16 @@ export async function fetchCards(signal?: AbortSignal): Promise<{ cards: CardVie
  */
 export async function fetchCardsSummary(signal?: AbortSignal): Promise<{ cards: CardView[]; counts: CardCounts }> {
   const r = await conditionalGet<{
-    cards: Omit<CardView, "spec" | "acceptance" | "rawInput">[];
+    cards: (Pick<CardView, "id" | "title" | "status" | "updatedAt"> & Partial<CardView>)[];
     counts: CardCounts;
     identities?: Record<string, RepoIdentities>;
     unread?: Record<string, number>;
   }>("/api/cards?view=summary", signal);
-  publishCardRepos(reposOf(r.cards)); // the summary keeps cards of every repo (bridge/cards-summary.ts)
+  const cards = r.cards.map((c) => ({ ...SUMMARY_BLANK, ...c, spec: null, acceptance: [], rawInput: null }));
+  publishCardRepos(reposOf(cards)); // the summary keeps cards of every repo (bridge/cards-summary.ts)
   publishIdentities(r.identities);
   publishUnread(r.unread);
-  return { cards: r.cards.map((c) => ({ ...c, spec: null, acceptance: [], rawInput: null })), counts: r.counts };
+  return { cards, counts: r.counts };
 }
 
 export async function fetchCard(id: string, signal?: AbortSignal): Promise<CardDetail> {

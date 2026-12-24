@@ -95,6 +95,8 @@ export class StateEngine {
   // shows up in the text and then the status moves, so a pane is re-read only on a transition (or
   // after a failed read) — never on a quiet poll. Dropped with the pane.
   private readonly sessionNameRead = new Set<string>();
+  // Panes whose read is still out: a terminal that does not answer is asked once, not once per poll.
+  private readonly sessionNameReading = new Set<string>();
   // Claude panes herdr calls idle/done whose last read showed a screen holding them (holding-screens.ts):
   // they read `blocked` from the next poll, and are re-read every poll until the screen goes. Dropped with the pane.
   private readonly heldByScreen = new Set<string>();
@@ -355,9 +357,9 @@ export class StateEngine {
         for (const fn of this.removeListeners) fn(id);
       }
 
-      // Enrich claude panes with their own `/rename` session name (read from pane text). Best-effort:
-      // a failed read keeps the last-known name and never fails the poll.
-      await timed("engine enrichSessionNames", () => this.enrichSessionNames(agents));
+      // Enrich claude panes with their own `/rename` session name (read from pane text). Not awaited: a
+      // terminal slow to answer must not hold back everybody's snapshot.
+      this.enrichSessionNames(agents);
 
       // Same arrays while nothing in them moved, so a reader can key a cache on their identity
       // (board-routes' `memoOn`) instead of rebuilding on every poll.
@@ -410,32 +412,48 @@ export class StateEngine {
    * Read each claude pane's recent text and attach its `/rename` session name (see
    * {@link extractClaudeSessionName}) to the view, exactly parallel to `paneLabel`. The name lives
    * only in the pane's rendered text — Herdr's pane metadata doesn't carry it — so this is the one
-   * place all panes can pick it up (the web app only holds text for the open pane). Reads run in
-   * parallel and are individually best-effort: a read that fails or times out keeps the last-known
-   * name (sticky cache) and never fails the poll. Claude-only; other harnesses never set it. A
-   * herdr client without `readPane` (the unit-test fake) short-circuits, so it's a no-op there.
+   * place all panes can pick it up (the web app only holds text for the open pane). The reads run
+   * beside the poll: this attaches the last-known names (sticky cache), and an answer that changes
+   * something pokes the poll that shows it. A read that fails or times out changes nothing and is
+   * retried. Claude-only; other harnesses never set it. A herdr client without `readPane` (the
+   * unit-test fake) short-circuits, so it's a no-op there.
    * Only panes not read since their last status change are read (see `sessionNameRead`).
    */
-  private async enrichSessionNames(agents: AgentView[]): Promise<void> {
+  private enrichSessionNames(agents: AgentView[]): void {
     if (typeof this.herdr.readPane !== "function") return;
-    const claude = agents.filter((a) => a.agent === "claude" && !this.sessionNameRead.has(a.paneId));
-    await Promise.all(
-      claude.map(async (a) => {
-        try {
-          const read = await this.herdr.readPane(a.paneId, "recent", SESSION_NAME_READ_LINES, "text");
-          const name = extractClaudeSessionName(read.text);
-          if (name) this.sessionNames.set(a.paneId, name);
-          if ((a.status === "idle" || a.status === "done" || this.heldByScreen.has(a.paneId)) && holdingScreen(read.text)) this.heldByScreen.add(a.paneId);
-          else this.heldByScreen.delete(a.paneId);
-          if (!this.heldByScreen.has(a.paneId)) this.sessionNameRead.add(a.paneId);
-        } catch {
-          // Keep whatever's cached (if anything) — a transient read failure must not blank the name.
-        }
-      }),
-    );
     for (const a of agents) {
+      if (a.agent === "claude" && !this.sessionNameRead.has(a.paneId) && !this.sessionNameReading.has(a.paneId)) {
+        void timed("engine readSessionName", () => this.readSessionName(a.paneId, a.status)).then((changed) => {
+          if (changed) this.pokeNow();
+        });
+      }
       const name = this.sessionNames.get(a.paneId);
       if (name) a.sessionName = name;
+    }
+  }
+
+  /** One pane's read, taken while it was `status`. True when the next poll has something new to show; never rejects. */
+  private async readSessionName(paneId: string, status: AgentStatus): Promise<boolean> {
+    this.sessionNameReading.add(paneId);
+    try {
+      const read = await this.herdr.readPane(paneId, "recent", SESSION_NAME_READ_LINES, "text");
+      // The pane moved on (or closed) meanwhile: this screen is gone, the next poll reads the new one.
+      if (this.prevStatus.get(paneId) !== status) return false;
+      const name = extractClaudeSessionName(read.text);
+      const renamed = name !== undefined && name !== this.sessionNames.get(paneId);
+      if (name) this.sessionNames.set(paneId, name);
+      const wasHeld = this.heldByScreen.has(paneId);
+      const held = (status === "idle" || status === "done" || wasHeld) && holdingScreen(read.text);
+      if (held) this.heldByScreen.add(paneId);
+      else {
+        this.heldByScreen.delete(paneId);
+        this.sessionNameRead.add(paneId);
+      }
+      return renamed || held !== wasHeld;
+    } catch {
+      return false; // Keep whatever's cached (if anything) — a transient read failure must not blank the name.
+    } finally {
+      this.sessionNameReading.delete(paneId);
     }
   }
 }

@@ -2169,6 +2169,15 @@ export class BoardDb {
     return this.db.query<CardRow, []>(sql).all().map(toCard);
   }
 
+  /** Every repo with a card (archived ones included) and its newest `updated_at`, in board order. */
+  cardedRepos(): { path: string; lastUsedAt: number }[] {
+    return this.db
+      .query<{ path: string; lastUsedAt: number }, []>(
+        "SELECT repo_path AS path, MAX(updated_at) AS lastUsedAt FROM card WHERE repo_path IS NOT NULL AND repo_path != '' GROUP BY repo_path ORDER BY MIN(position), MIN(created_at)",
+      )
+      .all();
+  }
+
   /**
    * Every tag in use, most recently touched first. THE tag inventory — there is no tag table and
    * there is not going to be one: the tags that exist are the tags on the cards, so a card deleted
@@ -4413,6 +4422,16 @@ export class BoardDb {
         "SELECT * FROM event WHERE card_id = ? ORDER BY ts DESC, id DESC LIMIT ?",
       )
       .all(cardId, limit)
+      .map(toEvent);
+  }
+
+  /** {@link listEvents} over {@link EVENT_WINDOW}, narrowed to `types`: newest first, without parsing the payloads nobody asked for. */
+  recentEventsOf(cardId: string, types: readonly string[]): BoardEvent[] {
+    return this.db
+      .query<EventRow, (string | number)[]>(
+        `SELECT * FROM (SELECT * FROM event WHERE card_id = ? ORDER BY ts DESC, id DESC LIMIT ?) WHERE type IN (${types.map(() => "?").join(",")}) ORDER BY ts DESC, id DESC`,
+      )
+      .all(cardId, EVENT_WINDOW, ...types)
       .map(toEvent);
   }
 
