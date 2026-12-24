@@ -2,8 +2,9 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { publishCardRepos } from "@/lib/card-repos";
 import { PAGE_TABS_EVENT } from "@/lib/docs";
 import { __setListedRepos } from "@/lib/listed-repos";
 import { ThreadRoute } from "@/routes/thread";
@@ -25,6 +26,8 @@ const withCards = (...paths: string[]) =>
   server.use(http.get("/api/cards", () => HttpResponse.json({ cards: paths.map((repoPath, i) => ({ repoPath, updatedAt: -i })), counts: {} })));
 
 describe("BoardTabs and RepoTitle", () => {
+  beforeEach(() => publishCardRepos([])); // module-wide: one test's repos are not the next one's
+
   it("knows which view it is on", () => {
     expect(boardTabFor("/board")).toBe("board");
     expect(boardTabFor("/board/project")).toBe("project");
@@ -87,6 +90,16 @@ describe("BoardTabs and RepoTitle", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["All projects", "app", "pinson", "Add a project…"]);
     await userEvent.click(screen.getByRole("option", { name: "pinson" }));
     expect(router.state.location.search).toBe("?repo=%2Fr%2Fpinson");
+  });
+
+  it("on the project page, reads no second list once the page's own named the repos", async () => {
+    let reads = 0;
+    server.use(http.get("/api/cards", () => (reads++, HttpResponse.json({ cards: [], counts: {} }))));
+    publishCardRepos([{ path: "/r/app", name: "app" }]);
+    const at = (url: string) => render(<RouterProvider router={createMemoryRouter([{ path: "*", element: <RepoTitle /> }], { initialEntries: [url] })} />);
+    at("/board/project?repo=%2Fr%2Fapp").unmount();
+    at("/board/thread?repo=%2Fr%2Fapp");
+    await waitFor(() => expect(reads).toBe(1)); // the discussion's, which loads no card
   });
 
   it("adds a known repo to the list and opens its project", async () => {

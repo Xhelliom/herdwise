@@ -29,6 +29,7 @@ import {
   wouldCycle,
 } from "./cards.ts";
 import { cardsSummary } from "./cards-summary.ts";
+import { projectCards } from "./project-cards.ts";
 import { createWarnings, unknownCardFields } from "./card-fields.ts";
 import { hcSocketPath, type Config } from "./config.ts";
 import { Hc } from "./mux/hc.ts";
@@ -1295,8 +1296,12 @@ async function route(
     if (req.method === "GET") {
       const denied = ctx.guard("read");
       if (denied) return denied;
-      const v = new URL(req.url).searchParams.get("view");
+      const query = new URL(req.url).searchParams;
+      const v = query.get("view");
       if (v !== null && v !== "summary") return text("bad view", 400);
+      const repo = v && query.get("repo");
+      const done = v && query.get("done");
+      if (done && done !== "all") return text("bad done", 400);
       // Polled by every board screen: rebuilt only when the db, the panes or the copilot moved.
       const snap = engine.current();
       const busy = ctx.copilot.busy();
@@ -1304,12 +1309,13 @@ async function route(
       const identities = db.identities();
       const deps = [db.revision(), snap.agents, snap.shellPanes, [...busy].join(), [...gatesWaiting].join(), [...gatesRunning].join(), JSON.stringify(identities)];
       return json(
-        memoOn(db, `cards:${v}`, deps, () => {
+        memoOn(db, `cards:${v}:${done}:${repo}`, deps, () => {
           const all = cardViews(db, snap, { copilotBusy: busy }).map(withNext);
           // Unread comments per thread (card id or `repo:<path>`): the tile's, the « Discussion » tab's and the nav's badge.
           const unread = unreadCounts(db.unreadComments(), (repo) => ({ me: db.peerIdentity(repo) ?? null, names: identities[repo]?.names ?? {} }));
           if (v === null) return { cards: all, identities, unread };
           // The list screens' view (audit perf #4): no spec, few finished cards, counts over all of them.
+          if (repo || done) return { ...projectCards(db, all, repo, done === "all"), identities, unread };
           const open = new Set(db.listPhases().filter((p) => p.closedAt == null).map((p) => p.id));
           return { ...cardsSummary(all, open), identities, unread };
         }),

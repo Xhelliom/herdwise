@@ -5410,6 +5410,32 @@ describe("GET /api/cards?view=summary", () => {
 
     expect((await get("?view=bogus"))!.status).toBe(400);
   });
+
+  it("repo= is one project's cards without its validated phases' steps, done=all brings them back", async () => {
+    const store = db();
+    const phase = store.createPhase({ repoPath: "/r", name: "shipped" });
+    store.createCard({ title: "old", spec: "x", status: "done", repoPath: "/r", phaseId: phase.id });
+    store.createCard({ title: "now", repoPath: "/r" });
+    store.createCard({ title: "other", repoPath: "/other" });
+    store.closePhase(phase.id, { moveOpenTo: null });
+    const get = async (q: string) => {
+      const r = (await handleBoardRoute("/api/cards", new Request(`http://x/api/cards${q}`), routeCtx(store)))!;
+      return r.status === 200 ? ((await r.json()) as { cards: { title: string; spec?: string }[]; counts: { doneByPhase: Record<string, number> }; repos: { repoPath: string }[] }) : r.status;
+    };
+    const titles = (r: Awaited<ReturnType<typeof get>>) => (typeof r === "number" ? r : r.cards.map((c) => c.title).sort());
+
+    const page = await get("?view=summary&repo=/r");
+    expect(titles(page)).toEqual(["now"]);
+    expect(page).toMatchObject({ counts: { doneByPhase: { [phase.id]: 1 } } });
+    // The header's project menu lists every repo, whichever one is open.
+    expect((page as { repos: { repoPath: string }[] }).repos.map((r) => r.repoPath).sort()).toEqual(["/other", "/r"]);
+
+    const all = await get("?view=summary&repo=/r&done=all");
+    expect(titles(all)).toEqual(["now", "old"]);
+    expect(JSON.stringify(all)).not.toContain('"spec"');
+    expect(titles(await get("?view=summary&done=all"))).toEqual(["now", "old", "other"]);
+    expect(await get("?view=summary&done=some")).toBe(400);
+  });
 });
 
 // ── who created a card, and who it is for (ADR 0048 §5) ──────────────────────

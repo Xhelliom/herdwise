@@ -237,7 +237,12 @@ export function RepoTitle({
   const listed = useListedRepos();
   const repos = useCardRepos();
   // Not every view loads the cards: read them once here (ETag-cached); the views that do keep it fresh.
-  useEffect(() => void fetchCardsSummary().catch(() => {}), []);
+  // Not on the project page once its own list named the repos: a second one would only weigh on its opening.
+  const known = pathname === "/board/project" && repos.length > 0;
+  useEffect(() => {
+    if (!known) void fetchCardsSummary().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
   const unread = useUnread();
   // The repos with cards, then the ones the operator added by hand — never every repo the bridge knows.
   const all = withListedRepos(repos, listed);
