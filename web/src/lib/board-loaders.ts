@@ -23,6 +23,7 @@ import {
   fetchLots,
   fetchOpenPrs,
   fetchPrDetail,
+  fetchProjectCards,
   boardErrorMessage,
   fetchOrchestrator,
   fetchPhases,
@@ -53,15 +54,26 @@ export interface BoardData {
   authError: boolean;
   /** What the journal knows of each card, keyed by card id — the tiles' milestone dots. Garnish: undefined when it can't be read. */
   facts?: Record<string, CardFacts>;
-  /** Set when `cards` is the summary view: the counts over every finished card, most of which it leaves out. */
+  /** Set when `cards` leaves finished cards out: the counts over every one of them. */
   counts?: CardCounts;
 }
 
-/** Last-good list per view, so a failed refresh never hands one screen the other view's cards. */
-const lastBoard: { full?: BoardData; summary?: BoardData } = {};
+/** Which list a screen reads: its URL-like `key` keeps one last-good list each. */
+interface CardRead {
+  key: string;
+  read: (signal?: AbortSignal) => Promise<{ cards: CardView[]; counts?: CardCounts }>;
+}
+const FULL: CardRead = { key: "full", read: fetchCards };
+const SUMMARY: CardRead = { key: "summary", read: fetchCardsSummary };
+/** One repo's project page, every repo's without one. Filtered by person, the validated phases count only theirs: all the cards then. */
+const projectRead = (repo: string | null, who: boolean): CardRead => {
+  const all = who || !repo;
+  // No `counts` over a whole list: they are what tells the page some steps are left out.
+  return { key: `project:${repo}:${all}`, read: (signal) => fetchProjectCards(repo, all, signal).then((r) => (all ? { cards: r.cards } : r)) };
+};
 
-/** The full list, with facts — what the project page reads (the spec of an unfolded step, the closed phases' steps). */
-export const boardLoader = ({ request }: { request?: Request } = {}) => loadBoard(request, true, false);
+/** Last-good list per view, so a failed refresh never hands one screen the other view's cards. */
+const lastBoard = new Map<string, BoardData>();
 
 export interface HomeBoardData {
   /** A promise only on a cold start: there the triage renders from the snapshot alone, the card blocks under a skeleton. */
@@ -76,8 +88,8 @@ export function homeLoader({ request }: { request?: Request } = {}): Promise<Hom
 }
 
 async function loadHome(request: Request | undefined): Promise<HomeBoardData> {
-  const board = loadBoard(request, false, true);
-  if (lastBoard.summary) return { board: await board };
+  const board = loadBoard(request, false, SUMMARY);
+  if (lastBoard.has(SUMMARY.key)) return { board: await board };
   // No last-good list to fall back on: an error is the block's to show, not zeros dressed as figures.
   const first = board.then((b) => (b.error ? Promise.reject(new Error("cards unavailable")) : b));
   first.catch(() => {}); // <Await> renders the rejection; this only keeps it from being reported as unhandled
@@ -85,21 +97,20 @@ async function loadHome(request: Request | undefined): Promise<HomeBoardData> {
 }
 
 /** `factsRepo` narrows the facts to one repo's cards — the project page shows no other (audit perf #6). */
-async function loadBoard(request: Request | undefined, withFacts: boolean, summary: boolean, factsRepo?: string): Promise<BoardData> {
-  const view = summary ? "summary" : "full";
+async function loadBoard(request: Request | undefined, withFacts: boolean, { key, read }: CardRead, factsRepo?: string): Promise<BoardData> {
   try {
     const [{ cards, counts }, facts] = await Promise.all([
-      summary ? fetchCardsSummary(request?.signal) : fetchCards(request?.signal).then((r) => ({ ...r, counts: undefined })),
+      read(request?.signal),
       withFacts
         ? fetchFacts(factsRepo, request?.signal).then((r) => Object.fromEntries(r.facts.map((f) => [f.cardId, f])), () => undefined)
         : undefined,
     ]);
     const data = { cards, error: false, authError: false, facts, counts };
-    lastBoard[view] = data;
+    lastBoard.set(key, data);
     return data;
   } catch (e) {
     if (isSuperseded(e, request)) throw e;
-    const last = lastBoard[view];
+    const last = lastBoard.get(key);
     return { cards: last?.cards ?? [], counts: last?.counts, error: true, authError: isAuthError(e) };
   }
 }
@@ -189,7 +200,7 @@ async function loadBoardRoute(request: Request | undefined): Promise<BoardRouteD
   const repo = params?.get("repo") ?? loadRepoScope();
   const summary = !FULL_LIST_PARAMS.some((k) => params?.has(k));
   const [base, phases, templates] = await Promise.all([
-    loadBoard(request, true, summary),
+    loadBoard(request, true, summary ? SUMMARY : FULL),
     repo ? fetchPhases(repo, request?.signal).then((r) => r.phases, () => []) : [],
     repo ? fetchTemplates(request?.signal).catch(() => null) : undefined,
   ]);
@@ -264,7 +275,8 @@ export function projectLoader({ request }: { request?: Request } = {}): Promise<
 
 async function loadProject(request: Request | undefined): Promise<ProjectData> {
   const repo = (request ? new URL(request.url).searchParams.get("repo") : null) ?? loadRepoScope();
-  if (!repo) return { ...(await boardLoader({ request })), phases: [], lots: [], roadmap: null };
+  const who = !!request && new URL(request.url).searchParams.has("who");
+  if (!repo) return { ...(await loadBoard(request, true, projectRead(null, who))), phases: [], lots: [], roadmap: null };
   const signal = request?.signal;
   // The repo is in the URL: its layer starts with the cards, and what hangs on the orchestrator (its history, its
   // memory, the roadmap) starts together once its state is known — one round of waiting each (audit perf #5).
@@ -279,7 +291,7 @@ async function loadProject(request: Request | undefined): Promise<ProjectData> {
   // Read once per visit, hidden repos included. null = the list is not loaded: never call the repo unknown on that.
   const knownRepos = settledRead("repos", repo, () => fetchRepos({ all: true }, signal).then((r) => r.repos.map((x) => x.path)));
   const [base, phases, lots, orch, templates, flows, known] = await Promise.all([
-    loadBoard(request, true, false, repo),
+    loadBoard(request, true, projectRead(repo, who), repo),
     fetchPhases(repo, signal).then((r) => r.phases, () => []),
     fetchLots(repo, signal).then((r) => r.runs, () => []),
     orchestratorLayer,

@@ -529,6 +529,52 @@ describe("ProjectRoute", () => {
       expect(screen.getByText("shipped")).toBeInTheDocument();
     });
 
+    it("opens without the validated phases' steps: counted at once, read when unfolded, with a wait and an error to retry", async () => {
+      let answer!: (r: Response) => void;
+      const urls: string[] = [];
+      server.use(
+        http.get("*/api/cards", ({ request }) => {
+          const q = new URL(request.url).search;
+          if (!q.includes("done=all")) return HttpResponse.json({ cards: [], counts: {} }); // the header's own read
+          urls.push(q);
+          return new Promise<Response>((r) => (answer = r));
+        }),
+      );
+      mount([card({ id: "now", phaseId: "p2", status: "ready" })], {
+        phases: [closed("v1", 0, Date.UTC(2026, 0, 5)), phase("p2", 1)],
+        counts: { delivered: 0, doneByRepo: {}, doneByPhase: { v1: 2 } },
+        facts: { old1: { cardId: "old1", title: "Old one", deliverables: [{ name: "r.md", size: 1, ts: 1 }] } } as unknown as ProjectData["facts"],
+      });
+      expect((await screen.findAllByText(/1 validated phase, 2 steps delivered\./)).length).toBeGreaterThan(0);
+      // A deliverable of a step left out is still listed.
+      await userEvent.click(within(screen.getByRole("region", { name: "To tidy" })).getByRole("button", { name: "See" }));
+      expect(screen.getAllByRole("link", { name: "on Old one" }).length).toBeGreaterThan(0);
+
+      await userEvent.click(screen.getAllByRole("button", { name: "History" })[0]!);
+      const row = screen.getByRole("button", { name: /^v1.*2 steps/ });
+      expect(urls).toEqual([]);
+      await userEvent.click(row);
+      expect(await screen.findByText("Loading…")).toHaveAttribute("role", "status");
+      await waitFor(() => expect(urls).toEqual(["?view=summary&repo=%2Fr%2Fapp&done=all"]));
+      answer(new HttpResponse("down", { status: 500 }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Can't read the steps");
+      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(urls).toHaveLength(2));
+      answer(
+        HttpResponse.json({
+          cards: [
+            card({ id: "box", title: "Box", phaseId: "v1", status: "done" }),
+            card({ id: "old2", title: "Old two", phaseId: "v1", status: "done", position: 2 }),
+            card({ id: "old1", title: "Old one", phaseId: "v1", status: "done", position: 1, parentId: "box" }),
+            card({ id: "late", title: "Late", phaseId: "v1" }),
+          ],
+          counts: {},
+        }),
+      );
+      expect(await screen.findByText("Old two")).toBeInTheDocument();
+      expect(within(row.closest("li")!).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Old one", "Old two"]);
+    });
+
     it("deletes an EMPTY phase after a second tap, from its « ⋯ », and offers it on no other phase", async () => {
       let deleted = 0;
       server.use(

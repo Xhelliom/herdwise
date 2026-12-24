@@ -495,6 +495,7 @@ export const project = defineMessages({
     en: { one: "{count} step · validated {date}", other: "{count} steps · validated {date}" },
     fr: { one: "{count} étape · validée le {date}", other: "{count} étapes · validée le {date}" },
   },
+  "project.closed.stepsError": { en: "Can't read the steps: {reason}", fr: "Impossible de lire les étapes : {reason}" },
   "project.closed.reopen": { en: "Reopen", fr: "Rouvrir" },
   "project.closed.reopened": { en: "Phase “{name}” reopened.", fr: "Phase « {name} » rouverte." },
   "project.sum.delivered": {

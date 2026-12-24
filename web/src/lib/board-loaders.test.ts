@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { boardLoader, boardRouteLoader, forgetProjectSettled, homeLoader, orchestratorConversation, projectLoader, roadmapLoader } from "./board-loaders";
+import { boardRouteLoader, forgetProjectSettled, homeLoader, orchestratorConversation, projectLoader, roadmapLoader } from "./board-loaders";
 import type { OrchestratorState } from "./board";
 
 // The home screen never reads the facts, and they are the heaviest thing on its poll: its loader must not ask.
@@ -34,7 +34,7 @@ describe("home vs board loader", () => {
 
   it("the board loader still requests the facts and returns them by card id", async () => {
     const urls = stubFetch();
-    const data = await boardLoader();
+    const data = await boardRouteLoader();
     expect(urls.some((u) => u.includes("/api/project/facts"))).toBe(true);
     expect(data.facts?.c1).toBeDefined();
   });
@@ -157,7 +157,7 @@ describe("project loader, poll tick", () => {
 // Audit perf #4: the list screens read the summary view; the full list only where a screen needs what it leaves out.
 describe("which view of the cards", () => {
   const cardsUrl = (urls: string[]) => urls.find((u) => u.startsWith("/api/cards"));
-  it("home and an unfiltered Board read the summary; a filtered Board and the project page the full list", async () => {
+  it("home and an unfiltered Board read the summary; a filtered Board the full list; the project page its repo's cards", async () => {
     let urls = stubFetch();
     await (await homeLoader()).board;
     expect(cardsUrl(urls)).toBe("/api/cards?view=summary");
@@ -171,9 +171,16 @@ describe("which view of the cards", () => {
     }
     urls = stubFetch();
     await projectLoader({ request: new Request("http://x/project?repo=/r") });
-    expect(cardsUrl(urls)).toBe("/api/cards");
+    expect(cardsUrl(urls)).toBe("/api/cards?view=summary&repo=%2Fr");
     // Audit perf #6: the project page reads its own repo's facts, not the whole herd's.
     expect(urls.find((u) => u.startsWith("/api/project/facts"))).toBe("/api/project/facts?repo=%2Fr");
+    // By person, or with no repo, the page counts over every finished card.
+    for (const [q, want] of [["repo=/r&who=me", "&repo=%2Fr&done=all"], ["", "&done=all"]]) {
+      urls = stubFetch();
+      const data = await projectLoader({ request: new Request(`http://x/project?${q}`) });
+      expect(cardsUrl(urls)).toBe(`/api/cards?view=summary${want}`);
+      expect(data.counts).toBeUndefined();
+    }
   });
 });
 

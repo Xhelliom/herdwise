@@ -665,14 +665,28 @@ const SUMMARY_BLANK = {
  * keep one card type; ponytail: they are not the card's — read the detail (`fetchCard`) for those.
  */
 export async function fetchCardsSummary(signal?: AbortSignal): Promise<{ cards: CardView[]; counts: CardCounts }> {
+  return readSummary("/api/cards?view=summary", signal);
+}
+
+/**
+ * The project page's cards: `repo`'s without its validated phases' steps, which `counts.doneByPhase` counts.
+ * `all` brings those too — for one unfolded, or a filter by person. No repo: every card, always all.
+ */
+export function fetchProjectCards(repo: string | null, all: boolean, signal?: AbortSignal): Promise<{ cards: CardView[]; counts: CardCounts }> {
+  return readSummary(`/api/cards?view=summary${repo ? `&repo=${encodeURIComponent(repo)}` : ""}${all || !repo ? "&done=all" : ""}`, signal);
+}
+
+async function readSummary(url: string, signal?: AbortSignal): Promise<{ cards: CardView[]; counts: CardCounts }> {
   const r = await conditionalGet<{
     cards: (Pick<CardView, "id" | "title" | "status" | "updatedAt"> & Partial<CardView>)[];
     counts: CardCounts;
+    /** On one repo's cards only: every repo, for the header's menu. */
+    repos?: Pick<CardView, "repoPath" | "updatedAt">[];
     identities?: Record<string, RepoIdentities>;
     unread?: Record<string, number>;
-  }>("/api/cards?view=summary", signal);
+  }>(url, signal);
   const cards = r.cards.map((c) => ({ ...SUMMARY_BLANK, ...c, spec: null, acceptance: [], rawInput: null }));
-  publishCardRepos(reposOf(cards)); // the summary keeps cards of every repo (bridge/cards-summary.ts)
+  publishCardRepos(reposOf(r.repos ?? cards)); // the plain summary keeps cards of every repo (bridge/cards-summary.ts)
   publishIdentities(r.identities);
   publishUnread(r.unread);
   return { cards, counts: r.counts };

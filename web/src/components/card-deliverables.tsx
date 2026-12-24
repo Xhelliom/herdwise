@@ -152,7 +152,7 @@ export interface RecentDeliverable {
 }
 
 /** The project's deliverables, newest first, each with the card it was published on. Pure. */
-export function recentDeliverables(cards: CardView[], facts: Record<string, CardFacts> | undefined, limit = 12): RecentDeliverable[] {
+export function recentDeliverables(cards: readonly Pick<CardView, "id" | "title">[], facts: Record<string, CardFacts> | undefined, limit = 12): RecentDeliverable[] {
   return cards
     .flatMap((c) => (facts?.[c.id]?.deliverables ?? []).map((d) => ({ cardId: c.id, cardTitle: c.title, ...d })))
     .sort((a, b) => b.ts - a.ts)

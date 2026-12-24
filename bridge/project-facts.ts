@@ -181,7 +181,8 @@ function buildFacts(ctx: BoardContext, repo: string | null): { facts: unknown[] 
       const f = foldFacts(c.id, withMilestones(ctx.db.listEvents(c.id, JOURNAL_LIMIT), ctx.db.listMilestoneEvents(c.id)));
       const lot = c.runId ? lotOf(c.runId) : null;
       const wait = awaiting(c);
-      return { ...f, ...(lot ? { lot } : {}), ...(wait ? { awaiting: wait } : {}) };
+      // Its deliverables are listed by card, and the project page's own list leaves some finished cards out.
+      return { ...f, ...(f.deliverables.length ? { title: c.title } : {}), ...(lot ? { lot } : {}), ...(wait ? { awaiting: wait } : {}) };
     });
   return { facts };
 }
