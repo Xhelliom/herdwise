@@ -12,7 +12,7 @@ import type { TranscriptEntry } from "./types";
 import { fetchFacts, type CardFacts } from "./project-facts";
 import { fetchFlows, type Flow } from "./flows";
 import { fetchTemplates, type TemplatesData } from "./templates";
-import { projectOf } from "./project";
+import { phaseProgress } from "./board-groups";
 import {
   loadRepoScope,
   fetchCard,
@@ -298,15 +298,19 @@ export async function roadmapLoader({ request }: { request?: Request } = {}): Pr
   if (!repo) return { repo: null, roadmap: null, phases: [] };
   const signal = request?.signal;
   // The objective and the cards are garnish: either failing leaves the roadmap readable.
-  const [roadmap, phases, goal, cards] = await Promise.all([
+  const [roadmap, phases, goal, { cards, counts }] = await Promise.all([
     fetchRoadmap(repo, signal).then((r) => r.roadmap),
     fetchPhases(repo, signal).then((r) => r.phases, () => []),
     fetchGoals(repo, signal).then((r) => r.goals.find((g) => OPEN_GOAL.has(g.status)) ?? null, () => null),
-    fetchCards(signal).then((r) => r.cards, () => [] as CardView[]),
+    fetchCardsSummary(signal).catch(() => ({ cards: [] as CardView[], counts: undefined })),
   ]);
-  const view = projectOf(cards.filter((c) => c.repoPath === repo), phases);
+  const steps = phaseProgress(cards.filter((c) => c.repoPath === repo), phases, counts?.doneByPhase);
+  // A validated phase counts what it delivered: a step filed there afterwards is not part of it (project.ts).
   const progress = Object.fromEntries(
-    [...view.phases, ...view.closed].filter((p) => p.phase).map((p) => [p.phase!.id, { done: p.done, total: p.steps.length }]),
+    phases.map((p) => {
+      const { done, total } = steps.get(p.id)!;
+      return [p.id, { done, total: p.closedAt == null ? total : done }];
+    }),
   );
   return { repo, roadmap, phases, goal, progress };
 }

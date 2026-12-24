@@ -80,10 +80,12 @@ curl -s http://127.0.0.1:8788/api/cards | jq -r '.cards[] | "\(.status)\t\(.titl
 `/api/cards?view=summary` is the same list, lighter: no `spec`, `acceptance` or `rawInput` (a
 `specLine` — the spec's first line — and an `acceptanceCount` stand in), and of the `done` cards only
 the 5 newest per repo plus those still tied to open work (an open phase, the parent or `dependsOn` of
-an unfinished card). `counts` covers every done card: `delivered` (last 7 days), `doneByRepo`,
+an unfinished card). A `done` card there carries only `id`, `title`, `status`, `repoPath`, `phaseId`,
+`parentId`, `position`, `createdAt`, `updatedAt`, `tag`, `origin`, `category`, `createdBy`, `assignee`,
+`claim` and `runtime`, a null one left out. `counts` covers every done card: `delivered` (last 7 days), `doneByRepo`,
 `doneByPhase`. Read one card's spec with `/api/cards/<id>`.
 
-Every card, in both views and in `/api/cards/<id>`, carries `statusSince` (epoch ms): since when it is
+Every card (but a `done` one of the summary), in both views and in `/api/cards/<id>`, carries `statusSince` (epoch ms): since when it is
 in its current status — its last status change, else its creation. Derived from the journal, read-only.
 
 What the bridge spends its CPU on, since it started — per route (method + path, ids as `:id`):

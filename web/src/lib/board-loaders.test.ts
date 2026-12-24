@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { boardLoader, boardRouteLoader, forgetProjectSettled, homeLoader, projectLoader } from "./board-loaders";
+import { boardLoader, boardRouteLoader, forgetProjectSettled, homeLoader, projectLoader, roadmapLoader } from "./board-loaders";
 
 // The home screen never reads the facts, and they are the heaviest thing on its poll: its loader must not ask.
 function stubFetch() {
@@ -173,5 +173,40 @@ describe("which view of the cards", () => {
     expect(cardsUrl(urls)).toBe("/api/cards");
     // Audit perf #6: the project page reads its own repo's facts, not the whole herd's.
     expect(urls.find((u) => u.startsWith("/api/project/facts"))).toBe("/api/project/facts?repo=%2Fr");
+  });
+});
+
+describe("roadmap loader", () => {
+  it("counts each phase's steps from the summary, never the full list", async () => {
+    const urls: string[] = [];
+    const card = (id: string, extra: object) => ({ id, title: id, repoPath: "/r", position: 0, createdAt: 0, updatedAt: 0, ...extra });
+    const bodies: Record<string, unknown> = {
+      "/api/roadmap": { roadmap: null },
+      "/api/phases": { phases: [{ id: "open", name: "o", goal: "", position: 0, closedAt: null }, { id: "shut", name: "s", goal: "", position: 1, closedAt: 5 }, { id: "bare", name: "b", goal: "", position: 2, closedAt: null }] },
+      "/api/goals": { goals: [] },
+      // One finished step of each is listed, the other two of "open" only counted; "box" is a container, not a step.
+      "/api/cards": {
+        cards: [card("d", { status: "done", phaseId: "open" }), card("w", { status: "working", phaseId: "open" }), card("late", { status: "ready", phaseId: "shut" }), card("box", { status: "backlog", phaseId: "open" }), card("kid", { status: "ready", phaseId: "open", parentId: "box" })],
+        counts: { delivered: 0, doneByRepo: {}, doneByPhase: { open: 3, shut: 4 } },
+      },
+    };
+    vi.stubGlobal("fetch", (url: string) => {
+      urls.push(url);
+      return Promise.resolve(new Response(JSON.stringify(bodies[url.split("?")[0]!]), { status: 200 }));
+    });
+    const { progress } = await roadmapLoader({ request: new Request("http://x/board/roadmap?repo=/r") });
+    expect(urls.filter((u) => u.startsWith("/api/cards"))).toEqual(["/api/cards?view=summary"]);
+    // A validated phase counts what it delivered: a step filed there afterwards is not part of it.
+    expect(progress).toEqual({ open: { done: 3, total: 5 }, shut: { done: 4, total: 4 }, bare: { done: 0, total: 0 } });
+  });
+});
+
+describe("the summary's finished cards", () => {
+  it("come back with every field a full card has, so no screen reads an undefined", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(JSON.stringify({ cards: [{ id: "d", title: "d", status: "done", updatedAt: 1 }], counts: { delivered: 1, doneByRepo: {}, doneByPhase: {} } }), { status: 200 })),
+    );
+    const { cards } = await (await homeLoader()).board;
+    expect(cards[0]).toMatchObject({ origin: null, phaseId: null, parentId: null, repoPath: null, tag: null, runtime: null, session: null, assignee: null, claim: null, acceptance: [], copilotBusy: false });
   });
 });

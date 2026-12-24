@@ -45,4 +45,11 @@ describe("cardsSummary", () => {
     expect(kept).toHaveLength(8);
     expect(counts.delivered).toBe(8);
   });
+
+  it("a finished card carries only what a list shows of it; an unfinished one keeps the rest", () => {
+    const extra = { spec: "# Goal", acceptance: ["a"], branch: "b", capability: "c", manualChecks: [{ id: "s1", text: "t" }], checkVerdicts: {}, session: { id: "s" }, sessionCount: 2, tag: "ui", assignee: "a@x", claim: null } as unknown as Partial<CardView>;
+    const [done, live] = cardsSummary([card("d", extra), card("l", { ...extra, status: "ready" })], new Set(), NOW).cards;
+    expect(done).toEqual({ id: "d", title: "d", status: "done", repoPath: "/r", updatedAt: NOW - 1000, tag: "ui", assignee: "a@x" } as never);
+    expect(live).toMatchObject({ specLine: "Goal", acceptanceCount: 1, branch: "b", sessionCount: 2, claim: null });
+  });
 });
