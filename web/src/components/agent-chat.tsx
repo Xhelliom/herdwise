@@ -89,6 +89,8 @@ interface AgentChatProps {
   requestedLines?: number;
   /** The pane's `revision` for `text` — the race guard checks a tapped menu against this. */
   revision?: number;
+  /** This terminal has stopped answering for a while: `text` is its last known screen (loaders.ts). */
+  unread?: boolean;
   /** Per-device auth from the snapshot; an unauthorised device drops the composer to read-only. */
   device?: DeviceAuth;
   // Global connection state — fed straight to the shared AppHeader, which drives the header Collie
@@ -128,6 +130,7 @@ export function AgentChat({
   text,
   requestedLines = 0,
   revision = 0,
+  unread = false,
   device,
   bridge = "connected",
   error = false,
@@ -813,6 +816,9 @@ export function AgentChat({
           style={{ marginTop: -float.height }}
         >
           <div className="bg-background empty:hidden">
+          {unread && !connecting && (
+            <p role="status" className="px-4 pt-1 text-center text-xs text-muted-foreground">{tr("pane.unread")}</p>
+          )}
           {/* Right above the reply box, at every breakpoint: the reply is what would reload the cache. */}
           {cardId && agent?.handoffReady && <ResumeOffer cardId={cardId} />}
           {orchestrator && !reading && <LastTurnButtons paneId={paneId} session={session} poll={revalidator.state} />}

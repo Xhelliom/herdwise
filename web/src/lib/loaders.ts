@@ -25,6 +25,7 @@ import {
 } from "@/lib/api";
 import { isLostLatched } from "@/lib/connection-health";
 import { navCached, urlKey } from "@/lib/nav-cache";
+import { readPaneInTime } from "@/lib/pane-wait";
 import { fetchHerd, type MachineEngine, type PeerHerdView } from "@/lib/peers";
 import { SESSION_PARAM, normalizeSession } from "@/lib/session";
 import type {
@@ -121,6 +122,8 @@ export interface PaneData {
    * reconnecting banner the way `error` does.
    */
   gone?: boolean;
+  /** This one terminal has not been read for UNREAD_NOTE_MS while the bridge answers: `text` is its last known screen. */
+  unread?: boolean;
 }
 
 // Keep-previous-data cache is now PER-SESSION: switching sessions must not show the other session's
@@ -350,6 +353,19 @@ function stalePane(
   };
 }
 
+/** How long a terminal may go unread before the screen says so. */
+const UNREAD_NOTE_MS = 10_000;
+/** Since when each pane on screen has gone unread. */
+const unreadSince = new Map<string, number>();
+
+/** The bridge answers, this terminal does not: its last content, and no connection error. */
+function unreadPane(paneId: string, session: string | undefined, lines: number): PaneData {
+  const key = paneKey(paneId, session);
+  const since = unreadSince.get(key) ?? Date.now();
+  unreadSince.set(key, since);
+  return { ...stalePane(paneId, session, lines), error: false, unread: Date.now() - since >= UNREAD_NOTE_MS };
+}
+
 export async function paneLoader({
   params,
   request,
@@ -374,10 +390,11 @@ export async function paneLoader({
   // empty degraded pane if never visited) INSTANTLY — never a 10s hang on a fetch that can't land.
   if (isNavigation && isLostLatched()) return stalePane(paneId, session, lines);
 
-  return navCached(urlKey(request), () => loadPane(paneId, session, lines, request));
+  if (isNavigation) unreadSince.delete(paneKey(paneId, session));
+  return navCached(urlKey(request), () => loadPane(paneId, session, lines, isNavigation, request));
 }
 
-async function loadPane(paneId: string, session: string | undefined, lines: number, request?: Request): Promise<PaneData> {
+async function loadPane(paneId: string, session: string | undefined, lines: number, isNavigation: boolean, request?: Request): Promise<PaneData> {
   const key = paneKey(paneId, session);
   try {
     // On a 304 fetchPane returns the cached body, so `read.text` is populated either way; the
@@ -386,16 +403,15 @@ async function loadPane(paneId: string, session: string | undefined, lines: numb
     // Raw terminal reads the UN-wrapped source: no grammar runs in that mode, so nothing depends on
     // the terminal's column cuts, and the mirror wraps once — at the phone's width. Read per run, so
     // flipping the toggle takes effect on the next poll (AgentChat forces one immediately).
-    const read: PaneReadResponse = await fetchPane(
-      paneId,
-      lines,
-      session,
-      request?.signal,
-      rawTerminalPref(),
-      true,
-    );
+    const raw = rawTerminalPref();
+    const read: PaneReadResponse | null = isNavigation
+      ? await fetchPane(paneId, lines, session, request?.signal, raw, true)
+      : // No signal: the read may outlive this poll, for the next one.
+        await readPaneInTime(`${key}\u0000${lines}${raw ? "r" : ""}`, () => fetchPane(paneId, lines, session, undefined, raw, true));
+    if (!read) return unreadPane(paneId, session, lines);
     const text = read.text || lastPaneText.get(key) || "";
     rememberPaneText(key, text);
+    unreadSince.delete(key);
     rememberAuthError(session, false);
     return {
       paneId,
@@ -413,6 +429,9 @@ async function loadPane(paneId: string, session: string | undefined, lines: numb
     // 404 = this pane is gone for good. Distinguished from a failure because the difference is what
     // the user is told: "we're reconnecting" (wrong, and it never resolves) vs "this pane closed".
     if (isApiErrorStatus(e, 404)) return stalePane(paneId, session, lines, true);
+    // 502 = the bridge answered, and this terminal's read failed. A bridge that is down behind a proxy
+    // answers 502 too, but to the snapshot as well: the root loader raises that one.
+    if (isApiErrorStatus(e, 502)) return unreadPane(paneId, session, lines);
     // Genuine network / server failure: show stale text flagged as degraded.
     return stalePane(paneId, session, lines);
   }

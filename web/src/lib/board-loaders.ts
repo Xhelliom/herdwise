@@ -8,6 +8,7 @@
 
 import { fetchHistory, fetchPane, isApiErrorStatus, isSuperseded } from "./api";
 import { navCached, urlKey } from "./nav-cache";
+import { readPaneInTime } from "./pane-wait";
 import type { TranscriptEntry } from "./types";
 import { fetchFacts, type CardFacts } from "./project-facts";
 import { fetchFlows, type Flow } from "./flows";
@@ -218,6 +219,19 @@ async function settledRead<T>(name: string, key: string, load: () => Promise<T>)
   }
 }
 
+/** The orchestrator's last screen, kept while its terminal does not answer. */
+let lastScreen: { paneId: string; screen: { text: string; revision: number } } | null = null;
+
+async function orchestratorPane(paneId: string): Promise<{ text: string; revision: number } | null> {
+  try {
+    const r = await readPaneInTime(paneId, () => fetchPane(paneId));
+    if (r) lastScreen = { paneId, screen: { text: r.text, revision: r.revision } };
+  } catch (e) {
+    if (!isApiErrorStatus(e, 502)) return null;
+  }
+  return lastScreen?.paneId === paneId ? lastScreen.screen : null;
+}
+
 /** The board's cards plus one repo's project layer. A failed project fetch degrades to "none", not an error page. */
 /** The orchestrator's conversation, live pane and memory once its state is known — the Project loader's, and the
  *  header icon's sheet on every other view. */
@@ -230,10 +244,7 @@ export async function orchestratorConversation(repo: string, orchestrator: Orche
       () => null,
     ),
     // The live pane, for the dialog it may be holding on (the transcript never shows one).
-    fetchPane(orchestrator.paneId, undefined, undefined, signal).then(
-      (r) => ({ text: r.text, revision: r.revision }),
-      () => null,
-    ),
+    orchestratorPane(orchestrator.paneId),
     settledRead("memory", `${repo}:${orchestrator.memoryUpdatedAt}`, () =>
       fetchOrchestratorMemory(repo, signal).then((r) => r.memory),
     ),

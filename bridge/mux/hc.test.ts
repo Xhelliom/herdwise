@@ -10,7 +10,9 @@ import type { DialHandlers, SockHandle } from "../dial.ts";
 import { MuxUnsupported, type Mux } from "./mux.ts";
 import { appSpaceId, decodeHcLine, Hc, hcAgent, hcFrame, hcKey, readHcFrames, hcSnapshot, hcStatus, nameAppTabs, shellLine, type HcTerminal } from "./hc.ts";
 import { CALM_SETTINGS, launchAgent, promptAndConfirm } from "../cards.ts";
+import type { Config } from "../config.ts";
 import type { GitRunner } from "../git.ts";
+import { readPane } from "../server.ts";
 import { normalizePath } from "../paths.ts";
 
 const shell: HcTerminal = {
@@ -151,6 +153,68 @@ describe("Hc engine over an injected transport", () => {
     expect(await hc.readPane("t3", "recent", 200)).toEqual({ pane_id: "t3", text: "bonjour", truncated: true, revision: 0 });
     await hc.readPane("t3", "visible", 200);
     expect(written.map((w) => w.params.lines)).toEqual([200, 0]);
+  });
+
+  // The history above the screen can take seconds while the screen answers at once (measured, hc 0.1.23).
+  /** A core whose history reads answer only when the test says so; the screen always answers. */
+  function slowHistory() {
+    let screen = ["l3", "l4", "l5"];
+    const held: Array<() => void> = [];
+    const reads: number[] = [];
+    const dial = (h: DialHandlers): Promise<SockHandle> => {
+      const s: SockHandle = {
+        write(data) {
+          const { id, params } = JSON.parse(data as string) as { id: number; params: { lines: number } };
+          reads.push(params.lines);
+          const text = (params.lines ? ["l1", "l2", ...screen] : screen).join("\n");
+          const reply = () => h.data?.(s, new TextEncoder().encode(JSON.stringify({ jsonrpc: "2.0", id, result: { complete: true, text } }) + "\n"));
+          if (params.lines) held.push(reply);
+          else queueMicrotask(reply);
+        },
+        flush() {},
+        end() {},
+      };
+      queueMicrotask(() => h.open?.(s));
+      return Promise.resolve(s);
+    };
+    return { hc: new Hc("/unused", "auto", dial), reads, held, show: (l: string[]) => (screen = l) };
+  }
+
+  it("a history that does not answer: the pane route serves the screen alone, under a second, no 502", async () => {
+    const { hc } = slowHistory();
+    const t0 = performance.now();
+    const url = new URL("http://x/api/pane/t3?lines=600");
+    const res = await readPane(hc, { readLines: 200 } as Config, "t3", url, new Request(url));
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ text: "l3\nl4\nl5", truncated: true });
+  });
+
+  it("ten reads of a slow terminal start one history read, whatever their depth", async () => {
+    const { hc, reads } = slowHistory();
+    for (let i = 0; i < 10; i++) expect((await hc.readPane("t3", "recent", i % 2 ? 40 : 600)).text).toBe("l3\nl4\nl5");
+    expect(reads.filter((n) => n > 0)).toEqual([600]);
+    const { hc: hc2, reads: reads2 } = slowHistory();
+    await Promise.all(Array.from({ length: 10 }, (_, i) => hc2.readPane("t3", "recent", i % 2 ? 40 : 600)));
+    expect(reads2.filter((n) => n > 0)).toEqual([600]);
+  });
+
+  it("the late history serves the next slow reads, above the screen of now — never once the output has moved on", async () => {
+    const { hc, held, show } = slowHistory();
+    await hc.readPane("t3", "recent", 600);
+    held.shift()!();
+    await Bun.sleep(0);
+    expect((await hc.readPane("t3", "recent", 600)).text).toBe("l1\nl2\nl3\nl4\nl5");
+    show(["l6", "l7", "l8"]);
+    expect((await hc.readPane("t3", "recent", 600)).text).toBe("l6\nl7\nl8");
+  });
+
+  it("concurrent reads of a fast terminal each get the depth they asked for", async () => {
+    const { dial, written } = fakeDial((r) => [`{"id":$ID,"jsonrpc":"2.0","result":{"complete":true,"text":"${r.params.lines}"}}`]);
+    const hc = new Hc("/unused", "auto", dial);
+    const texts = await Promise.all([600, 200, 600].map((n) => hc.readPane("t3", "recent", n).then((r) => r.text)));
+    expect(texts).toEqual(["600", "200", "600"]);
+    expect(written.some((w) => w.params.lines === 0)).toBe(false);
   });
 
   it("rejects with hc's own error, and ping says false on it", async () => {

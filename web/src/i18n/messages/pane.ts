@@ -209,6 +209,7 @@ export const pane = defineMessages({
   "pane.secret.hide": { en: "Hide", fr: "Masquer" },
   "pane.secret.gone": { en: "Gone", fr: "Disparu" },
   "pane.secret.showLabel": { en: "Show the masked secret", fr: "Afficher le secret masqué" },
+  "pane.unread": { en: "This terminal is slow to answer: last known screen shown", fr: "Ce terminal tarde à répondre : dernier écran connu affiché" },
   "pane.noRecentOutput": { en: "(no recent output)", fr: "(aucune sortie récente)" },
   "pane.action.confirm": { en: "Confirm: {label}", fr: "Confirmer : {label}" },
   "pane.dialog.endsQuestions": { en: "— ends the questions", fr: "— met fin aux questions" },
