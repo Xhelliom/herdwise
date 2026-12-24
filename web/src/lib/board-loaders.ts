@@ -10,14 +10,13 @@ import { fetchHistory, fetchPane, isApiErrorStatus, isSuperseded } from "./api";
 import { navCached, urlKey } from "./nav-cache";
 import { readPaneInTime } from "./pane-wait";
 import type { TranscriptEntry } from "./types";
-import { fetchFacts, type CardFacts } from "./project-facts";
+import { fetchFacts, type CardFactsSummary } from "./project-facts";
 import { fetchFlows, type Flow } from "./flows";
 import { fetchTemplates, type TemplatesData } from "./templates";
 import { phaseProgress } from "./board-groups";
 import {
   loadRepoScope,
   fetchCard,
-  fetchCards,
   fetchCardsSummary,
   fetchGoals,
   fetchLots,
@@ -52,8 +51,8 @@ export interface BoardData {
   /** True when this render is the last-good card list after a failed refresh. */
   error: boolean;
   authError: boolean;
-  /** What the journal knows of each card, keyed by card id — the tiles' milestone dots. Garnish: undefined when it can't be read. */
-  facts?: Record<string, CardFacts>;
+  /** What the journal knows of each card, keyed by card id — the tiles' state. Garnish: undefined when it can't be read. */
+  facts?: Record<string, CardFactsSummary>;
   /** Set when `cards` leaves finished cards out: the counts over every one of them. */
   counts?: CardCounts;
 }
@@ -63,13 +62,14 @@ interface CardRead {
   key: string;
   read: (signal?: AbortSignal) => Promise<{ cards: CardView[]; counts?: CardCounts }>;
 }
-const FULL: CardRead = { key: "full", read: fetchCards };
 const SUMMARY: CardRead = { key: "summary", read: fetchCardsSummary };
+/** Every card of every repo, finished ones as light as the summary's: a filtered Board names other repos' cards too.
+ *  No `counts` over a whole list: they are what tells a screen some cards are left out. */
+const EVERY: CardRead = { key: "every", read: (signal) => fetchProjectCards(null, true, signal).then(({ cards }) => ({ cards })) };
 /** One repo's project page, every repo's without one. Filtered by person, the validated phases count only theirs: all the cards then. */
 const projectRead = (repo: string | null, who: boolean): CardRead => {
-  const all = who || !repo;
-  // No `counts` over a whole list: they are what tells the page some steps are left out.
-  return { key: `project:${repo}:${all}`, read: (signal) => fetchProjectCards(repo, all, signal).then((r) => (all ? { cards: r.cards } : r)) };
+  if (!repo) return EVERY;
+  return { key: `project:${repo}:${who}`, read: (signal) => fetchProjectCards(repo, who, signal).then((r) => (who ? { cards: r.cards } : r)) };
 };
 
 /** Last-good list per view, so a failed refresh never hands one screen the other view's cards. */
@@ -88,7 +88,7 @@ export function homeLoader({ request }: { request?: Request } = {}): Promise<Hom
 }
 
 async function loadHome(request: Request | undefined): Promise<HomeBoardData> {
-  const board = loadBoard(request, false, SUMMARY);
+  const board = loadBoard(request, null, SUMMARY);
   if (lastBoard.has(SUMMARY.key)) return { board: await board };
   // No last-good list to fall back on: an error is the block's to show, not zeros dressed as figures.
   const first = board.then((b) => (b.error ? Promise.reject(new Error("cards unavailable")) : b));
@@ -97,15 +97,15 @@ async function loadHome(request: Request | undefined): Promise<HomeBoardData> {
 }
 
 /** `factsRepo` narrows the facts to one repo's cards — the project page shows no other (audit perf #6). */
-async function loadBoard(request: Request | undefined, withFacts: boolean, { key, read }: CardRead, factsRepo?: string): Promise<BoardData> {
+async function loadBoard(request: Request | undefined, facts: "summary" | "tiles" | null, { key, read }: CardRead, factsRepo?: string): Promise<BoardData> {
   try {
-    const [{ cards, counts }, facts] = await Promise.all([
+    const [{ cards, counts }, known] = await Promise.all([
       read(request?.signal),
-      withFacts
-        ? fetchFacts(factsRepo, request?.signal).then((r) => Object.fromEntries(r.facts.map((f) => [f.cardId, f])), () => undefined)
+      facts
+        ? fetchFacts(facts, factsRepo, request?.signal).then((r) => Object.fromEntries(r.facts.map((f) => [f.cardId, f])), () => undefined)
         : undefined,
     ]);
-    const data = { cards, error: false, authError: false, facts, counts };
+    const data = { cards, error: false, authError: false, facts: known, counts };
     lastBoard.set(key, data);
     return data;
   } catch (e) {
@@ -177,7 +177,7 @@ export interface ProjectData extends BoardData {
   /** Its memory note, read-only in the panel. */
   orchestratorMemory?: OrchestratorMemory | null;
   /** What the journal knows of each card of the repo, keyed by card id (bridge/project-facts.ts). */
-  facts?: Record<string, CardFacts>;
+  facts?: Record<string, CardFactsSummary>;
   /** The agent templates, for the phase selector and the chips (ADR 0026). Null: none, or an older bridge. */
   templates?: TemplatesData | null;
   /** The flows (ADR 0032), for the phase's flow select. Null: none, or an older bridge. */
@@ -187,7 +187,7 @@ export interface ProjectData extends BoardData {
 export type BoardRouteData = BoardData & Pick<ProjectData, "phases" | "templates">;
 
 /** The Board's filters that need every finished card: a filtered Done column, or all of it unfolded (`?done=all`). */
-const FULL_LIST_PARAMS = ["tag", "origin", "phase", "done"];
+const EVERY_CARD_PARAMS = ["tag", "origin", "phase", "done"];
 
 /** The Board's own loader: cards, facts, phases, templates — what BoardRoute reads, nothing of the project page's (audit perf #2).
  *  The summary view unless a filter needs the finished cards it leaves out (audit perf #4). */
@@ -198,9 +198,9 @@ export function boardRouteLoader({ request }: { request?: Request } = {}): Promi
 async function loadBoardRoute(request: Request | undefined): Promise<BoardRouteData> {
   const params = request ? new URL(request.url).searchParams : null;
   const repo = params?.get("repo") ?? loadRepoScope();
-  const summary = !FULL_LIST_PARAMS.some((k) => params?.has(k));
+  const summary = !EVERY_CARD_PARAMS.some((k) => params?.has(k));
   const [base, phases, templates] = await Promise.all([
-    loadBoard(request, true, summary ? SUMMARY : FULL),
+    loadBoard(request, "tiles", summary ? SUMMARY : EVERY),
     repo ? fetchPhases(repo, request?.signal).then((r) => r.phases, () => []) : [],
     repo ? fetchTemplates(request?.signal).catch(() => null) : undefined,
   ]);
@@ -276,7 +276,7 @@ export function projectLoader({ request }: { request?: Request } = {}): Promise<
 async function loadProject(request: Request | undefined): Promise<ProjectData> {
   const repo = (request ? new URL(request.url).searchParams.get("repo") : null) ?? loadRepoScope();
   const who = !!request && new URL(request.url).searchParams.has("who");
-  if (!repo) return { ...(await loadBoard(request, true, projectRead(null, who))), phases: [], lots: [], roadmap: null };
+  if (!repo) return { ...(await loadBoard(request, "summary", projectRead(null, who))), phases: [], lots: [], roadmap: null };
   const signal = request?.signal;
   // The repo is in the URL: its layer starts with the cards, and what hangs on the orchestrator (its history, its
   // memory, the roadmap) starts together once its state is known — one round of waiting each (audit perf #5).
@@ -291,7 +291,7 @@ async function loadProject(request: Request | undefined): Promise<ProjectData> {
   // Read once per visit, hidden repos included. null = the list is not loaded: never call the repo unknown on that.
   const knownRepos = settledRead("repos", repo, () => fetchRepos({ all: true }, signal).then((r) => r.repos.map((x) => x.path)));
   const [base, phases, lots, orch, templates, flows, known] = await Promise.all([
-    loadBoard(request, true, projectRead(repo, who), repo),
+    loadBoard(request, "summary", projectRead(repo, who), repo),
     fetchPhases(repo, signal).then((r) => r.phases, () => []),
     fetchLots(repo, signal).then((r) => r.runs, () => []),
     orchestratorLayer,

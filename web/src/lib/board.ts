@@ -240,6 +240,10 @@ export interface CardDetail {
   duplicate: CardLink | null;
   /** The sub-tasks this card was split into. Non-empty makes it a container: not startable. */
   children: CardLink[];
+  /** The same sub-cards with what their list shows (no spec, criteria or raw input), archived ones left out. */
+  childCards?: Omit<CardView, "spec" | "acceptance" | "rawInput">[];
+  /** The cards those follow (`dependsOn`), named. */
+  childPredecessors?: CardLink[];
   sessions: CardSession[];
   reviews: Review[];
   events: BoardEvent[];
@@ -644,14 +648,6 @@ export function cardPrompt(cardId: string): string {
 // a mutation the next poll sends a stale If-None-Match, the server computes a different tag, and we
 // get the fresh body. A cache that self-corrects needs no cache-busting.
 
-export async function fetchCards(signal?: AbortSignal): Promise<{ cards: CardView[] }> {
-  const r = await conditionalGet<{ cards: CardView[]; identities?: Record<string, RepoIdentities>; unread?: Record<string, number> }>("/api/cards", signal);
-  publishCardRepos(reposOf(r.cards));
-  publishIdentities(r.identities);
-  publishUnread(r.unread);
-  return r;
-}
-
 /** What the summary leaves out of a finished card (bridge/cards-summary.ts), empty rather than undefined. */
 const SUMMARY_BLANK = {
   repoPath: null, baseRef: null, branch: null, workspaceId: null, agentKind: null, parentId: null, duplicateOf: null, dependsOn: null,
@@ -693,8 +689,9 @@ async function readSummary(url: string, signal?: AbortSignal): Promise<{ cards: 
 }
 
 export async function fetchCard(id: string, signal?: AbortSignal): Promise<CardDetail> {
-  const r = await conditionalGet<CardDetail & { identities?: Record<string, RepoIdentities> }>(`/api/cards/${encodeURIComponent(id)}`, signal);
+  const r = await conditionalGet<CardDetail & { identities?: Record<string, RepoIdentities>; unread?: Record<string, number> }>(`/api/cards/${encodeURIComponent(id)}`, signal);
   publishIdentities(r.identities);
+  publishUnread(r.unread);
   return r;
 }
 

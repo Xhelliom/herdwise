@@ -1291,6 +1291,9 @@ async function route(
     return v && withNext(v);
   };
 
+  const unreadOf = (identities: ReturnType<BoardDb["identities"]>) =>
+    unreadCounts(db.unreadComments(), (repo) => ({ me: db.peerIdentity(repo) ?? null, names: identities[repo]?.names ?? {} }));
+
   // ── collection ───────────────────────────────────────────────────────────
   if (!id) {
     if (req.method === "GET") {
@@ -1312,7 +1315,7 @@ async function route(
         memoOn(db, `cards:${v}:${done}:${repo}`, deps, () => {
           const all = cardViews(db, snap, { copilotBusy: busy }).map(withNext);
           // Unread comments per thread (card id or `repo:<path>`): the tile's, the « Discussion » tab's and the nav's badge.
-          const unread = unreadCounts(db.unreadComments(), (repo) => ({ me: db.peerIdentity(repo) ?? null, names: identities[repo]?.names ?? {} }));
+          const unread = unreadOf(identities);
           if (v === null) return { cards: all, identities, unread };
           // The list screens' view (audit perf #4): no spec, few finished cards, counts over all of them.
           if (repo || done) return { ...projectCards(db, all, repo, done === "all"), identities, unread };
@@ -1399,6 +1402,9 @@ async function route(
       const duplicate = detail.duplicateOf ? db.getCard(detail.duplicateOf) : null;
       const originCard = detail.originCardId ? db.getCard(detail.originCardId) : null;
       const run = detail.runId ? db.getRun(detail.runId) : null;
+      const children = db.listChildren(id);
+      const snap = engine.current();
+      const identities = db.identities();
       return json({
         card: detail,
         predecessor: predecessor ? linkSummary(predecessor) : null,
@@ -1410,7 +1416,19 @@ async function route(
         // produced it — this is the way back to it, and a dangling id resolves to null rather than
         // to a broken link.
         originCard: originCard ? linkSummary(originCard) : null,
-        children: db.listChildren(id).map(linkSummary),
+        children: children.map(linkSummary),
+        // The sub-cards' own list, so the screen never loads the board for it: each without its long text,
+        // and the cards they follow. Archived ones stay out, as on the board.
+        childCards: children.flatMap((c) => {
+          const v = c.status === "archived" ? null : cardView(db, snap, c.id, ctx.copilot.busy());
+          if (!v) return [];
+          const { spec: _s, acceptance: _a, rawInput: _r, ...row } = v;
+          return [row];
+        }),
+        childPredecessors: [...new Set(children.map((c) => c.dependsOn))].flatMap((dep) => {
+          const c = dep ? db.getCard(dep) : null;
+          return c && c.status !== "archived" ? [linkSummary(c)] : [];
+        }),
         sessions: db.listSessions(id),
         reviews: db.listReviews(id).map((r) => ({ ...r, todos: resolveReviewTodos(db, r.todos) })),
         events: db.listEvents(id).map(trimEvent),
@@ -1423,7 +1441,9 @@ async function route(
         // The open question the orchestrator asked the operator about this card (null: none).
         awaiting: detail.repoPath ? awaitingOn(db.getRoadmap(detail.repoPath)?.decisions, id) : null,
         // Same as the list's: a card opened directly must still know who « me » is (ADR 0048 §5).
-        identities: db.identities(),
+        identities,
+        // The nav's badge, on a card opened straight from a link: this is the only board read of that screen.
+        unread: unreadOf(identities),
       });
     }
     if (req.method === "PATCH" || req.method === "POST") {

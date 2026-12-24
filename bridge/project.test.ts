@@ -302,6 +302,34 @@ describe("GET /api/project/facts", () => {
   });
 });
 
+describe("GET /api/project/facts?view=summary|tiles", () => {
+  it("keeps what the Board and the project page show, and leaves out a card with none of it", async () => {
+    const db = new BoardDb(":memory:");
+    const a = db.createCard({ title: "a", repoPath: "/r", status: "done" });
+    db.createCard({ title: "bare", repoPath: "/r" });
+    db.recordRunEvent(a.id, "run.gate", { runId: "r1", command: "make", ok: true });
+    db.recordRunEvent(a.id, "run.decision", { runId: "r1", decision: "finished", reason: "long" });
+    db.recordEvent(a.id, "card.pr_opened", { url: "https://x/pull/1" });
+    db.recordEvent(a.id, "card.pr_merged", {});
+    db.recordEvent(a.id, "deliverable.published", { name: "shot.png", size: 3 });
+    const pr = { url: "https://x/pull/1", state: "merged" };
+    const one = (await call(db, "GET", "/api/project/facts?view=summary&repo=%2Fr")).body.facts;
+    expect(one).toEqual([{ cardId: a.id, pr, title: "a", deliverables: [{ name: "shot.png", size: 3, ts: expect.any(Number) }] }]);
+    // The project page with no repo lists every repo's deliverables; the Board's tiles show none.
+    expect((await call(db, "GET", "/api/project/facts?view=summary")).body.facts).toEqual(one);
+    expect((await call(db, "GET", "/api/project/facts?view=tiles")).body.facts).toEqual([{ cardId: a.id, pr }]);
+    expect((await call(db, "GET", "/api/project/facts?view=bogus")).status).toBe(400);
+  });
+  it("says the running lot and the open question", async () => {
+    const db = new BoardDb(":memory:");
+    const a = db.createCard({ title: "a", repoPath: "/r", status: "review" });
+    const run = db.createRun({ repoPath: "/r", cardIds: [a.id], foldInCap: 0, name: "Auth" });
+    await call(db, "POST", "/api/roadmap/decision", { repoPath: "/r", text: "Which?", status: "open", cardId: a.id });
+    const { facts } = (await call(db, "GET", "/api/project/facts?view=tiles")).body;
+    expect(facts).toMatchObject([{ cardId: a.id, lot: { id: run.id }, awaiting: { text: "Which?" } }]);
+  });
+});
+
 describe("GET /api/project/facts carries the lot that drives a card", () => {
   it("only while the lot is launched and not over", async () => {
     const db = new BoardDb(":memory:");

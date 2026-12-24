@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import type { Awaiting, CardView } from "./board";
 import type { DependencyInfo } from "./board-groups";
 import type { LotHold } from "./lot-hold";
-import { ago, type CardFacts } from "./project-facts";
+import { ago, type CardFactsSummary } from "./project-facts";
 import { ago as span } from "./agents-page";
 
 /**
@@ -32,7 +32,7 @@ export const doneThisWeek = (c: CardView, now = Date.now()): boolean => now - c.
 
 export function tileState(
   card: CardView,
-  o: { facts?: CardFacts; dependency?: DependencyInfo; lot?: LotHold | null; awaiting?: Awaiting },
+  o: { facts?: CardFactsSummary; dependency?: DependencyInfo; lot?: LotHold | null; awaiting?: Awaiting },
   now = Date.now(),
 ): TileState {
   const pr = o.facts?.pr?.state;

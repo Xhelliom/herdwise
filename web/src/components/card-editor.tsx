@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
 import { useHoldReload } from "@/lib/reload-guard";
 import { cn } from "@/lib/utils";
-import { fetchCardRemote, fetchCards, normalizeTag, tagsOf, type CardEnvironment, type CardInput, type CardView } from "@/lib/board";
+import { fetchCardRemote, fetchProjectCards, normalizeTag, tagsOf, type CardEnvironment, type CardInput, type CardView } from "@/lib/board";
 import { TagField } from "@/components/tag-field";
 import { AgentKindPicker } from "@/components/agent-kind-picker";
 import { EnvironmentPicker } from "@/components/card-environment";
@@ -47,7 +47,7 @@ export function CardEditor({
   const ids = useRepoIdentities(card.repoPath);
   const [parentId, setParentId] = useState<string | null>(card.parentId);
   const [dependsOn, setDependsOn] = useState<string | null>(card.dependsOn);
-  const [others, setOthers] = useState<CardView[]>([]);
+  const [others, setOthers] = useState<CardView[] | null>(null);
   const [saving, setSaving] = useState(false);
   // A session on a peer isn't in the card view (journal only): read once on open, like the card screen does.
   const [runningOnPeer, setRunningOnPeer] = useState(false);
@@ -78,12 +78,13 @@ export function CardEditor({
         })
         .catch(() => {});
     }
-    void fetchCards()
+    void fetchProjectCards(null, true)
       .then(({ cards }) => {
         if (!cancelled) setOthers(cards.filter((c) => c.id !== card.id));
       })
       .catch(() => {
         // No list, no picker — the rest of the editor still works.
+        if (!cancelled) setOthers((known) => known ?? []);
       });
     return () => {
       cancelled = true;
@@ -192,7 +193,7 @@ export function CardEditor({
         {/* The card itself leads the inventory: it is the most recently touched, and a tag only IT
             carries has to stay offered — otherwise editing anything else on the card would present
             its own tag as unknown. `others` rides the fetch the link pickers already do. */}
-        <TagField value={tag} onChange={setTag} tags={tagsOf([card, ...others])} />
+        <TagField value={tag} onChange={setTag} tags={tagsOf([card, ...(others ?? [])])} />
 
         {ids && (
           <label className="flex flex-col gap-1">
@@ -273,14 +274,16 @@ export function LinkPicker({
   label: string;
   hint: string;
   value: string | null;
-  cards: CardView[];
+  /** Null while they load. */
+  cards: CardView[] | null;
   onChange: (id: string | null) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const shown = q.trim() ? cards.filter((c) => c.title.toLowerCase().includes(q.trim().toLowerCase())) : cards;
-  const selected = cards.find((c) => c.id === value);
+  const all = cards ?? [];
+  const shown = q.trim() ? all.filter((c) => c.title.toLowerCase().includes(q.trim().toLowerCase())) : all;
+  const selected = all.find((c) => c.id === value);
 
   return (
     <div className="flex flex-col gap-1">
@@ -299,7 +302,7 @@ export function LinkPicker({
           /* A link this card has that isn't on the board (archived) still reads as set, not as
              nothing — silently showing "Nothing" would invite clearing it by accident. */
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            {value ? t("editor.missingCard") : t("editor.nothing")}
+            {value ? t(cards ? "editor.missingCard" : "common.loading") : t("editor.nothing")}
           </span>
         )}
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")} />
@@ -308,7 +311,7 @@ export function LinkPicker({
 
       {open && (
         <div className="flex max-h-44 flex-col gap-1 overflow-y-auto pt-1">
-          {cards.length > 8 && (
+          {all.length > 8 && (
             <input
               type="search"
               value={q}
@@ -320,6 +323,11 @@ export function LinkPicker({
           <PickerRow active={value === null} onClick={() => { onChange(null); setOpen(false); }}>
             <span className="text-muted-foreground">{t("editor.nothing")}</span>
           </PickerRow>
+          {!cards && (
+            <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+              {t("common.loading")}
+            </p>
+          )}
           {shown.map((c) => (
             <PickerRow
               key={c.id}

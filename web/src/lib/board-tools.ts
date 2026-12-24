@@ -134,8 +134,8 @@ export function createTools(api: BoardApi): BoardTool[] {
         const format = a.format === "steps" ? "steps" : "md";
         const [rm, ph, runs, cards, flows, repos] = await Promise.all([
           api("GET", `/api/roadmap${q({ repo, format })}`), api("GET", `/api/phases${q({ repo })}`), api("GET", `/api/runs${q({ repo })}`),
-          // Not view=summary: it drops most finished cards, and a phase's progress counts them.
-          api("GET", "/api/cards"), api("GET", "/api/flows"), api("GET", "/api/repos"),
+          // done=all: a phase's progress counts its finished cards, which the plain summary mostly drops.
+          api("GET", `/api/cards${q({ view: "summary", repo, done: "all" })}`), api("GET", "/api/flows"), api("GET", "/api/repos"),
         ]);
         const phases: Json[] = [...(ph.phases ?? [])].sort((x, y) => x.position - y.position);
         const wanted = a.phase ? phases.filter((p) => p.id === a.phase || String(p.name).toLowerCase() === String(a.phase).toLowerCase()) : phases.filter((p) => !p.closedAt);
@@ -180,8 +180,8 @@ export function createTools(api: BoardApi): BoardTool[] {
       run: async (a) => {
         let cards: Json[];
         if (a.cardId) cards = [(await api("GET", `/api/cards/${id(a.cardId)}`)).card ?? { id: a.cardId }];
-        // Not view=summary: it keeps only a few finished cards, and a deliverable outlives its card's merge.
-        else if (a.repoPath) cards = ((await api("GET", "/api/cards")).cards ?? []).filter((c: Json) => repoOf(c.repoPath ?? "") === repoOf(a.repoPath));
+        // done=all: a deliverable outlives its card's merge.
+        else if (a.repoPath) cards = ((await api("GET", `/api/cards${q({ view: "summary", repo: repoOf(a.repoPath), done: "all" })}`)).cards ?? []).filter((c: Json) => repoOf(c.repoPath ?? "") === repoOf(a.repoPath));
         else throw new Refusal("Il faut un cardId ou un repoPath.");
         const lists = await Promise.all(cards.map((c) => api("GET", `/api/cards/${id(c.id)}/deliverables`)));
         const lines = cards.flatMap((c, i) => (lists[i]!.deliverables ?? []).map((d: Json) =>

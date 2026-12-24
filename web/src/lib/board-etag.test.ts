@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The conditional-GET cache behind fetchCards/fetchCard. Worth pinning because its failure mode is
+// The conditional-GET cache behind fetchCardsSummary/fetchCard. Worth pinning because its failure mode is
 // silent and permanent: a cache that returns the wrong body, or one that keeps an ETag without the
 // body it belongs to, would 304 every later poll into a board that never changes again.
 //
@@ -46,8 +46,8 @@ describe("board conditional GET", () => {
       { status: 304 },
     ]);
     const board = await freshBoard();
-    await board.fetchCards();
-    await board.fetchCards();
+    await board.fetchCardsSummary();
+    await board.fetchCardsSummary();
 
     expect(calls[0]!.ifNoneMatch).toBeNull();
     expect(calls[1]!.ifNoneMatch).toBe('"a1"');
@@ -59,8 +59,8 @@ describe("board conditional GET", () => {
       { status: 304 },
     ]);
     const board = await freshBoard();
-    const first = await board.fetchCards();
-    const second = await board.fetchCards();
+    const first = await board.fetchCardsSummary();
+    const second = await board.fetchCardsSummary();
 
     expect(second).toEqual(first);
     expect((second as { cards: unknown[] }).cards).toHaveLength(1);
@@ -72,8 +72,8 @@ describe("board conditional GET", () => {
       { status: 200, etag: '"c2"', body: { cards: [{ id: "new" }] } },
     ]);
     const board = await freshBoard();
-    await board.fetchCards();
-    const after = (await board.fetchCards()) as { cards: { id: string }[] };
+    await board.fetchCardsSummary();
+    const after = (await board.fetchCardsSummary()) as { cards: { id: string }[] };
 
     expect(after.cards[0]!.id).toBe("new");
   });
@@ -84,8 +84,8 @@ describe("board conditional GET", () => {
       { status: 200, body: { cards: [] } },
     ]);
     const board = await freshBoard();
-    await board.fetchCards();
-    await board.fetchCards();
+    await board.fetchCardsSummary();
+    await board.fetchCardsSummary();
 
     expect(calls[1]!.ifNoneMatch).toBeNull();
   });
@@ -106,6 +106,6 @@ describe("board conditional GET", () => {
   it("raises an ApiError carrying the status, so a 403 still reads as an auth failure", async () => {
     stubFetch([{ status: 403 }]);
     const board = await freshBoard();
-    await expect(board.fetchCards()).rejects.toMatchObject({ name: "ApiError", status: 403 });
+    await expect(board.fetchCardsSummary()).rejects.toMatchObject({ name: "ApiError", status: 403 });
   });
 });

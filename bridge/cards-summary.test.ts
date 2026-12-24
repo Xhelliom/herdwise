@@ -54,6 +54,14 @@ describe("cardsSummary", () => {
   });
 });
 
+describe("everyCard", () => {
+  it("a finished card keeps its own template and flow — the assistant's roadmap names them", () => {
+    const [c] = everyCard([card("d", { templateId: "t", pipelineId: "f", branch: "b" } as Partial<CardView>)], NOW).cards;
+    expect(c).toMatchObject({ templateId: "t", pipelineId: "f" });
+    expect(c).not.toHaveProperty("branch");
+  });
+});
+
 describe("projectSummary", () => {
   const scope = {
     closedPhaseIds: new Set(["shut"]),
