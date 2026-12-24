@@ -16,7 +16,7 @@ import type { CostTracker } from "./cost.ts";
 import type { CopilotCoordinator } from "./copilot.ts";
 import type { BoardDb } from "./db.ts";
 import { hcSocketPath, type Config } from "./config.ts";
-import { MuxUnsupported, type MachineEngine, type Mux, type PaneRead } from "./mux/mux.ts";
+import { isPaneGone, MuxUnsupported, type MachineEngine, type Mux, type PaneRead } from "./mux/mux.ts";
 import { CompositeMux } from "./mux/composite.ts";
 import { handleExitRoute, protocolWatch } from "./exit-criteria.ts";
 import { handleAboutRoute, readService } from "./about.ts";
@@ -847,14 +847,6 @@ export async function readPane(
     if (isPaneGone(message)) return text(message, 404);
     return text(`herdr read failed: ${message}`, 502);
   }
-}
-
-/**
- * True when a herdr error means "no such pane" rather than "the call failed". Matched on herdr's own
- * error code, which it returns as `pane_not_found: pane <id> not found`. Pure + exported for the test.
- */
-export function isPaneGone(message: string): boolean {
-  return message.includes("pane_not_found");
 }
 
 /**

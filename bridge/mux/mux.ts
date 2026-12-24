@@ -27,6 +27,15 @@ export class MuxUnsupported extends Error {
   }
 }
 
+/**
+ * True when an engine's error means "no such pane" rather than "the call failed" — the one place both
+ * are recognised. herdr 0.9 says `pane_not_found`; hc says `not_found: no terminal "t3"`.
+ * `workspace_not_found` and the like are not a gone pane.
+ */
+export function isPaneGone(message: string): boolean {
+  return /\b(pane_)?not_found\b|no terminal/.test(message);
+}
+
 /** Raw wire shape of a workspace from `workspace.list`. */
 export interface WireWorkspace {
   workspace_id: string;
