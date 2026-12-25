@@ -9,6 +9,24 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.3.1] - 2026-12-25
+
+### Fixed
+
+- A terminal that does not answer no longer holds back the state of all the others (abf7ac2)
+- The Recette, the project's pages and the repo list no longer re-read everything on each visit (abf7ac2)
+- Changing page on a large board downloads far less: the light card list drops what no list shows of a finished card. (efee530)
+- The Roadmap no longer downloads the full card list on every refresh. (efee530)
+- One terminal slow to answer no longer makes its page blink “Reconnecting…”: the last screen stays, with a quiet note if it lasts (fd294e7)
+- herdr-core: a pane whose history is slow to read shows its screen at once instead of an error (fd294e7)
+- A phase lead is listed once, even when two terminals carry their project's orchestrator label. (5ae2d9e)
+- End-of-lot message: a card halted, resumed, then merged by the lot's single PR is listed as merged (33a240c)
+- A card, its editor and a filtered Board open fast on a slow line: they no longer download the full card list. (c98b48a)
+- The project page and the Board read a much lighter version of the journal's facts. (c98b48a)
+- The project page opens fast on a slow line: it no longer downloads the full card list, and reads a validated phase's steps when you unfold it. (7fea45b)
+- After a reboot, a lost conversation is resumed in one terminal only, and no second orchestrator or phase chief is started. (e2412c5)
+- A closed hc terminal answers 404 on read instead of 502: its old content no longer stays on screen. (450a01c)
+
 ## [1.3.0] - 2026-12-24
 
 ### Added
