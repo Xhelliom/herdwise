@@ -10,7 +10,7 @@ import { DEFAULT_BUDGET } from "./goal-routes.ts";
 import { authorLabel, MAX_CHIEF_WAKES, MentionWaker } from "./mention-wake.ts";
 import { NotificationCoordinator } from "./notifications.ts";
 import { findOrchestrator, isOrchestratorAgent, orchestratorLabel, orchestratorMarker, ORCH_MODEL_KEY } from "./orchestrator.ts";
-import { CHIEF_NAMES, chiefLabel, chiefMarker, chiefOfPane, findChief, heardStatus, MAX_CHIEFS, withChiefs } from "./phase-chief.ts";
+import { CHIEF_NAMES, chiefLabel, chiefMarker, chiefPrompt, chiefOfPane, findChief, heardStatus, MAX_CHIEFS, withChiefs } from "./phase-chief.ts";
 import { LostAgentResumer } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { ClaudeTranscriptSource, mangleProjectDir } from "./transcript.ts";
@@ -106,6 +106,12 @@ describe("starting a phase's chief", () => {
     expect(w.prompts).toHaveLength(1);
     for (const s of [chiefMarker(p.id), "Margot", "Socle", "poser la base", "le lot 1 attend sa relecture", "Fait :", "Bloqué :", "À décider :", "/api/project/comments"]) expect(w.prompts[0]).toContain(s);
     expect(await w.chief(p.id)).toEqual({ name: "Margot", paneId: a.body.paneId, alive: true });
+  });
+
+  it("asks, for each proposed lot, what the user will see once the code shows it can happen", () => {
+    const text = chiefPrompt({ id: "p1", name: "Socle", goal: "g", repoPath: "/r" }, "Margot", "");
+    const decide = text.split("\n").find((l) => l.startsWith("- « À décider : … »"))!;
+    for (const s of ["vérifie dans le code", "peut vraiment se produire", "l'utilisateur verra ou pourra faire de différent", "rien n'est visible", "le faire quand même"]) expect(decide).toContain(s);
   });
 
   it.concurrent("refuses an unknown phase, a validated one, and a herd it cannot read", async () => {

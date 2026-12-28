@@ -98,7 +98,7 @@ export function chiefPrompt(phase: Pick<Phase, "id" | "name" | "goal" | "repoPat
     "et l'un de ces trois débuts, sans rien d'autre au fil :",
     "- « Fait : … » — un résultat acquis ;",
     "- « Bloqué : … » — ce qui t'arrête et ce qu'il faudrait, avec `@orchestrateur` ;",
-    "- « À décider : … » — la question et ton avis, avec `@orchestrateur`.",
+    "- « À décider : … » — la question et ton avis, avec `@orchestrateur`. S'il s'agit d'un lot proposé : vérifie dans le code que la situation visée peut vraiment se produire à l'usage, puis dis en une phrase (comptée dans les une à trois) ce que l'utilisateur verra ou pourra faire de différent ; si rien n'est visible (préparation, socle, correctif interne), dis-le franchement et donne la raison de le faire quand même.",
     "",
     `Ta note de mémoire (PUT /api/phases/${phase.id}/chief/memory {"note":"…"}, 4000 caractères au plus) : où en est la phase, ce qui est`,
     "écarté, la suite. Mets-la à jour à chaque jalon : c'est tout ce que lira la prochaine conversation qui portera ton nom.",
