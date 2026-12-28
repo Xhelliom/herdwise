@@ -773,6 +773,8 @@ export interface RepoAutonomy {
   maxRounds: number;
   /** ADR 0063: how many of the repo's lots the orchestrator may keep open at once. */
   maxLots: number;
+  /** ADR 0087/0088: the orchestrator may give a phase to a chief on its own, while autonomy is on. Part of no level. */
+  phaseChiefs: boolean;
 }
 
 /** A repo's objective (ADR 0056). Open while active, paused or claimed; at most one open per repo, and one queued behind it. */
@@ -1436,7 +1438,8 @@ CREATE TABLE IF NOT EXISTS repo_autonomy (
   armed       INTEGER NOT NULL DEFAULT 0,  -- the end-of-lot wake granted one launch
   start_when_idle INTEGER NOT NULL DEFAULT 0, -- ADR 0047: may start a planned lot when nothing runs
   max_rounds  INTEGER NOT NULL DEFAULT 5,  -- send-backs before the card goes to the operator (run.ts)
-  max_lots    INTEGER NOT NULL DEFAULT 1   -- ADR 0063: lots the orchestrator may keep open at once
+  max_lots    INTEGER NOT NULL DEFAULT 1,  -- ADR 0063: lots the orchestrator may keep open at once
+  phase_chiefs INTEGER NOT NULL DEFAULT 0  -- ADR 0088: it may start a phase's chief on its own
 );
 
 -- Board-wide operator preferences that aren't about one card or one repo. Key/value because a column
@@ -2017,6 +2020,7 @@ export class BoardDb {
       { table: "repo_autonomy", column: "max_rounds", ddl: "INTEGER NOT NULL DEFAULT 5" },
       // ADR 0063: one lot at a time for every repo that had autonomy before it.
       { table: "repo_autonomy", column: "max_lots", ddl: "INTEGER NOT NULL DEFAULT 1" },
+      { table: "repo_autonomy", column: "phase_chiefs", ddl: "INTEGER NOT NULL DEFAULT 0" },
       { table: "goal", column: "origin", ddl: "TEXT" },
       { table: "goal", column: "held", ddl: "INTEGER NOT NULL DEFAULT 0" },
     ];
@@ -3304,27 +3308,27 @@ export class BoardDb {
 
   autonomyOf(path: string): RepoAutonomy {
     const r = this.db
-      .query<{ enabled: number; max_chain: number | null; stop_on_red: number; chained: number; armed: number; start_when_idle: number; max_rounds: number; max_lots: number }, [string]>(
+      .query<{ enabled: number; max_chain: number | null; stop_on_red: number; chained: number; armed: number; start_when_idle: number; max_rounds: number; max_lots: number; phase_chiefs: number }, [string]>(
         "SELECT * FROM repo_autonomy WHERE path = ?",
       )
       .get(path);
     return r
-      ? { enabled: r.enabled === 1, maxChain: r.max_chain, stopOnRed: r.stop_on_red === 1, chained: r.chained, armed: r.armed === 1, startWhenIdle: r.start_when_idle === 1, maxRounds: r.max_rounds, maxLots: r.max_lots }
-      : { enabled: false, maxChain: 1, stopOnRed: true, chained: 0, armed: false, startWhenIdle: false, maxRounds: DEFAULT_MAX_ROUNDS, maxLots: 1 };
+      ? { enabled: r.enabled === 1, maxChain: r.max_chain, stopOnRed: r.stop_on_red === 1, chained: r.chained, armed: r.armed === 1, startWhenIdle: r.start_when_idle === 1, maxRounds: r.max_rounds, maxLots: r.max_lots, phaseChiefs: r.phase_chiefs === 1 }
+      : { enabled: false, maxChain: 1, stopOnRed: true, chained: 0, armed: false, startWhenIdle: false, maxRounds: DEFAULT_MAX_ROUNDS, maxLots: 1, phaseChiefs: false };
   }
 
   /** The operator's settings. Turning it off disarms; turning it (or `startWhenIdle`) on starts a fresh chain. */
-  setAutonomy(path: string, s: Pick<RepoAutonomy, "enabled" | "maxChain" | "stopOnRed" | "startWhenIdle" | "maxRounds"> & { maxLots?: number }): RepoAutonomy {
+  setAutonomy(path: string, s: Pick<RepoAutonomy, "enabled" | "maxChain" | "stopOnRed" | "startWhenIdle" | "maxRounds"> & { maxLots?: number; phaseChiefs?: boolean }): RepoAutonomy {
     const was = this.autonomyOf(path);
     const fresh = (s.enabled && !was.enabled) || (s.enabled && s.startWhenIdle && !was.startWhenIdle);
     this.db
       .query(
-        `INSERT INTO repo_autonomy (path, enabled, max_chain, stop_on_red, start_when_idle, max_rounds, max_lots, chained, armed) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)
+        `INSERT INTO repo_autonomy (path, enabled, max_chain, stop_on_red, start_when_idle, max_rounds, max_lots, phase_chiefs, chained, armed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)
          ON CONFLICT(path) DO UPDATE SET enabled = excluded.enabled, max_chain = excluded.max_chain, stop_on_red = excluded.stop_on_red,
-           start_when_idle = excluded.start_when_idle, max_rounds = excluded.max_rounds, max_lots = excluded.max_lots,
+           start_when_idle = excluded.start_when_idle, max_rounds = excluded.max_rounds, max_lots = excluded.max_lots, phase_chiefs = excluded.phase_chiefs,
            chained = CASE WHEN ? THEN 0 ELSE chained END, armed = CASE WHEN excluded.enabled = 1 THEN armed ELSE 0 END`,
       )
-      .run(path, s.enabled ? 1 : 0, s.maxChain, s.stopOnRed ? 1 : 0, s.startWhenIdle ? 1 : 0, s.maxRounds, s.maxLots ?? was.maxLots, fresh ? 1 : 0);
+      .run(path, s.enabled ? 1 : 0, s.maxChain, s.stopOnRed ? 1 : 0, s.startWhenIdle ? 1 : 0, s.maxRounds, s.maxLots ?? was.maxLots, (s.phaseChiefs ?? was.phaseChiefs) ? 1 : 0, fresh ? 1 : 0);
     return this.autonomyOf(path);
   }
 

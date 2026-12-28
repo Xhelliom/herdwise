@@ -110,6 +110,11 @@ export const orchestrator = defineMessages({
     en: "The model of this project's orchestrator; cards keep their own.",
     fr: "Le modèle de l'orchestrateur de ce projet ; les cartes gardent le leur.",
   },
+  "orch.autoChiefs": { en: "Automatic phase chiefs", fr: "Chefs de phase automatiques" },
+  "orch.autoChiefsHint": {
+    en: "The orchestrator may hand a big phase to a dedicated agent, three at most, for more tokens. No effect on Manual.",
+    fr: "L'orchestrateur peut confier une grosse phase à un agent dédié, trois au plus, contre davantage de tokens. Sans effet en autonomie « Manuel ».",
+  },
   "orch.autoRed": { en: "Stop when a gate or CI is red", fr: "S'arrêter si une barrière ou une CI est rouge" },
   "orch.autoRedHint": { en: "A lot ending red stops everything.", fr: "Un lot fini rouge stoppe tout." },
   "orch.rounds": { en: "Rounds before calling me", fr: "Allers-retours avant de m'appeler" },

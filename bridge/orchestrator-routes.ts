@@ -126,13 +126,14 @@ export async function handleOrchestratorRoute(pathname: string, req: Request, ct
     const maxChain = b.maxChain === undefined ? cur.maxChain : b.maxChain;
     const maxRounds = b.maxRounds ?? cur.maxRounds;
     const maxLots = b.maxLots ?? cur.maxLots;
-    if (typeof enabled !== "boolean" || typeof stopOnRed !== "boolean" || typeof startWhenIdle !== "boolean")
-      return ctx.text("enabled, stopOnRed and startWhenIdle must be booleans", 400);
+    const phaseChiefs = b.phaseChiefs ?? cur.phaseChiefs;
+    if (typeof enabled !== "boolean" || typeof stopOnRed !== "boolean" || typeof startWhenIdle !== "boolean" || typeof phaseChiefs !== "boolean")
+      return ctx.text("enabled, stopOnRed, startWhenIdle and phaseChiefs must be booleans", 400);
     if (!isMaxChain(maxChain)) return ctx.text("maxChain must be a whole number from 1, or null for unlimited", 400);
     if (!isMaxRounds(maxRounds)) return ctx.text(`maxRounds must be a whole number from 1 to ${MAX_ROUNDS_LIMIT}`, 400);
     if (!isMaxLots(maxLots)) return ctx.text("maxLots must be a whole number from 1", 400);
-    const autonomy = ctx.db.setAutonomy(repoPath, { enabled, maxChain, stopOnRed, startWhenIdle, maxRounds, maxLots });
-    ctx.audit.record({ action: "orchestrator.autonomy", session: ctx.session, device: ctx.device, detail: { repoPath, enabled, maxChain, stopOnRed, startWhenIdle, maxRounds, maxLots } });
+    const autonomy = ctx.db.setAutonomy(repoPath, { enabled, maxChain, stopOnRed, startWhenIdle, maxRounds, maxLots, phaseChiefs });
+    ctx.audit.record({ action: "orchestrator.autonomy", session: ctx.session, device: ctx.device, detail: { repoPath, enabled, maxChain, stopOnRed, startWhenIdle, maxRounds, maxLots, phaseChiefs } });
     return ctx.json({ autonomy });
   }
 

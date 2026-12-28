@@ -562,7 +562,11 @@ it cuts the phase into cards and planned lots, follows and unblocks them. It doe
 launching or resuming a lot is refused to it (`403`), autonomy or objective included. Its `@orchestrateur`
 wakes the orchestrator every time (bounded, see the project's thread). Its ends of turn do not ring the
 user's phone; a question on its screen does. The user starts it, or the repo's orchestrator while
-autonomy is on (`403` for any other pane); one per phase, 3 alive at most per repo (`409`). It keeps its
+autonomy is on **and** the repo's “Automatic phase chiefs” setting is on (`phaseChiefs` in
+`/api/orchestrator/autonomy`, off by default, the user's alone; `403` naming the setting otherwise, and
+for any other pane). Start one for a big phase, when at least two independent phases move at once and ask
+the user for few choices; never for a short phase or one mostly waiting on the user. Tell the user when
+you start one, and why. One per phase, 3 alive at most per repo (`409`). It keeps its
 first name until the phase is validated, relaunches included, and reports “Fait”, “Bloqué” or “À décider”
 in the project's thread. The user talks to the orchestrator, not to it.
 
