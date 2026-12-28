@@ -4,10 +4,11 @@
 
 import { PANE_HEADER, type BoardContext } from "./board-routes.ts";
 import { adapterFor, BUILTIN_ADAPTERS } from "./adapters.ts";
-import { MIGRATE_BLOCK_FR, migrateBlock, migrateToHc, migrationIdentity } from "./migrate-hc.ts";
+import { liveMigrateBlock, MIGRATE_BLOCK_FR, migrateToHc, migrationIdentity } from "./migrate-hc.ts";
 import { Hc } from "./mux/hc.ts";
 import { hcSocketPath } from "./config.ts";
 import { isLeadPane } from "./run.ts";
+import { ClaudeTranscriptSource } from "./transcript.ts";
 
 export const MIGRATE_HC_ROUTE = "/api/panes/migrate-hc";
 
@@ -24,15 +25,15 @@ export async function handleMigrateHcRoute(pathname: string, req: Request, ctx: 
   // The lead and the copilot are found again by the pane id the bridge holds: moved, they would be lost to it.
   const boardPane = isLeadPane(paneId) || paneId === ctx.copilot.paneId;
   const hc = ctx.hc ?? new Hc(hcSocketPath(), ctx.cfg.dialMode);
-  // The hc probe only once the cheap reasons have passed: a socket dial per pane view otherwise.
-  const pre = boardPane ? "board-pane" : migrateBlock({ pane, adapter: pane && adapterFor(ctx.adapters ?? BUILTIN_ADAPTERS, pane.agent), hcUp: true });
-  const block = pre ?? ((await hc.ping()) ? null : "hc-down");
+  const source = new ClaudeTranscriptSource(ctx.cfg.transcriptRoot);
+  const adapter = pane && adapterFor(ctx.adapters ?? BUILTIN_ADAPTERS, pane.agent);
+  const block = boardPane ? "board-pane" : await liveMigrateBlock({ source, herdr: ctx.herdr, hc, pane, adapter });
   if (get) return ctx.json({ available: block === null, ...(block ? { reason: block } : {}) });
   if (block) return ctx.json({ ok: false, error: MIGRATE_BLOCK_FR[block], kind: block }, 409);
 
   const session = ctx.db.openSessionByPane(paneId);
   const card = session ? ctx.db.getCard(session.cardId) : null;
-  const result = await migrateToHc({ db: ctx.db, herdr: ctx.herdr, hc, ...(session ? { sessionId: session.id } : {}), pane: pane!, ...migrationIdentity(pane!, card) });
+  const result = await migrateToHc({ db: ctx.db, source, herdr: ctx.herdr, hc, ...(session ? { sessionId: session.id } : {}), pane: pane!, ...migrationIdentity(pane!, card) });
   ctx.audit.record({
     action: "pane.migrate-hc",
     paneId,
