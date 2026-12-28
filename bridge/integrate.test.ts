@@ -1265,6 +1265,31 @@ describe("mergeCard: the PR when there is one, origin's version, and pushed", ()
     await t.cleanup();
   }, GIT_TIMEOUT);
 
+  // Incident 28/12: the lot's PR is on the lot branch, the merge looked on the card's and fell back to a local one.
+  it("a card folded into a one-PR lot: the lot's PR is merged on GitHub, journaled on the card that opened it", async () => {
+    const t = await fixture();
+    const closer = t.store.createCard({ title: "y", repoPath: t.repo, baseRef: "main" });
+    const run = t.store.createRun({ repoPath: t.repo, cardIds: [t.card.id, closer.id], foldInCap: 0, integration: "lot" });
+    t.store.setLotBranch(run.id, "board/lot-z", "main");
+    const card = t.store.getCard(t.card.id)!;
+    t.store.recordEvent(card.id, "card.lot_merged", { runId: run.id });
+    const open = (mergeable: string) =>
+      fakeGit({ "pr view": { stdout: JSON.stringify({ state: "OPEN", url: "https://x/pull/9", mergeable, mergedAt: null, createdAt: null }) } });
+    t.store.recordEvent(closer.id, "card.pr_opened", { branch: "board/lot-z", base: "main", url: "https://x/pull/9" });
+
+    const conflict = open("CONFLICTING");
+    expect(await mergeCard(t.store, card, conflict.git)).toMatchObject({ ok: false, error: { kind: "conflict" } });
+    expect(conflict.calls.some((a) => a[1] === "merge")).toBe(false);
+
+    const before = git(t.repo, "rev-parse", "main");
+    const { git: gh, calls } = open("MERGEABLE");
+    expect(await mergeCard(t.store, card, gh, { mode: "rebase" })).toMatchObject({ ok: true, value: { url: "https://x/pull/9", base: "main" } });
+    expect(calls.some((a) => a.join(" ") === "pr merge board/lot-z --rebase")).toBe(true);
+    expect(git(t.repo, "rev-parse", "main")).toBe(before);
+    expect(t.store.listEvents(closer.id).some((e) => e.type === "card.pr_merged")).toBe(true);
+    await t.cleanup();
+  }, GIT_TIMEOUT);
+
   it("no PR: merges locally and pushes the base", async () => {
     const t = await fixture();
     expect((await mergeCard(t.store, t.card, noPr)).ok).toBe(true);

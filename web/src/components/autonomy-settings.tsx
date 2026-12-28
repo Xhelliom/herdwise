@@ -14,7 +14,7 @@ import {
   type Goal,
 } from "@/lib/board";
 import { setStatus } from "@/lib/status";
-import { autonomyLevel, LEVEL_NAME, LEVEL_PATCH, type AutonomyLevel } from "@/lib/autonomy-level";
+import { autonomyLevel, LEVEL_NAME, pressPatch, type AutonomyLevel } from "@/lib/autonomy-level";
 import { cn } from "@/lib/utils";
 
 // The Claude Code allow rule an autonomous launch needs, or each one waits on a prompt in the
@@ -141,8 +141,10 @@ export function AutonomySettings({ repo }: { repo: string }) {
               key={id}
               type="button"
               aria-pressed={level === id}
-              // Pressing the level already in force writes nothing: « Full » keeps its own lot count.
-              onClick={() => level !== id && void save(LEVEL_PATCH[id])}
+              onClick={() => {
+                const patch = pressPatch(id, a);
+                if (patch) void save(patch);
+              }}
               className={cn("rounded-md px-2 py-1.5", level === id ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/50")}
             >
               {t(LEVEL_NAME[id])}

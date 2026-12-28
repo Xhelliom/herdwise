@@ -66,6 +66,7 @@ import {
 } from "./git.ts";
 import type { Mux } from "./mux/mux.ts";
 import type { MergePlan } from "./merge-plan.ts";
+import { lotPrCard } from "./lot.ts";
 import { reviewOf } from "./review-gate.ts";
 
 export type IntegrateError =
@@ -200,6 +201,19 @@ export async function mergeCard(
   /** A run on a repo set to merge direct (ADR 0043): nobody is watching, so a dirty base is refused too. */
   opts: { direct?: boolean; mode?: MergeMode } = {},
 ): Promise<Result<{ base: string; ahead: number; url?: string }>> {
+  // ADR 0041: a card folded into a one-PR lot has no PR on its own branch — its PR is the lot's.
+  const run = card.runId ? db.getRun(card.runId) : null;
+  const folded =
+    run?.integration === "lot" && db.listEventsOf(card.id, ["card.lot_merged"]).some((e) => (e.payload as { runId?: string } | null)?.runId === run.id);
+  if (folded && card.repoPath && run.lotBranch) {
+    const view = lotPrCard(run, card);
+    const lotPr = await prStatusOf(card.repoPath, run.lotBranch, gh);
+    if (lotPr?.state === "open") {
+      // The outcome goes where the PR was journaled (the lot's closer): `notePrOutcome` says nothing elsewhere.
+      const holder = db.runMembers(run.id).find((m) => (lastPrWord(db, m.id)?.payload as { url?: string } | undefined)?.url === lotPr.url);
+      return await mergeOpenPr(db, view, lotPr, gh, opts.mode, holder?.id);
+    }
+  }
   const pr = card.repoPath && card.branch ? await prStatusOf(card.repoPath, card.branch, gh) : null;
   if (pr?.state === "open") return await mergeOpenPr(db, card, pr, gh, opts.mode);
 
@@ -295,6 +309,8 @@ async function mergeOpenPr(
   pr: PrStatus,
   gh: GitRunner,
   mode?: MergeMode,
+  /** The card whose journal holds the PR, when it is not this one. */
+  journalOn: string = card.id,
 ): Promise<Result<{ base: string; ahead: number; url: string }>> {
   const shielded = protectedRefusal(await guardedBranches(db, card.repoPath, gh), pr.base);
   if (shielded) return refused(shielded);
@@ -308,7 +324,7 @@ async function mergeOpenPr(
     db.recordEvent(card.id, "card.merge_failed", { branch: card.branch, via: "pr", url: pr.url, error: r.error });
     return { ok: false, error: { kind: "git", message: `GitHub would not merge ${pr.url}: ${r.error}` } };
   }
-  notePrOutcome(db, card.id, { ...pr, state: "merged", mergedAt: Date.now() });
+  notePrOutcome(db, journalOn, { ...pr, state: "merged", mergedAt: Date.now() });
   return { ok: true, value: { base, ahead: 0, url: pr.url } };
 }
 
