@@ -44,6 +44,7 @@ import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, normalize, sep } from "node:path";
 
+import { claudeSessionId } from "./claude-session.ts";
 import { containedIn, galleryRoot, IMAGE_TYPES, isImagePath } from "./gallery.ts";
 
 /** First bytes of a file — enough to find the root entry without reading a multi-megabyte log. */
@@ -604,6 +605,8 @@ export function conversationRoot(text: string): string | null {
 export interface TranscriptSource {
   /** Absolute path of the log for `sessionId`, or null when it isn't on disk. */
   resolve(sessionId: string): Promise<string | null>;
+  /** The conversation the Claude process `pid` says it is in, or null when it doesn't say. */
+  sessionIdOf?(pid: number): Promise<string | null>;
   /**
    * Absolute path of the log the agent process started at `startedAtMs` is CONVERSING IN, or null.
    *
@@ -788,6 +791,11 @@ export class ClaudeTranscriptSource implements TranscriptSource {
     private readonly root: string,
     private readonly statFile: StatFn = realStat,
   ) {}
+
+  sessionIdOf(pid: number): Promise<string | null> {
+    // Claude Code keeps `sessions/` beside `projects/`, which is what `root` names.
+    return claudeSessionId(join(dirname(this.root), "sessions"), pid);
+  }
 
   async resolve(sessionId: string): Promise<string | null> {
     if (!isSessionId(sessionId)) return null; // never build a path from an unvalidated id
@@ -1078,7 +1086,9 @@ export async function confinedSessionPath(
  * Find a pane's transcript when herdr reports NO `agent_session` — which is the default state, not an
  * edge case: that field only exists once `herdr integration install <agent>` has planted its hook.
  *
- * Ask herdr for the pane's foreground pid, read that process's start time, and take the log born
+ * Ask herdr for the pane's foreground pid. A Claude process names its conversation itself
+ * (`sessions/<pid>.json`, {@link claudeSessionId}): that answer is final, whatever the directory is
+ * called now and however many agents share it. Otherwise read the process's start time, and take the log born
  * closest after it ({@link TranscriptSource.resolveForProcess}). Exact even with two agents live in
  * one directory, where "newest file in the folder" is a coin flip — and a coin flip here means
  * showing someone else's conversation. Everything degrades in order: no pid, no `/proc`, no birth
@@ -1090,8 +1100,8 @@ export async function confinedSessionPath(
  * by directory, so a pane running something else in a directory Claude once ran in would otherwise
  * resolve to Claude's log.
  *
- * With several live agents of one kind in the pane's directory nothing here can tell their logs apart,
- * so the answer is null: showing another agent's gauge or words is worse than showing none.
+ * With several live agents of one kind in the pane's directory and no such name, nothing here can tell
+ * their logs apart, so the answer is null: showing another agent's gauge or words is worse than showing none.
  */
 export async function resolveWithoutSession(opts: {
   source: TranscriptSource;
@@ -1112,9 +1122,13 @@ export async function resolveWithoutSession(opts: {
   paneText?: (paneId: string) => Promise<string | null>;
 }): Promise<string | null> {
   const me = opts.agents.find((a) => a.paneId === opts.paneId);
-  if (me && opts.agents.some((a) => a.paneId !== me.paneId && a.agent === me.agent && a.cwd === me.cwd)) return null;
+  const shared = me !== undefined && opts.agents.some((a) => a.paneId !== me.paneId && a.agent === me.agent && a.cwd === me.cwd);
   try {
     const proc = await opts.paneProcess(opts.paneId);
+    const sessionId = proc && me?.agent === "claude" ? await opts.source.sessionIdOf?.(proc.pid) : null;
+    // A named conversation with no log yet is null, not a guess: the guess could be another's.
+    if (sessionId) return await opts.source.resolve(sessionId);
+    if (shared) return null;
     const startedAt = proc ? await opts.startedAt(proc.pid) : null;
     if (proc && startedAt !== null) {
       // Best-effort: a mirror we can't read costs nothing, the time-based rules still answer.
@@ -1124,6 +1138,7 @@ export async function resolveWithoutSession(opts: {
   } catch {
     // herdr couldn't tell us, or this platform has no /proc — fall through to the directory guess.
   }
+  if (shared) return null;
   return opts.cwd ? opts.source.resolveByCwd(opts.cwd) : null;
 }
 
