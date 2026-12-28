@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -77,9 +77,39 @@ describe("RepoSettingsRoute", () => {
     await userEvent.click(screen.getByRole("button", { name: "All out" }));
     expect(await screen.findByRole("button", { name: "All out", pressed: true })).toBeInTheDocument();
     expect(screen.queryByText(/^Custom:/)).not.toBeInTheDocument();
-    expect(sent).toEqual([{ repoPath: "/r/new", enabled: true, startWhenIdle: true, maxChain: null, maxLots: 3 }]);
+    expect(sent).toEqual([{ repoPath: "/r/new", enabled: true, startWhenIdle: true, maxChain: null, maxLots: 5 }]);
     await userEvent.click(screen.getByText("Fine settings"));
-    expect(screen.getByLabelText("Lots at once")).toHaveValue(3);
+    expect(screen.getByLabelText("Lots at once")).toHaveValue(5);
+  });
+
+  it.each([
+    [1, [{ repoPath: "/r/new", maxLots: 5 }], 5],
+    [6, [], 6],
+  ])("pressing All out already in force, at %i lots at once, raises it to 5 and never lowers it", async (maxLots, writes, after) => {
+    const sent: unknown[] = [];
+    let autonomy = { enabled: true, startWhenIdle: true, maxChain: null, maxLots, stopOnRed: true, maxRounds: 5 };
+    mount(
+      "/board/settings?repo=%2Fr%2Fnew",
+      http.get("*/api/orchestrator/autonomy", () => HttpResponse.json({ autonomy })),
+      http.put("*/api/orchestrator/autonomy", async ({ request }) => {
+        const body = (await request.json()) as Partial<typeof autonomy>;
+        sent.push(body);
+        autonomy = { ...autonomy, ...body };
+        return HttpResponse.json({ autonomy });
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "All out", pressed: true }));
+    await userEvent.click(screen.getByText("Fine settings"));
+    const lots = screen.getByLabelText("Lots at once");
+    await waitFor(() => expect(lots).toHaveValue(after));
+    expect(sent).toEqual(writes);
+    // A lower number typed afterwards is kept, and the level keeps its name.
+    await userEvent.clear(lots);
+    await userEvent.type(lots, "2");
+    await userEvent.tab();
+    await screen.findByDisplayValue("2");
+    expect(sent).toEqual([...writes, { repoPath: "/r/new", maxLots: 2 }]);
+    expect(screen.getByRole("button", { name: "All out" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("says an active objective replaces the level", async () => {
