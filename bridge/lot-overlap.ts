@@ -10,10 +10,23 @@ export type Overlap = { cardIds: [string, string]; files: string[] };
 // is assumed to touch none; a bare `name.ext` needs a 2+ char name so « e.g. » is not a file.
 const PATH = /(?<![\w./-])(?:\.\/)?((?:\.?[\w-]+\/)*[\w-]{2,}(?:\.[\w-]+)*\.[a-zA-Z][a-zA-Z0-9]{0,5})(?![\w/-])/g;
 
-/** Les chemins de fichiers cités dans un texte, sans doublon. Une URL n'en est pas un. Pur. */
+// Lancer un script n'est pas le changer : dans un passage de code, le programme de la commande ne compte pas.
+// shortcut: inline backticks only, and a bare `dir/file.ext word` still counts — in doubt, count.
+function dropProgram(passage: string): string {
+  const words = passage.trim().split(/\s+/);
+  let i = 0;
+  if (/^(bash|sh|bun|node|python3?)$/.test(words[0]!)) {
+    i = words[0] === "bun" && words[1] === "run" ? 2 : 1;
+    while (words[i]?.startsWith("-")) i++;
+  } else if (words.length < 2 || !(/^\.\/|\.sh$/.test(words[0]!) || words[1]!.startsWith("-"))) return `\`${passage}\``;
+  words.splice(i, 1);
+  return ` ${words.join(" ")} `;
+}
+
+/** Les chemins de fichiers cités dans un texte, sans doublon. Une URL n'en est pas un, ni le script qu'une commande lance. Pur. */
 export function filesCited(text: string | null): string[] {
   if (!text) return [];
-  const noUrls = text.replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, " ");
+  const noUrls = text.replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, " ").replace(/`([^`\n]+)`/g, (_, passage: string) => dropProgram(passage));
   return [...new Set([...noUrls.matchAll(PATH)].map((m) => m[1]!))];
 }
 
