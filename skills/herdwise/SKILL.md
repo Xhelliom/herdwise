@@ -600,7 +600,8 @@ exchange. It acts on nothing — no setting, no key, no lot, no card, no file (A
   cards that may run together (lot not at 1, not chained) cite the same file, `POST /api/runs`
   answers with `overlaps: [{cardIds:[a,b], files}]` and a `warning` sentence, and the lot shows it
   (`overlaps` on `GET /api/runs?repo=` too). Nothing is blocked — act on it: PATCH the second card
-  `{"dependsOn":"<a>"}`, or the lot `{"maxParallel":1}`. A spec that names no file is never flagged.
+  `{"dependsOn":"<a>"}`, or the lot `{"maxParallel":1}`. A spec that names no file is never flagged, and a
+  script a backticked command only runs (`` `./tests/run.sh --all` ``) does not count.
   Set `integration` (`"card"`, the default, or `"lot"`) too: with `"lot"` the cards fork from a shared
   lot branch, fold into it locally once the lead accepts them, and the lot opens **one PR** for all of
   them — one CI instead of one per card. Pick it when CI is billed or the cards belong together; keep

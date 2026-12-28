@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { handleBoardRoute } from "./board-routes.ts";
 import { BoardDb } from "./db.ts";
 import { lotView } from "./lot.ts";
-import { filesCited, lotOverlaps, overlapWarning } from "./lot-overlap.ts";
+import { filesCited, lotOverlaps, overlapWarning, sharedFile } from "./lot-overlap.ts";
 
 describe("filesCited", () => {
   it("reads paths and bare file names, not URLs, versions or abbreviations", () => {
@@ -12,6 +12,19 @@ describe("filesCited", () => {
     ).toEqual(["bridge/lot.ts", "web/src/lib/board.ts", "CLAUDE.md", ".adr/0016-x.md"]);
   });
   it("is empty for no spec", () => expect(filesCited(null)).toEqual([]));
+  it("does not count the script a command runs", () => {
+    for (const cmd of ["./tests/run_checks.sh --base storeys", "tests/run_checks.sh quick", "tools/check.py --all", "bash tests/run_checks.sh", "sh -e ./t.sh", "bun run scripts/release.ts", "node scripts/x.mjs", "python3 -u tools/gen.py"])
+      expect(filesCited(`run \`${cmd}\` before you stop`)).toEqual([]);
+  });
+  it("still counts a lone path, a file given as an argument, and prose in backticks", () => {
+    expect(filesCited("`tests/run_checks.sh` `./run.sh`")).toEqual(["tests/run_checks.sh", "run.sh"]);
+    expect(filesCited("`./tests/run_checks.sh src/app.ts`, `bun test bridge/lot.test.ts`, `prettier --write web/app.tsx`")).toEqual([
+      "src/app.ts",
+      "bridge/lot.test.ts",
+      "web/app.tsx",
+    ]);
+    expect(filesCited("`bridge/lot.ts filesCited`")).toEqual(["bridge/lot.ts"]);
+  });
 });
 
 const card = (id: string, spec: string | null, dependsOn: string | null = null) => ({ id, title: id, spec, dependsOn });
@@ -34,6 +47,16 @@ describe("lotOverlaps", () => {
     expect(lotOverlaps({ maxParallel: 2 }, [card("x", `${docs} then src/app.ts`), card("y", `${docs} and src/app.ts`)])).toEqual([
       { cardIds: ["x", "y"], files: ["src/app.ts"] },
     ]);
+  });
+  it("lets two cards share a test script they only run, not one they also change", () => {
+    const run = "check with `./tests/run_checks.sh --base storeys`";
+    const x = card("x", `${run}, edit src/a.ts`);
+    expect(lotOverlaps({ maxParallel: 2 }, [x, card("y", run)])).toEqual([]);
+    expect(sharedFile([x], [card("y", run)])).toBeNull();
+    const edits = card("z", `${run}. Modify tests/run_checks.sh`);
+    const other = card("w", `${run}. Fix tests/run_checks.sh`);
+    expect(sharedFile([edits], [other])).toBe("tests/run_checks.sh");
+    expect(lotOverlaps({ maxParallel: 2 }, [edits, other])).toHaveLength(1);
   });
   it("a spec that names no file is never flagged", () => expect(lotOverlaps({ maxParallel: 2 }, [card("x", "refactor"), card("y", "refactor")])).toEqual([]));
   it("warns with the way out", () => {
