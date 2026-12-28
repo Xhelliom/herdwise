@@ -133,8 +133,9 @@ import { forgetPrRead, notePrOutcome, openPrs, prGesture } from "./prs.ts";
 import { listRepos, scanRootsFor, withDefaultBaseRef, withDefaultBranches } from "./repos.ts";
 import { handleShareRoute, journalStatus, readOnlyRefusal } from "./journal-sync.ts";
 import type { Mux } from "./mux/mux.ts";
-import { migrateBlock, migrationIdentity, migrateToHc } from "./migrate-hc.ts";
+import { liveMigrateBlock, migrationIdentity, migrateToHc } from "./migrate-hc.ts";
 import { handleMigrateHcRoute } from "./migrate-hc-routes.ts";
+import { ClaudeTranscriptSource } from "./transcript.ts";
 import type { StateEngine } from "./state-engine.ts";
 import type { OutboundPeer } from "./pairing.ts";
 import { detachOnPeer, diffOnPeer, endOnPeer, environmentChangeRefusal, environmentsForRepo, parseCardEnvironment, promptOnPeer, remoteSessionFor, remoteStateOf, startOnPeer, type RemoteDeps } from "./remote-launch.ts";
@@ -2079,6 +2080,7 @@ async function route(
 
   // ── migrate-hc: GET says whether « Migrer vers herdr-core » is offered, POST does it (migrate-hc.ts) ──
   if (action === "migrate-hc" && (req.method === "GET" || req.method === "POST")) {
+    if (req.method === "POST" && req.headers.get(PANE_HEADER)?.trim()) return ctx.text("migrating a pane is the operator's gesture — an agent pane may not", 403);
     const denied = ctx.guard(req.method === "GET" ? "read" : "write");
     if (denied) return denied;
     const card = db.getCard(id);
@@ -2087,12 +2089,11 @@ async function route(
     const pane = session?.paneId ? ctx.engine.current().agents.find((a) => a.paneId === session.paneId) : undefined;
     // hc itself, never createMux: that builds the bridge's own engine (both engines, once they are read together).
     const hc = ctx.hc ?? new Hc(hcSocketPath(), ctx.cfg.dialMode);
-    // The hc probe only once the cheap reasons have passed: a socket dial per card view otherwise.
-    const pre = migrateBlock({ pane, adapter: pane && adapterFor(ctx.adapters ?? BUILTIN_ADAPTERS, pane.agent), hcUp: true });
-    const block = pre ?? ((await hc.ping()) ? null : "hc-down");
+    const source = new ClaudeTranscriptSource(ctx.cfg.transcriptRoot);
+    const block = await liveMigrateBlock({ source, herdr: ctx.herdr, hc, pane, adapter: pane && adapterFor(ctx.adapters ?? BUILTIN_ADAPTERS, pane.agent) });
     if (req.method === "GET") return json({ available: block === null, ...(block ? { reason: block } : {}) });
     if (block) return ctx.json({ ok: false, error: `migration impossible: ${block}`, kind: block }, 409);
-    const result = await migrateToHc({ db, herdr: ctx.herdr, hc, sessionId: session!.id, pane: pane!, ...migrationIdentity(pane!, card) });
+    const result = await migrateToHc({ db, source, herdr: ctx.herdr, hc, sessionId: session!.id, pane: pane!, ...migrationIdentity(pane!, card) });
     ctx.audit.record({
       action: "card.migrate-hc",
       session: ctx.session,
