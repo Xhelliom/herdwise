@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import { BoardDb } from "./db.ts";
-import { GESTURE_ACK, OrchestratorNudger, gestureLine } from "./orchestrator-nudge.ts";
+import { GESTURE_ACK, OrchestratorNudger, gestureLine, lotMessage } from "./orchestrator-nudge.ts";
+import { orchestratorPrompt } from "./orchestrator.ts";
 import { DEFAULT_BUDGET } from "./goal-routes.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
@@ -280,5 +281,18 @@ describe("the operator's gestures reach the orchestrator", () => {
     expect(w.sent).toHaveLength(1);
     expect(w.sent[0]).toContain("l'autonomie : activée, lancement quand rien ne tourne : non.");
     expect(w.sent[0]).toContain("a lancé le lot");
+  });
+});
+
+describe("phase chiefs in the orchestrator's instructions", () => {
+  const on = { enabled: true, phaseChiefs: true, startWhenIdle: false };
+  const offs = [{ ...on, phaseChiefs: false }, { ...on, enabled: false }];
+  it("says when to start one, in the start prompt and the end of lot, only while it may", () => {
+    expect(orchestratorPrompt("/g/r", null, null, on)).toContain("Chefs de phase automatiques");
+    expect(lotMessage("L", [], new Set(), new Set(), null, "/g/r", null, null, on)).toContain("au moins deux phases indépendantes");
+    for (const a of offs) {
+      expect(orchestratorPrompt("/g/r", null, null, a)).toBe(orchestratorPrompt("/g/r"));
+      expect(lotMessage("L", [], new Set(), new Set(), null, "/g/r", null, null, a)).not.toContain("Chefs de phase automatiques");
+    }
   });
 });

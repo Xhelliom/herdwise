@@ -57,6 +57,10 @@ each one unless you allow it once, in `permissions.allow` of the repo's `.claude
 `~/.claude/settings.json` (the setting shows the line, copiable; adjust the port if you set
 `HERDWISE_PORT`):
 
+**Automatic phase chiefs** (same panel, off by default, part of no level) lets the orchestrator hand a big
+phase to a dedicated agent, three at most, while autonomy is on — more tokens in exchange. Without it, only
+you assign a chief. It has no effect on **Manual**.
+
 ```
 Bash(curl -s -X POST http://127.0.0.1:8788/api/runs/*/launch*)
 ```

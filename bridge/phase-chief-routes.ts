@@ -43,6 +43,8 @@ export async function handlePhaseChiefRoute(pathname: string, req: Request, ctx:
 
   if (pane && !(up && db.autonomyOf(phase.repoPath).enabled && findOrchestrator(snap, phase.repoPath) === pane))
     return ctx.text("starting a phase's chief is the operator's gesture, or the repo's orchestrator's while autonomy is on", 403);
+  if (pane && !db.autonomyOf(phase.repoPath).phaseChiefs)
+    return ctx.text("« Chefs de phase automatiques » (Automatic phase chiefs) is off for this repo: only the operator starts a chief", 403);
   if (phase.closedAt !== null) return ctx.text("phase is already validated", 409);
   if (!repoRootOf(phase.repoPath)) return ctx.text("the phase's repo is not the root of a repository on this machine", 400);
   // An unread herd would hide a chief already there.

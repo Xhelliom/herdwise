@@ -16,6 +16,8 @@ A **phase chief** is an agent with a first name that follows ONE open phase, und
 2. The phase then shows its name and state: *working*, *blocked*, *resting* or *stopped*. Tap it to open its conversation; **Restart {name}** wakes a stopped one.
 3. In **Agents** and in the **Discussion**, it reads “{name} · {phase}”. The square robot sign means an agent; a colleague has a round badge.
 
+To let the orchestrator assign chiefs on its own, turn on **Automatic phase chiefs** (project → **Settings** → autonomy; off by default). It works only while autonomy is not **Manual**, and costs more tokens. You are told when it starts one; turning it off stops no chief.
+
 ## Launch a lot
 1. **Project** tab → the *planned* lot → **Launch this lot**.
 2. Pick the parallelism (“One at a time” / “{count} at a time”) and the **Gate** → **Launch {count} cards**.

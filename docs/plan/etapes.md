@@ -906,6 +906,27 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   - [x] Les trois débuts de message (Fait, Bloqué, À décider) et l'interdiction de lancer un lot sont inchangés
   - [x] Un test vérifie la présence de cette demande dans chiefPrompt
 
+### Lot — Chefs de phase : automatique ou pas (launched, one at a time)
+
+- **Autonomie : un réglage « Chefs de phase automatiques », éteint par défaut** — done
+
+  L'opérateur veut choisir, projet par projet, si l'orchestrateur peut confier de lui-même une phase à un chef. Aujourd'hui toute autonomie active le lui permet (bridge/phase-chief-routes.ts), sans réglage visible, et rien dans ses consignes ne lui dit quand le faire.
+  
+  Réglage : un interrupteur « Chefs de phase automatiques » par dépôt, avec les autres réglages d'autonomie (web/src/components/autonomy-settings.tsx, web/src/lib/board.ts, bridge/orchestrator-routes.ts, setAutonomy et autonomyOf dans bridge/db.ts). Éteint par défaut, y compris pour les dépôts existants. Il ne fait partie d'aucun niveau (web/src/lib/autonomy-level.ts inchangé) : changer de niveau ne le touche pas et l'allumer ne fait pas passer en « Personnalisé ». Réservé à l'opérateur comme les autres (403 pour un pane). Une phrase d'aide dit ce que ça fait et ce que ça coûte : l'orchestrateur peut confier une grosse phase à un agent dédié, trois au plus, contre davantage de tokens. En autonomie « Manuel », l'interrupteur reste sans effet et l'aide le dit.
+  
+  Effet : allumé et autonomie active, l'orchestrateur peut démarrer ou relancer un chef ; éteint, son appel reçoit un 403 qui nomme le réglage. Le bouton « Confier à un chef » de l'opérateur marche toujours. L'éteindre n'arrête aucun chef vivant.
+  
+  Consigne : quand le réglage est allumé, l'orchestrateur doit l'apprendre là où il apprend déjà ses droits d'autonomie (bridge/orchestrator-nudge.ts ou équivalent), avec le critère : un chef pour une grosse phase, quand au moins deux phases indépendantes avancent en même temps et demandent peu de choix à l'opérateur ; jamais pour une phase courte ou qui attend surtout l'opérateur. Il dit à l'opérateur quand il en démarre un et pourquoi. Éteint : aucune ligne de plus.
+  
+  Un chef ne lance toujours aucun lot. Mettre à jour skills/herdwise/SKILL.md et le guide d'usage de l'autonomie, écrire un court ADR qui complète le 0087 sur « Qui le démarre », ajouter le fragment dans changes/. Textes en français et en anglais.
+
+  - [x] Le réglage est dans les réglages d'autonomie du projet, éteint par défaut, et reste enregistré après un redémarrage du bridge
+  - [x] Éteint : le démarrage d'un chef par l'orchestrateur est refusé en 403 avec le nom du réglage ; par l'opérateur, il marche
+  - [x] Allumé avec l'autonomie active : l'orchestrateur peut démarrer un chef, et sa consigne dit quand le faire ; avec l'autonomie éteinte, il est refusé
+  - [x] Aucun niveau d'autonomie ne modifie ce réglage, et ce réglage ne change pas le niveau affiché
+  - [x] Un pane ne peut pas changer ce réglage
+  - [x] Tests côté bridge et côté web
+
 ### Not in a lot
 
 - **Reprise après redémarrage : une conversation n’est relancée que dans un seul terminal** — done

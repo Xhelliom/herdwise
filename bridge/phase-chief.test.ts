@@ -43,7 +43,7 @@ function world(file = ":memory:") {
     start: (id: string, headers: Record<string, string> = {}) => w.call("POST", `/api/phases/${id}/chief`, {}, headers),
     chief: async (id: string) => (await w.call("GET", `/api/phases?repo=${encodeURIComponent(repo)}`)).body.phases.find((p: { id: string }) => p.id === id).chief,
     phase: (name: string, goal = "") => w.db.createPhase({ repoPath: repo, name, goal }),
-    autonomy: (enabled: boolean) => w.db.setAutonomy(repo, { enabled, maxChain: 1, stopOnRed: true, startWhenIdle: false, maxRounds: 5 }),
+    autonomy: (enabled: boolean, phaseChiefs = true) => w.db.setAutonomy(repo, { enabled, maxChain: 1, stopOnRed: true, startWhenIdle: false, maxRounds: 5, phaseChiefs }),
     /** The start prompt, logged as Claude would. */
     log: (id: string, prompt: string, at = Date.now()) => {
       const dir = join(root, mangleProjectDir(repo));
@@ -138,6 +138,31 @@ describe("starting a phase's chief", () => {
     const ok = await w.start(p.id, ORCH);
     expect(ok.status).toBe(200);
     expect((await w.start(q.id, { "x-herdwise-pane": ok.body.paneId })).status).toBe(403); // a chief starts no chief
+  });
+
+  it.concurrent("by the orchestrator needs « Chefs de phase automatiques » on; the operator's never does", async () => {
+    const w = world();
+    const p = w.phase("Socle");
+    w.autonomy(true, false);
+    const no = await w.start(p.id, ORCH);
+    expect(no.status).toBe(403);
+    expect(no.text).toContain("Chefs de phase automatiques");
+    expect(w.starts).toEqual([]);
+    expect((await w.start(p.id)).status).toBe(200);
+    w.autonomy(false, true);
+    expect((await w.start(w.phase("Suite").id, ORCH)).status).toBe(403);
+  });
+
+  it.concurrent("keeps the setting across a restart, off by default, and no pane writes it", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "herdwise-chief-db-")), "board.db");
+    const w = world(file);
+    expect(w.db.autonomyOf(w.repo).phaseChiefs).toBe(false);
+    const put = (body: object, headers: Record<string, string> = {}) => w.call("PUT", "/api/orchestrator/autonomy", { repoPath: w.repo, ...body }, headers);
+    expect((await put({ phaseChiefs: true }, ORCH)).status).toBe(403);
+    expect((await put({ phaseChiefs: "yes" })).status).toBe(400);
+    expect((await put({ phaseChiefs: true })).body.autonomy.phaseChiefs).toBe(true);
+    await put({ enabled: true }); // another setting leaves it alone
+    expect(new BoardDb(file).autonomyOf(w.repo).phaseChiefs).toBe(true);
   });
 
   it.concurrent(`keeps at most ${MAX_CHIEFS} alive per repo, even asked all at once`, async () => {
