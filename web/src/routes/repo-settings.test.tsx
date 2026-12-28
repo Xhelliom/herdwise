@@ -112,6 +112,28 @@ describe("RepoSettingsRoute", () => {
     expect(screen.getByRole("button", { name: "All out" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("switches automatic phase chiefs without touching the level, and says Manual leaves it without effect", async () => {
+    const sent: unknown[] = [];
+    let autonomy = { enabled: true, startWhenIdle: false, maxChain: 1, maxLots: 1, stopOnRed: true, maxRounds: 5, phaseChiefs: false };
+    mount(
+      "/board/settings?repo=%2Fr%2Fnew",
+      http.get("*/api/orchestrator/autonomy", () => HttpResponse.json({ autonomy })),
+      http.put("*/api/orchestrator/autonomy", async ({ request }) => {
+        const body = (await request.json()) as Partial<typeof autonomy>;
+        sent.push(body);
+        autonomy = { ...autonomy, ...body };
+        return HttpResponse.json({ autonomy });
+      }),
+    );
+    const sw = await screen.findByRole("switch", { name: "Automatic phase chiefs" });
+    expect(sw).not.toBeChecked();
+    expect(screen.getByText(/No effect on Manual/)).toBeInTheDocument();
+    await userEvent.click(sw);
+    await waitFor(() => expect(sw).toBeChecked());
+    expect(sent).toEqual([{ repoPath: "/r/new", phaseChiefs: true }]);
+    expect(screen.getByRole("button", { name: "Careful" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("says an active objective replaces the level", async () => {
     mount("/board/settings?repo=%2Fr%2Fnew", http.get("*/api/goals", () => HttpResponse.json({ goals: [{ status: "active" }] })));
     expect(await screen.findByText(/it replaces the level/)).toBeInTheDocument();

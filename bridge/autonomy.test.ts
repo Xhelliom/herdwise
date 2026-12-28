@@ -70,7 +70,7 @@ const enable = (w: ReturnType<typeof world>, extra: object = {}, headers: Record
 describe("orchestrator autonomy (ADR 0030)", () => {
   it("is off by default and the launch route refuses the orchestrator", async () => {
     const w = world();
-    expect((await call(w.db, "GET", `/api/orchestrator/autonomy?repo=${repo}`)).body.autonomy).toEqual({ enabled: false, maxChain: 1, stopOnRed: true, chained: 0, armed: false, startWhenIdle: false, maxRounds: 5, maxLots: 1 });
+    expect((await call(w.db, "GET", `/api/orchestrator/autonomy?repo=${repo}`)).body.autonomy).toEqual({ enabled: false, maxChain: 1, stopOnRed: true, chained: 0, armed: false, startWhenIdle: false, maxRounds: 5, maxLots: 1, phaseChiefs: false });
     await finish(w);
     expect((await launch(w)).status).toBe(403);
     expect(w.db.getRun(w.lot2.id)!.launchedAt).toBeNull();

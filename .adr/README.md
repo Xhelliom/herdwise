@@ -106,3 +106,4 @@ A superseded ADR is never deleted or edited into agreement with the present. Mar
 | [0084](./0084-fusion-apres-relecture-un-autre-compte-approuve-le-dernier-commit.md) | « Fusion : après relecture » : un autre compte, membre du projet, approuve le dernier commit ; en attendant, une attente sans plafond qui ne bloque rien | Accepted — amends 0036, 0043, 0063, 0077 |
 | [0086](./0086-a-backup-is-prepared-as-a-file-never-streamed-by-hand.md) | A backup is prepared as a file, then served: Bun buffers a generated response whole and ends a failed one normally | Accepted |
 | [0087](./0087-un-chef-par-phase-sous-l-orchestrateur.md) | Un chef par phase, sous l'orchestrateur : il ne lance rien et l'opérateur ne lui parle pas | Accepted — extends 0021, 0023 |
+| [0088](./0088-le-chef-de-phase-automatique-est-un-reglage-a-part.md) | L'orchestrateur ne démarre un chef de lui-même que sur un réglage à part, éteint par défaut | Accepted — extends 0087 |

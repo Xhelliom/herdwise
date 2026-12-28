@@ -117,7 +117,7 @@ export function AutonomySettings({ repo }: { repo: string }) {
 
   if (!a) return null;
 
-  async function save(patch: Partial<Pick<Autonomy, "enabled" | "maxChain" | "stopOnRed" | "startWhenIdle" | "maxLots">>) {
+  async function save(patch: Partial<Pick<Autonomy, "enabled" | "maxChain" | "stopOnRed" | "startWhenIdle" | "maxLots" | "phaseChiefs">>) {
     try {
       setA((await saveAutonomy(repo, patch)).autonomy);
       setStatus(t("orch.autoSaved"), "success", 2000);
@@ -155,6 +155,11 @@ export function AutonomySettings({ repo }: { repo: string }) {
         {over && <p className="rounded-lg border border-status-blocked/45 p-2 text-xs font-medium">{t(over)}</p>}
         <p className="text-xs text-muted-foreground">{t("goal.frontier")}</p>
         <p className="text-xs text-muted-foreground">{t(a.stopOnRed ? "orch.guardRed" : "orch.guardNoRed")}</p>
+        <div className="flex items-center justify-between gap-3">
+          <span>{t("orch.autoChiefs")}</span>
+          <Switch checked={a.phaseChiefs} onCheckedChange={(phaseChiefs) => void save({ phaseChiefs })} aria-label={t("orch.autoChiefs")} />
+        </div>
+        <p className="text-xs text-muted-foreground">{t("orch.autoChiefsHint")}</p>
         <LaunchPermission />
         <details className="rounded-lg border border-border px-2.5 py-2">
           <summary className="cursor-pointer">{t("orch.fine")}</summary>

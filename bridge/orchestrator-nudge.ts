@@ -5,7 +5,7 @@
 
 import type { BoardDb, BoardEvent, Card } from "./db.ts";
 import type { Mux } from "./mux/mux.ts";
-import { findOrchestrator } from "./orchestrator.ts";
+import { chiefRights, findOrchestrator } from "./orchestrator.ts";
 import { promptAndConfirm } from "./cards.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { endOfLot } from "./autonomy.ts";
@@ -25,7 +25,7 @@ const FILED = new Set<string>(["done", "archived"]);
 const line = (c: Card) => `- « ${c.title} » (${c.id}) : ${c.status}`;
 
 /** The message for a lot that ended: its cards, merged ones (journal, or a PR GitHub says is merged) apart from those that were ever blocked. Pure. */
-export function lotMessage(name: string | null, cards: Card[], blocked: Set<string>, merged: Set<string>, phase?: { name: string; open: Card[] } | null, repoPath?: string, auto?: { go: true; next: { id: string; name: string | null } } | { go: false; why: string } | null, goal?: GoalWake | null, autonomy?: { enabled: boolean; startWhenIdle: boolean }, consumed?: string): string {
+export function lotMessage(name: string | null, cards: Card[], blocked: Set<string>, merged: Set<string>, phase?: { name: string; open: Card[] } | null, repoPath?: string, auto?: { go: true; next: { id: string; name: string | null } } | { go: false; why: string } | null, goal?: GoalWake | null, autonomy?: { enabled: boolean; startWhenIdle: boolean; phaseChiefs?: boolean }, consumed?: string): string {
   const ok = cards.filter((c) => merged.has(c.id) || (FILED.has(c.status) && !blocked.has(c.id)));
   const ko = cards.filter((c) => !ok.includes(c));
   return [
@@ -61,6 +61,7 @@ export function lotMessage(name: string | null, cards: Card[], blocked: Set<stri
                   : "Puis propose-le à l'opérateur : c'est lui qui le lance. Ne valide rien toi-même.",
               ]
             : ["L'autonomie est coupée sur ce dépôt : le bridge te refusera un lancement. Propose le lot suivant à l'opérateur — ou l'autonomie, s'il veut que tu enchaînes. Ne valide rien toi-même."]),
+    ...chiefRights(autonomy),
     ...(goal && !(auto && !auto.go) ? goalLines(goal, repoPath ?? "<repo>", !auto) : []),
   ].join("\n");
 }
@@ -162,7 +163,7 @@ export function gestureLine(db: BoardDb, e: AuditEntry): { repoPath: string; tex
     return { repoPath: card.repoPath, text: `Recette KO par l'opérateur sur « ${card.title} » (${card.id})${note ? ` : « ${note} »` : ""} — carte de suite « ${str("followUpTitle") ?? ""} » (${str("followUp")}).` };
   }
   if (e.action === "orchestrator.autonomy" && repoPath)
-    return { repoPath, text: `L'opérateur a réglé l'autonomie : ${d.enabled ? "activée" : "coupée"}, lancement quand rien ne tourne : ${d.startWhenIdle ? "oui" : "non"}.` };
+    return { repoPath, text: [`L'opérateur a réglé l'autonomie : ${d.enabled ? "activée" : "coupée"}, lancement quand rien ne tourne : ${d.startWhenIdle ? "oui" : "non"}.`, ...chiefRights({ enabled: d.enabled === true, phaseChiefs: d.phaseChiefs === true })].join("\n") };
   return null;
 }
 
@@ -289,7 +290,7 @@ export class OrchestratorNudger {
           : c
             ? `L'opérateur refuse l'objectif comme atteint : « ${c} ».`
             : "L'opérateur a repris l'objectif.";
-      return { repoPath: g.repoPath, text: [head, ...goalLines(this.goalWake(g.id)!, g.repoPath, true)].join("\n") };
+      return { repoPath: g.repoPath, text: [head, ...goalLines(this.goalWake(g.id)!, g.repoPath, true), ...chiefRights(this.db.autonomyOf(g.repoPath))].join("\n") };
     }
     if (e.type === LATE_COMMITS) {
       const card = e.cardId ? this.db.getCard(e.cardId) : null;

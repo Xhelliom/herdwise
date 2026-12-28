@@ -69,6 +69,14 @@ export function findOrchestrator(snap: EngineSnapshot, repoPath: string, ignore?
 /** The note's ceiling when it is read back into a start prompt (the db keeps the same bound). */
 const MEMORY_IN_PROMPT = 4_000;
 
+/** The right to start phase chiefs, said wherever the orchestrator learns its autonomy rights; no line without it (ADR 0088). Pure. */
+export const chiefRights = (a?: { enabled: boolean; phaseChiefs?: boolean } | null): string[] =>
+  a?.enabled && a.phaseChiefs
+    ? [
+        "Chefs de phase automatiques : tu peux confier une phase à un chef (POST /api/phases/<id>/chief, avec ton x-herdwise-pane ; 3 vivants au plus). Un chef pour une grosse phase, quand au moins deux phases indépendantes avancent en même temps et demandent peu de choix à l'opérateur ; jamais pour une phase courte ou qui attend surtout l'opérateur. Quand tu en démarres un, dis à l'opérateur lequel et pourquoi.",
+      ]
+    : [];
+
 /**
  * What the orchestrator is told when it starts. Pure. `memory` is the note it wrote to its next self
  * (ADR 0023): a pane that was renewed, lost or compacted starts from it instead of from nothing.
@@ -77,6 +85,7 @@ export function orchestratorPrompt(
   repoPath: string,
   memory: { note: string; updatedAt: number } | null = null,
   webBase: string | null = null,
+  autonomy: { enabled: boolean; phaseChiefs?: boolean } | null = null,
 ): string {
   const base = (webBase ?? "").replace(/\/+$/, "");
   const lines = [
@@ -96,6 +105,7 @@ export function orchestratorPrompt(
     "  Si l'opérateur te demande de lancer et que le bridge refuse (403), cite-lui la raison exacte du refus et le réglage qui",
     "  le permettrait (un objectif actif, ou l'Autonomie du projet : « Lui laisser lancer le lot planifié suivant », « Peut",
     "  démarrer un lot quand rien ne tourne ») — pas « clique ici » par défaut.",
+    ...chiefRights(autonomy).map((l) => `- ${l}`),
     "- Valider une phase (un jalon) est aussi son geste : POST /api/phases/<id>/close ou /seal te sont refusés. Quand une phase te semble finie, DIS-LE et propose la validation (où vont les étapes ouvertes) ; ne la fais pas.",
     "- Quand une décision est structurante (nouvelle phase, redécoupage, ordre des lots), propose-la d'abord et attends son accord avant d'écrire — sauf s'il te l'a déjà demandée : sa demande est l'accord.",
     "- Décide `maxParallel` d'un lot d'après les cartes : celles qui touchent les mêmes fichiers passent une à la fois.",
@@ -190,7 +200,7 @@ export interface OrchestratorDeps {
   /** Where the repo's last orchestrator conversation is looked for, so a plain start resumes it (a reboot, herdr 0.9 gone). */
   transcripts?: TranscriptSource;
   /** The board, for an `@orchestrateur` owed from the project thread (mention-wake.ts) — none in tests that don't care. */
-  db?: Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities" | "getPhase" | "getPhaseChief" | "listPhaseChiefs">;
+  db?: Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities" | "getPhase" | "getPhaseChief" | "listPhaseChiefs" | "autonomyOf">;
 }
 
 /** Starts in flight, so two taps on "Démarrer" make one agent, not a name clash. */
@@ -232,7 +242,7 @@ async function doStart(deps: OrchestratorDeps, repoPath: string, ignore?: string
   await launchAgent(herdr, paneId, kind, orchestratorName(repoPath), wait, args);
   // An `@orchestrateur` left while none ran rides the start prompt (mention-wake.ts); a resumed one is told by the waker.
   const mention = deps.db ? projectMentionOwed(deps.db, repoPath, snapshot()) : null;
-  const prompt = orchestratorPrompt(repoPath, memory?.(repoPath) ?? null, cfg.allowedOrigins?.[0] ?? null);
+  const prompt = orchestratorPrompt(repoPath, memory?.(repoPath) ?? null, cfg.allowedOrigins?.[0] ?? null, deps.db?.autonomyOf(repoPath));
   const landed = await promptAndConfirm(herdr, paneId, mention ? `${prompt}\n\n${projectMentionNotice(repoPath, mention.from, threadImageFiles(cfg.stateDir, repoPath, mention.images))}` : prompt, wait, { firstAfterLaunch: true });
   if (mention && landed) recordProjectMentionTold(deps.db!, repoPath, mention);
   console.log(`[orchestrator] agent ready in ${paneId} (${repoPath})`);
