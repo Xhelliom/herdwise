@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { enableAutoMerge, type GitRunner } from "./git.ts";
-import { humanMessage, mergePlanFor, REBASE_OFF_NOTE } from "./merge-plan.ts";
+import { humanMessage, mergePlanFor, REBASE_OFF_NOTE, REBASE_REFUSED_NOTE } from "./merge-plan.ts";
 
 const a = { title: "Historique lisible", spec: "Pourquoi : le détail se perd.\n\n1. Quoi : un commit par carte.\n- Ensuite.\n- Pas celle-ci.", category: "feature" as const };
 const b = { title: "fix(lot): base de fusion", spec: null, category: "bug" as const };
@@ -18,7 +18,10 @@ describe("humanMessage (ADR 0075)", () => {
 
 describe("mergePlanFor — the merge mode (ADR 0075)", () => {
   it("a lot of several cards merges in rebase when the repo allows it", () => {
-    expect(mergePlanFor([a, b], ["squash", "rebase"])).toEqual({ mode: "rebase" });
+    expect(mergePlanFor([a, b], ["squash", "rebase"])).toEqual({
+      mode: "rebase",
+      fallback: { mode: "squash", subject: expect.any(String), body: "- feat: Historique lisible\n- fix(lot): base de fusion", note: REBASE_REFUSED_NOTE },
+    });
   });
   it("one card: squash under its human message, whatever the repo allows", () => {
     expect(mergePlanFor([a], ["squash", "rebase"])).toEqual({ mode: "squash", ...humanMessage(a) });

@@ -388,6 +388,8 @@ export function describeEvent(event: BoardEvent, ids?: RepoIdentities): string {
       return t("journal.prMerged");
     case "card.pr_closed":
       return t("journal.prClosed");
+    case "card.merge_mode":
+      return String(p.note ?? "");
     case "card.base_moved":
       return t("journal.baseMoved", { from: String(p.from), to: String(p.to) });
     case "wrapup.requested":

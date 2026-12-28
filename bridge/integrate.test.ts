@@ -869,6 +869,19 @@ describe("landPr / mergeWhenReady — landing a PR (ADR 0027, 0029, 0036)", () =
     expect(t.store.listEvents(t.card.id).find((e) => e.type === "card.automerge_refused")?.payload).not.toHaveProperty("boardMerges");
   });
 
+  it("a rebase GitHub cannot replay is squashed once, under the lot's message, with a note; a second refusal stops", async () => {
+    const CANT = "GraphQL: This branch can’t be rebased (mergePullRequest)";
+    const merge = { mode: "rebase" as const, fallback: { mode: "squash" as const, subject: "feat: Lot", body: "- a\n- b", note: "why" } };
+    for (const second of [true, "Required status check \"ci\" is expected."]) {
+      const answers = [CANT, second];
+      const t = setup({ merge: () => answers.shift()! });
+      await t.again({ ...green, merge } as typeof green);
+      expect(t.calls.filter((a) => a[1] === "merge").map((a) => a.slice(3))).toEqual([["--rebase"], ["--squash", "--subject", "feat: Lot", "--body", "- a\n- b"]]);
+      expect(t.store.listEvents(t.card.id).find((e) => e.type === "card.merge_mode")?.payload).toEqual({ mode: "squash", note: "why" });
+      expect(t.merges()).toEqual([expect.objectContaining(second === true ? { merged: true } : { merged: false, reason: `merge refused: ${second}` })]);
+    }
+  });
+
   const GATEWAY = "non-200 OK status code: 504 Gateway Timeout";
 
   it("a merge command that fails with the PR read MERGED after it is a merge", async () => {
