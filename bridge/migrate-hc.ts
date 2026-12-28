@@ -1,6 +1,7 @@
 import type { AgentAdapter } from "./adapters.ts";
 import type { BoardDb, Card } from "./db.ts";
 import { boardTab, type BoardTab, type Mux } from "./mux/mux.ts";
+import type { TranscriptSource } from "./transcript.ts";
 import type { AgentView } from "./types.ts";
 import { agentNameFor, cardTab, launchAgent, outOfSight } from "./cards.ts";
 import { ownerOf } from "./mux/composite.ts";
@@ -42,6 +43,39 @@ export function migrateBlock(input: {
   if (input.pane.status !== "idle" && input.pane.status !== "done") return "busy";
   if (!input.hcUp) return "hc-down";
   return null;
+}
+
+/**
+ * The conversation to resume for a Claude pane: herdr's, else the one its process names
+ * (`sessions/<pid>.json`), taken only when its log is on disk. Never guessed from the directory:
+ * another agent may share it.
+ */
+async function conversationOf(source: TranscriptSource, herdr: Mux, pane: AgentView): Promise<string | null> {
+  if (pane.agentSessionId) return pane.agentSessionId;
+  try {
+    const proc = await herdr.paneProcess(pane.paneId);
+    const id = proc && (await source.sessionIdOf?.(proc.pid));
+    return id && (await source.resolve(id)) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** {@link migrateBlock} for a live pane; the process and then hc are asked only once the cheaper reasons have passed. */
+export async function liveMigrateBlock(deps: {
+  source: TranscriptSource;
+  herdr: Mux;
+  hc: Mux;
+  pane: AgentView | undefined;
+  adapter: AgentAdapter | undefined;
+}): Promise<MigrateBlock | null> {
+  const { pane, adapter } = deps;
+  let block = migrateBlock({ pane, adapter, hcUp: true });
+  if (block === "no-session-id") {
+    const agentSessionId = await conversationOf(deps.source, deps.herdr, pane!);
+    if (agentSessionId) block = migrateBlock({ pane: { ...pane!, agentSessionId }, adapter, hcUp: true });
+  }
+  return block ?? ((await deps.hc.ping()) ? null : "hc-down");
 }
 
 /** The reasons, in the operator's words (the per-pane route and « Tout migrer »'s bilan). */
@@ -91,10 +125,13 @@ export type MigrateResult =
  * would both append to its transcript. Any hc failure relaunches under 0.9 with the same resume, in a
  * spare shell opened BEFORE the close — closing a space's last pane closes the space (measured), and
  * a fallback with nowhere to open would lose the agent. No spare, no migration: nothing is touched.
- * The caller has checked {@link migrateBlock}.
+ * The conversation is read again right before the close: it may have changed since the button was shown,
+ * and an agent whose conversation is no longer known is left running.
+ * The caller has checked {@link liveMigrateBlock}.
  */
 export async function migrateToHc(deps: {
   db: BoardDb;
+  source: TranscriptSource;
   herdr: Mux;
   hc: Mux;
   /** The card session running in the pane; absent for a pane no card owns (orchestrator, free agent). */
@@ -110,10 +147,9 @@ export async function migrateToHc(deps: {
   /** Reattach the card's session to where the agent runs now; a pane without a card has nothing to reattach. */
   const moved = (to: string, mux: string, error?: string) => {
     if (!session) return;
-    db.patchSession(session.id, { paneId: to });
+    db.patchSession(session.id, { paneId: to, agentSessionId: conversation });
     db.recordEvent(session.cardId, "session.migrated", { sessionId: session.id, from: pane.paneId, to, mux, ...(error ? { error } : {}) });
   };
-  const resume = ["--resume", pane.agentSessionId!];
   // The cwd already ran Claude, so it is trusted: no trustFolder, no trust screen (measured).
   const name = agentNameFor(deps.name);
   const sleep = deps.sleep;
@@ -124,6 +160,13 @@ export async function migrateToHc(deps: {
   } catch (err) {
     return { ok: false, kind: "untouched", message: `herdr 0.9 n'a pas ouvert de shell de secours (${(err as Error).message}) — rien n'a changé` };
   }
+
+  const conversation = await conversationOf(deps.source, herdr, pane);
+  if (!conversation) {
+    await herdr.closePane(spare).catch(() => {});
+    return { ok: false, kind: "untouched", message: `${MIGRATE_BLOCK_FR["no-session-id"]} — rien n'a changé` };
+  }
+  const resume = ["--resume", conversation];
 
   // Between the close and the reattach the pane is missing from the snapshot — not an orphan.
   if (session) outOfSight.add(session.id);
@@ -144,7 +187,7 @@ export async function migrateToHc(deps: {
       moved(spare, "herdr09", message);
       return { ok: false, kind: "fell-back", paneId: spare, message: `herdr-core a refusé (${message}) — l'agent est relancé sous herdr 0.9` };
     } catch (err2) {
-      return { ok: false, kind: "lost", message: `herdr-core (${message}) puis herdr 0.9 (${(err2 as Error).message}) ont refusé — reprendre à la main : claude --resume ${pane.agentSessionId}` };
+      return { ok: false, kind: "lost", message: `herdr-core (${message}) puis herdr 0.9 (${(err2 as Error).message}) ont refusé — reprendre à la main : claude --resume ${conversation}` };
     } finally {
       if (session) outOfSight.delete(session.id);
     }
