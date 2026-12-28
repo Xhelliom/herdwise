@@ -114,13 +114,13 @@ describe("api client — request timeouts", () => {
     expect(spy).toHaveBeenCalledWith(20_000);
   });
 
-  it("applies UPLOAD_TIMEOUT_MS (60s) to image uploads", async () => {
+  it("applies UPLOAD_TIMEOUT_MS (150s) to uploads", async () => {
     server.use(
       http.post(/\/api\/pane\/[^/]+\/upload$/, () => HttpResponse.json({ ok: true, path: "/x.png" })),
     );
     const spy = vi.spyOn(AbortSignal, "timeout");
     await uploadImage("w1:p1", new File(["x"], "x.png", { type: "image/png" }));
-    expect(spy).toHaveBeenCalledWith(60_000);
+    expect(spy).toHaveBeenCalledWith(150_000);
   });
 
   it("gives merge/pr/resolve the 3-minute integration budget, other integration actions the 20s one", async () => {

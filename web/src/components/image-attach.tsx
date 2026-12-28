@@ -1,26 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { ArrowUpRight, Circle, Crop, ImageIcon, Loader2, Pencil, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Circle, Crop, FileText, ImageIcon, Loader2, Pencil, Undo2, X } from "lucide-react";
 
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
 import { dataUrl, type ImageUpload } from "@/hooks/use-image-upload";
+import { formatBytes } from "@/lib/format";
 import { cropOf, drawMarks, exportEdited, rectFrom, type Edit, type EditTool, type Pt } from "@/lib/image-edit";
 import { setStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 // What every draft box that carries a screenshot shows around the shared upload hook: the preview a
 // paste or a pick opens (Attach the original as is, or Edit it first), and the thumbnails of what the
-// draft already carries, each with its ✕. The mechanism stays the hook's — this is only its face.
+// draft already carries, each with its ✕. Any other file is a chip: its name, its size, its ✕. The mechanism stays the hook's — this is only its face.
 
-/** The thumbnails above the input, and the spinner while an upload is on its way. */
+/** The thumbnails and file chips above the input, and the spinner while an upload is on its way. */
 export function AttachedImages({ upload, className }: { upload: ImageUpload; className?: string }) {
   const t = useT();
+  const locale = useLocale();
   if (!upload.uploading && upload.images.length === 0) return null;
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {upload.images.map((img) => {
+        if (img.file) {
+          const { name, size } = img.file;
+          return (
+            <div key={img.n} className="flex max-w-full items-center gap-1 rounded-full bg-muted/60 pl-2.5 text-xs">
+              <FileText className="size-3 shrink-0" />
+              <span className="truncate font-medium">{name}</span>
+              <span className="shrink-0 text-muted-foreground">{formatBytes(size, locale)}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 shrink-0 rounded-full"
+                onClick={() => upload.remove(img.n)}
+                aria-label={t("file.remove", { name })}
+              >
+                <X className="size-3" />
+              </Button>
+            </div>
+          );
+        }
         const name = `#${img.n}`;
         return (
           <div key={img.n} className="relative size-14 overflow-hidden rounded-md border border-border bg-muted">

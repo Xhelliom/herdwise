@@ -39,7 +39,7 @@ const PERSISTENCE: Record<string, string> = {
   "opencode-store.ts": "reads opencode's own database, read-only",
   "push.ts": "state dir file — walked by walkFiles",
   "rollback.ts": "update-target in the plugin config dir, consumed and deleted by the next update — nothing to restore",
-  "server.ts": "uploads/ under the state dir — walked by walkFiles",
+  "uploads.ts": "uploads/ under the state dir — walked by walkFiles",
   "snooze.ts": "state dir file — walked by walkFiles",
   "thread-images.ts": "thread-images/<repo>/ under the state dir — walked by walkFiles",
   "update.ts": "state dir file — walked by walkFiles",

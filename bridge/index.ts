@@ -70,7 +70,7 @@ import { backfillBaseRefs, cardDiffSummary } from "./git.ts";
 import { ClaudeTranscriptSource, resolveWithoutSession, TranscriptStore } from "./transcript.ts";
 import { processStartedAt } from "./proc.ts";
 import { sweepBackupParts } from "./backup.ts";
-import { SWEEP_INTERVAL_MS, sweepUploads } from "./uploads.ts";
+import { citedByOpenCard, SWEEP_INTERVAL_MS, sweepUploads } from "./uploads.ts";
 import { sweepOrphanDeliverables } from "./deliverables.ts";
 import { sweepWorktrees } from "./worktree-sweep.ts";
 import { retireHook } from "./retire-terminals.ts";
@@ -94,7 +94,7 @@ const cfg = loadConfig();
 cfg.publicHosts.push(...readTailnetHosts(cfg.port));
 
 // Ensure the state dir exists with private (0700) perms before push/snooze/uploads write into it —
-// it holds push subscription endpoints and uploaded images, so keep it owner-only.
+// it holds push subscription endpoints and uploaded files, so keep it owner-only.
 await mkdir(cfg.stateDir, { recursive: true, mode: 0o700 });
 
 // ── Process-global services, shared across every session ─────────────────────
@@ -495,24 +495,20 @@ await registry.refresh();
 const refreshTimer = setInterval(() => void registry.refresh(), SESSION_REFRESH_MS);
 refreshTimer.unref();
 
-// Prune uploaded images past their TTL: once at startup, then on an interval. Uploads are single-use
-// (Herdr reads them by path when the message is sent), so nothing else reclaims them. unref() so the
-// timer never keeps the process alive; it's also cleared on shutdown.
-const uploadsDir = join(cfg.stateDir, "uploads");
-void sweepUploads(uploadsDir).then((removed) => {
-  if (removed.length) console.log(`[uploads] swept ${removed.length} expired image(s) at startup`);
-});
+// Prune uploads past their TTL, except those an open card cites: once at startup, then on an interval.
+// Nothing else reclaims them. unref() so the timer never keeps the process alive; it's also cleared on shutdown.
+async function sweepExpiredUploads(): Promise<void> {
+  const removed = await sweepUploads(join(cfg.stateDir, "uploads"), undefined, undefined, undefined, citedByOpenCard(board.listCards()));
+  if (removed.length) console.log(`[uploads] swept ${removed.length} expired file(s)`);
+}
+void sweepExpiredUploads();
 // A card deleted outside the card route (copilot, conversion) leaves its deliverables behind: once at boot.
 void sweepOrphanDeliverables(cfg.stateDir, (id) => board.getCard(id) !== null).then((gone) => {
   if (gone.length) console.log(`[deliverables] removed ${gone.length} orphaned card store(s)`);
 });
 // A backup or a restore cut by the last stop leaves its temporary file, gigabytes of it.
 void sweepBackupParts(cfg.stateDir).catch(() => {});
-const sweepTimer = setInterval(() => {
-  void sweepUploads(uploadsDir).then((removed) => {
-    if (removed.length) console.log(`[uploads] swept ${removed.length} expired image(s)`);
-  });
-}, SWEEP_INTERVAL_MS);
+const sweepTimer = setInterval(() => void sweepExpiredUploads(), SWEEP_INTERVAL_MS);
 sweepTimer.unref();
 
 const server = startServer({
