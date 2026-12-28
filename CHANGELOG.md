@@ -9,6 +9,18 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.3.2] - 2026-12-28
+
+### Fixed
+
+- "All out" runs 5 lots at once; pressing it again raises a lower number to 5. (feb4225)
+- A lot whose PR GitHub cannot rebase (merge commit in the branch) is squashed instead of halting, and the card says why. (a0d9b83)
+- “Migrate to herdr-core”: offered for a Claude agent even when herdr 0.9 does not report its conversation. (71e1b15)
+- An agent pane can no longer migrate a card's agent: it stays the operator's gesture. (71e1b15)
+- Reading view and context gauge: Claude agents sharing a directory, or in a renamed one, each get their own conversation. (c6d1058)
+- A one-PR lot's pull request can be merged from the app: “Merge” on one of its cards no longer fails with “the repository is not on board/lot-…”. (e91c457)
+- Two lots whose cards only run the same test script can start together: a script cited as a command no longer counts as a shared file. (95e6e4a)
+
 ## [1.3.1] - 2026-12-25
 
 ### Fixed
