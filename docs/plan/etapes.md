@@ -891,6 +891,21 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   - [x] La fin de tour d’un chef ne notifie pas le téléphone ; un chef bloqué à l’écran, si (testé)
   - [x] ADR 0087 et skill à jour, fragment changes/ en bump patch
 
+### Lot — Chefs : ce que l'utilisateur verra (launched, one at a time)
+
+- **Chef de phase : dire ce que l'utilisateur verra de chaque lot qu'il propose** — done
+
+  Pendant un essai, un chef de phase a proposé un lot dont les corrections étaient justes mais invisibles à l'usage : une autre règle du produit empêchait la situation de se produire. Ni lui ni l'orchestrateur ne l'ont vu avant le lancement.
+  
+  Dans bridge/phase-chief.ts, chiefPrompt : ajouter à la consigne du chef qu'avant de proposer un lot (« À décider »), il vérifie dans le code que la situation visée peut vraiment se produire à l'usage, puis dit en une phrase ce que l'utilisateur verra ou pourra faire de différent. Si rien n'est visible (préparation, socle, correctif interne), il le dit franchement et donne la raison de le faire quand même. La phrase compte dans les une à trois phrases du message : ajuster la description de « À décider » plutôt qu'ajouter un quatrième type de retour.
+  
+  Texte de consigne seulement : aucun champ, aucune route, aucun contrôle côté bridge. Le chef ne lance toujours pas ses lots. Test dans bridge/phase-chief.test.ts, fragment dans changes/.
+
+  - [x] La consigne demande, pour chaque lot proposé, ce que l'utilisateur verra de différent, après vérification dans le code que la situation peut se produire
+  - [x] Un lot sans effet visible doit être annoncé comme tel, avec sa raison
+  - [x] Les trois débuts de message (Fait, Bloqué, À décider) et l'interdiction de lancer un lot sont inchangés
+  - [x] Un test vérifie la présence de cette demande dans chiefPrompt
+
 ### Not in a lot
 
 - **Reprise après redémarrage : une conversation n’est relancée que dans un seul terminal** — done
