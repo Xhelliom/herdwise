@@ -12,6 +12,8 @@ export interface MergePlan {
   body?: string;
   /** Set when the plan is not the one wanted — said once on the card, never an error. */
   note?: string;
+  /** A rebase's plan B, used once when GitHub cannot replay the branch (a merge commit in it). */
+  fallback?: MergePlan;
 }
 
 const TYPE: Record<string, string> = { feature: "feat", bug: "fix", test: "test", docs: "docs", chore: "chore", explore: "docs", business: "docs" };
@@ -32,6 +34,8 @@ export function humanMessage(card: Pick<Card, "title" | "spec" | "category">): {
 
 export const REBASE_OFF_NOTE =
   "rebase merge is not allowed on this repository: the lot is squashed into one commit — allowing it is the operator's repository setting";
+export const REBASE_REFUSED_NOTE =
+  "GitHub could not rebase the lot's branch (it holds a merge commit): the lot is squashed into one commit";
 
 /**
  * The merge for a PR carrying `cards` cards, given the modes the repo allows (`mergeModesOf`; empty
@@ -39,13 +43,13 @@ export const REBASE_OFF_NOTE =
  */
 export function mergePlanFor(cards: Pick<Card, "title" | "spec" | "category">[], allowed: MergeMode[], lotName?: string | null): MergePlan {
   if (cards.length === 1) return { mode: "squash", ...humanMessage(cards[0]!) };
-  if (allowed.includes("rebase")) return { mode: "rebase" };
-  return {
-    mode: "squash",
+  const squash = {
+    mode: "squash" as const,
     subject: `feat: ${lotName?.trim() || cards.map((c) => c.title.trim()).join(", ")}`.slice(0, 100),
     body: cards.map((c) => `- ${humanMessage(c).subject}`).join("\n"),
-    note: REBASE_OFF_NOTE,
   };
+  if (allowed.includes("rebase")) return { mode: "rebase", fallback: { ...squash, note: REBASE_REFUSED_NOTE } };
+  return { ...squash, note: REBASE_OFF_NOTE };
 }
 
 /**

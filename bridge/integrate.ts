@@ -546,10 +546,18 @@ export async function mergeWhenReady(
   }
   // What was approved, and nothing pushed since it was read.
   const flags = review ? ["--match-head-commit", review.head] : [];
-  let r = await enableAutoMerge(repoPath, branch, gh, flags, gate.merge?.mode, gate.merge);
-  if (!r.ok && classifyMergeRefusal(r.error) === "race") {
+  const merge = async (plan: MergePlan | undefined) => {
+    const first = await enableAutoMerge(repoPath, branch, gh, flags, plan?.mode, plan);
+    if (first.ok || classifyMergeRefusal(first.error) !== "race") return first;
     await new Promise((done) => setTimeout(done, RACE_RETRY_MS));
-    r = await enableAutoMerge(repoPath, branch, gh, flags, gate.merge?.mode, gate.merge);
+    return enableAutoMerge(repoPath, branch, gh, flags, plan?.mode, plan);
+  };
+  let r = await merge(gate.merge);
+  // A branch updated from its base holds a merge commit GitHub may not replay: squash, never rewrite it.
+  const plan = gate.merge?.fallback;
+  if (!r.ok && plan && /can.t be rebased/i.test(r.error)) {
+    db.recordEvent(cardId, "card.merge_mode", { mode: plan.mode, note: plan.note });
+    r = await merge(plan);
   }
   if (!r.ok && review && /head branch was modified/i.test(r.error)) return waitReview(`commits were pushed after ${review.by} approved — waiting for a review`);
   const refusal = r.ok ? null : classifyMergeRefusal(r.error);

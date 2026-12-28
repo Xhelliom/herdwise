@@ -31,6 +31,9 @@ la branche de lot n'a pas de checkout ([0041](./0041-a-lot-can-open-one-pr-for-a
 - **Rebase interdit sur le dépôt** (`mergeModesOf`, ou illisible) : squash, sujet = nom du lot, corps =
   un titre par carte, et un événement `card.merge_mode` sur la carte de la PR. Jamais une erreur :
   autoriser le rebase est un réglage du dépôt, le geste de l'opérateur.
+- **Rebase refusé par GitHub** (« This branch can’t be rebased » : la branche contient un commit de
+  fusion, venu d'une mise à jour avec la base) : une seule nouvelle tentative, avec le même squash,
+  notée sur la carte. La branche publiée n'est jamais réécrite.
 
 ## Consequences
 
