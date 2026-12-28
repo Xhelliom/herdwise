@@ -10,6 +10,7 @@ import { usePendingConfirm } from "@/hooks/use-pending-confirm";
 import { isReadOnly } from "@/lib/types";
 import type { DeviceAuth } from "@/lib/types";
 import { boardErrorMessage } from "@/lib/board";
+import { formatBytes } from "@/lib/format";
 
 // "Backup" — one file with everything Herdwise persists: the board's cards and their history, the
 // deliverables, the server-side preferences, and this browser's own (see lib/backup.ts). Both directions live in
@@ -19,13 +20,6 @@ import { boardErrorMessage } from "@/lib/board";
 // file is picked — the confirm names what is about to happen instead of guarding an empty gesture.
 // Read-only devices get neither: both routes are write-gated on the bridge, so say why rather than
 // let the tap 403.
-
-/** "2.7 GB" / « 2,7 Go », in the units a file manager shows. */
-function formatBytes(bytes: number, locale: string): string {
-  const units = ["kilobyte", "megabyte", "gigabyte"];
-  const i = bytes >= 1e9 ? 2 : bytes >= 1e6 ? 1 : 0;
-  return new Intl.NumberFormat(locale, { style: "unit", unit: units[i], maximumFractionDigits: 1 }).format(bytes / 1000 ** (i + 1));
-}
 
 export function BackupControl({ device, restartCommand }: { device: DeviceAuth | undefined; restartCommand?: string }) {
   const t = useT();

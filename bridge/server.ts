@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, extname, join, normalize, sep } from "node:path";
 import { adapterFor, type AgentAdapter } from "./adapters.ts";
@@ -64,14 +63,14 @@ import type {
   TranscriptEntry,
   UploadResponse,
 } from "./types.ts";
+import { MAX_UPLOAD_BYTES, saveUpload } from "./uploads.ts";
 
-// Image upload limits. Herdr's socket only carries text/keys, so we can't paste an image into the
-// terminal — instead we save it to a host file and the client references its path in the message
-// (the agent reads images by path). See uploadPane().
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
-// Multipart wraps the file in a boundary + part headers, so a legitimately-sized image arrives a
+// File upload. Herdr's socket only carries text/keys, so we can't paste a file into the terminal —
+// instead we save it to a host file and the client references its path in the message. See uploadPane().
+// Multipart wraps the file in a boundary + part headers, so a legitimately-sized file arrives a
 // little over MAX_UPLOAD_BYTES on the wire. Allow a small slack for the Content-Length pre-check.
 const MAX_UPLOAD_OVERHEAD = 64 * 1024; // 64 KB
+const UPLOAD_TOO_LARGE = { ok: false, error: "file too large (max 25 MB)" } satisfies UploadResponse;
 // Hard cap the runtime enforces on ANY request body (Bun.serve maxRequestBodySize). Bigger than the
 // upload cap + overhead so the handler's own 413 fires first for honest clients; this cuts off a
 // chunked or lying client that never sends an accurate Content-Length. Sized for the largest
@@ -79,12 +78,6 @@ const MAX_UPLOAD_OVERHEAD = 64 * 1024; // 64 KB
 const MAX_REQUEST_BODY_BYTES = 26 * 1024 * 1024; // 26 MB
 // Upper bound on the pane-read `lines` param — don't trust the client (or Herdr) to cap it.
 const MAX_READ_LINES = 10_000;
-const IMAGE_EXT: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
 
 // The built PWA lives in web/dist (Vite output). If it's missing, the bridge still runs the API
 // — only the static UI 503s with a hint to build.
@@ -1377,9 +1370,9 @@ async function createWorkspace(
   }
 }
 
-// Save an uploaded image to a host file and return its absolute path. The client then references
-// that path in a message; Claude Code / Codex read images by path (the terminal can't take a
-// pasted image over the socket). Validated by MIME and size; the filename is server-generated.
+// Save an uploaded file — any type — to a host file and return its absolute path. The client then
+// references that path in a message, and the agent reads it there. Validated by size; the name is
+// server-generated, followed by the original one cleaned (uploads.ts). Never served back.
 async function uploadPane(
   cfg: Config,
   paneId: string,
@@ -1390,16 +1383,13 @@ async function uploadPane(
 ): Promise<Response> {
   const ae = req.headers.get("accept-encoding");
   // Reject an oversize upload by its declared Content-Length BEFORE buffering — req.formData()
-  // reads the whole body into memory first, so a 100 MB "image" would be materialised just to fail
+  // reads the whole body into memory first, so a 100 MB file would be materialised just to fail
   // the size check below. Multipart adds a boundary + part headers, so allow a small slack.
   const declared = Number(req.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES + MAX_UPLOAD_OVERHEAD) {
     return secure(
       new Response(
-        JSON.stringify({
-          ok: false,
-          error: "image too large (max 10 MB)",
-        } satisfies UploadResponse),
+        JSON.stringify(UPLOAD_TOO_LARGE),
         { status: 413, headers: { "content-type": "application/json; charset=utf-8" } },
       ),
     );
@@ -1414,22 +1404,12 @@ async function uploadPane(
   if (!(file instanceof File)) {
     return json({ ok: false, error: "no file" } satisfies UploadResponse, ae);
   }
-  const ext = IMAGE_EXT[file.type];
-  if (!ext) {
-    return json({ ok: false, error: `unsupported type: ${file.type || "unknown"}` } satisfies UploadResponse, ae);
-  }
   if (file.size > MAX_UPLOAD_BYTES) {
-    return json({ ok: false, error: "image too large (max 10 MB)" } satisfies UploadResponse, ae);
+    return json(UPLOAD_TOO_LARGE, ae);
   }
   try {
     const dir = join(cfg.stateDir, "uploads");
-    // 0700 — uploads (and the state dir they live under) may hold sensitive images; keep them
-    // owner-only. recursive:true applies the mode to any intermediate dirs it creates too.
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    const safePane = paneId.replace(/[^A-Za-z0-9_-]/g, "_");
-    const filename = `${safePane}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-    const fullPath = join(dir, filename);
-    await Bun.write(fullPath, file);
+    const filename = await saveUpload(dir, paneId, file);
     audit.record({
       action: "upload",
       paneId,
@@ -1437,7 +1417,7 @@ async function uploadPane(
       device,
       detail: { filename: file.name, size: file.size, saved: filename },
     });
-    return json({ ok: true, path: fullPath } satisfies UploadResponse, ae);
+    return json({ ok: true, path: join(dir, filename) } satisfies UploadResponse, ae);
   } catch (err) {
     return json({ ok: false, error: (err as Error).message } satisfies UploadResponse, ae);
   }

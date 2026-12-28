@@ -27,3 +27,10 @@ export function timeAgo(ts: number, now: number = Date.now()): string {
   if (hrs < 24) return `${hrs}h ago`;
   return `${Math.floor(hrs / 24)}d ago`;
 }
+
+/** "2.7 GB" / « 2,7 Go », in the units a file manager shows. */
+export function formatBytes(bytes: number, locale: string): string {
+  const units = ["kilobyte", "megabyte", "gigabyte"];
+  const i = bytes >= 1e9 ? 2 : bytes >= 1e6 ? 1 : 0;
+  return new Intl.NumberFormat(locale, { style: "unit", unit: units[i], maximumFractionDigits: 1 }).format(bytes / 1000 ** (i + 1));
+}

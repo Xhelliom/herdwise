@@ -1,7 +1,7 @@
 import { useT } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { Check, Eye, EyeOff, FolderGit2, ImagePlus, Loader2, Pencil } from "lucide-react";
+import { Check, Eye, EyeOff, FolderGit2, Paperclip, Loader2, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
@@ -67,7 +67,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
   // A self-update reload must not eat a half-dictated brain dump.
   useHoldReload("new-card", open);
 
-  // Paste a screenshot into the dump and its host path lands in the text — the same upload the
+  // Paste a file into the dump and its host path lands in the text — the same upload the
   // composer uses on a live pane, from the same hook, so there is one mechanism and not two. The
   // card has no pane, so the upload is owned by the sheet: `new-card` names the saved file and the
   // audit line. The board is always the primary session, so no `session` is passed.
@@ -78,7 +78,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
   // typed with the on-screen keyboard, which has no "paste an image" of its own, so a paste-only
   // wiring meant the feature existed and could not be reached. Same input/button pair as the
   // composer's, over the same `uploadImage`.
-  function onPickImage(e: ChangeEvent<HTMLInputElement>) {
+  function onPickFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // allow re-picking the same file
     if (file) upload.pick(file);
@@ -164,7 +164,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
     if (!title || creating) return;
     setCreating(true);
     setError(null);
-    const body = upload.expand(text).trim(); // each [Image #N] token becomes its path
+    const body = upload.expand(text).trim(); // each [Image #N] / [File #N] token becomes its path
     try {
       await onCreate({
         title,
@@ -245,7 +245,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
               looking, and there is one control rather than a control plus a toast. */}
           <AttachedImages upload={upload} className="px-1" />
           <div className="flex px-1">
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickImage} />
+            <input ref={fileRef} type="file" hidden onChange={onPickFile} />
             <Button
               type="button"
               variant="ghost"
@@ -254,7 +254,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
               disabled={upload.uploading}
               onClick={() => fileRef.current?.click()}
             >
-              {upload.uploading ? <Loader2 className="size-3.5 animate-spin" /> : <ImagePlus className="size-3.5" />}
+              {upload.uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Paperclip className="size-3.5" />}
               {upload.uploading ? t("newcard.uploading") : t("newcard.attach")}
             </Button>
           </div>

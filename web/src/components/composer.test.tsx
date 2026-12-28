@@ -136,7 +136,7 @@ describe("Composer — floating pill", () => {
     const user = userEvent.setup();
     renderComposer({ onSwitchPane: vi.fn() });
     await user.click(screen.getByRole("button", { name: "More reply tools" }));
-    for (const name of ["Attach image", "Keys", "Quick", "Agent", "Switch pane", "Copy terminal buffer", "Increase font size", "Decrease font size"]) {
+    for (const name of ["Attach a file", "Keys", "Quick", "Agent", "Switch pane", "Copy terminal buffer", "Increase font size", "Decrease font size"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: /^Raw terminal/ })).toBeInTheDocument();
@@ -863,10 +863,10 @@ describe("Composer — reload-guard hold (no-SW self-update safety gate)", () =>
 });
 
 describe("Composer — quick keys / image attach", () => {
-  it("offers Attach image in the « + » sheet", async () => {
+  it("offers Attach a file in the « + » sheet", async () => {
     const user = userEvent.setup();
     renderComposer();
-    await fromPlus(user, "Attach image"); // clickable without throwing (opens the hidden file input)
+    await fromPlus(user, "Attach a file"); // clickable without throwing (opens the hidden file input)
   });
 
   it("does not render digit shortcut buttons in the composer (they live on the Keys dock's 123 tab)", () => {
@@ -874,6 +874,27 @@ describe("Composer — quick keys / image attach", () => {
     for (const d of ["1", "2", "3", "4", "5"]) {
       expect(screen.queryByRole("button", { name: d })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("Composer — any file", () => {
+  it("a picked text file is sent as its path", async () => {
+    const user = userEvent.setup();
+    let sent: { text?: string } = {};
+    server.use(
+      http.post(/\/api\/pane\/[^/]+\/upload$/, () => HttpResponse.json({ ok: true, path: "/up/notes.txt" })),
+      http.post(/\/api\/pane\/[^/]+\/reply$/, async ({ request }) => {
+        sent = (await request.json()) as { text?: string };
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    renderComposer();
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.accept).toBe("");
+    fireEvent.change(input, { target: { files: [new File(["x"], "notes.txt", { type: "text/plain" })] } });
+    await waitFor(() => expect(screen.getByPlaceholderText(/type a reply/i)).toHaveValue("[File #1]"));
+    await user.click(screen.getByRole("button", { name: /^send/i }));
+    await waitFor(() => expect(sent.text).toBe("/up/notes.txt"));
   });
 });
 

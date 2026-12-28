@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useRevalidator, useRouteLoaderData } from "react-router";
-import { Ellipsis, ImagePlus, Loader2, Maximize2, Package } from "lucide-react";
+import { Ellipsis, Paperclip, Loader2, Maximize2, Package } from "lucide-react";
 import { OrchestratorAvatar } from "@/components/kelpie";
 
 import { useT } from "@/i18n";
@@ -132,7 +132,7 @@ export function OrchestratorPanel({
   // Kept per repo across leaving the Project page and coming back (hooks/use-pane-draft.ts).
   const { input: draft, setInput: setDraft, clearSent } = usePaneDraft(`orchestrator:${repo ?? ""}`, initialDraft);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  // A screenshot goes up under the orchestrator's own pane, its `[Image #N]` token into the draft — the composer's hook.
+  // A file goes up under the orchestrator's own pane, its token into the draft — the composer's hook.
   const upload = useImageUpload({ paneId: state?.paneId ?? "orchestrator", disabled: !state?.paneId, text: draft, setText: setDraft, inputRef });
   const fileRef = useRef<HTMLInputElement>(null);
   // The first tap of a hand-over, and the note's date at that moment: the second tap opens once it moved.
@@ -445,9 +445,9 @@ export function OrchestratorPanel({
               className="size-11 shrink-0 rounded-full bg-muted px-0 text-muted-foreground"
               disabled={upload.uploading || !state?.paneId}
               onClick={() => fileRef.current?.click()}
-              aria-label={t("pane.attach")}
+              aria-label={t("pane.attachFile")}
             >
-              {upload.uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+              {upload.uploading ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
             </Button>
           }
           send={
@@ -468,7 +468,7 @@ export function OrchestratorPanel({
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+         
           hidden
           onChange={(e) => {
             const file = e.target.files?.[0];

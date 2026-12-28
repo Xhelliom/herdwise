@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ChangeEvent, ClipboardEvent, ReactNode } from "react";
 import { useRevalidator } from "react-router";
-import { AArrowDown, AArrowUp, Check, Copy, ImagePlus, Keyboard, Loader2, PanelsTopLeft, Plus, Slash, Terminal, WrapText, X, Zap } from "lucide-react";
+import { AArrowDown, AArrowUp, Check, Copy, Paperclip, Keyboard, Loader2, PanelsTopLeft, Plus, Slash, Terminal, WrapText, X, Zap } from "lucide-react";
 
 import type { DisplayPrefs } from "@/hooks/use-display-prefs";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
@@ -165,7 +165,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   // A message sent mid-turn waits in Claude Code's queue until the turn ends; "Send now" hands it over.
   const [queued, setQueued] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  // Upload + clipboard paste, shared with every other draft box that can carry a screenshot
+  // Upload + clipboard paste, shared with every other draft box that can carry a file
   // (hooks/use-image-upload.ts) — on success the host path is appended here and the keyboard stays up.
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const upload = useImageUpload({
@@ -467,7 +467,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     focusInputEnd();
   }
 
-  // An image goes to the upload hook; a long text becomes a chip and its marker lands at the caret.
+  // A file goes to the upload hook; a long text becomes a chip and its marker lands at the caret.
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
     upload.onPaste(e);
     if (e.defaultPrevented || locked) return;
@@ -492,7 +492,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setQueued(null);
   }
 
-  function onPickImage(e: ChangeEvent<HTMLInputElement>) {
+  function onPickFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // allow re-picking the same file
     if (file) upload.pick(file);
@@ -532,10 +532,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           </div>
         )}
         {/* File input stays mounted here (not inside the keyboard-only key row) so the picker
-            callback survives the keyboard collapsing. Attach-image fires it from the action row below
+            callback survives the keyboard collapsing. Attach-file fires it from the action row below
             (always visible, not gated behind the keyboard-open quick keys); structural commands
             (New tab/space, Kill) live elsewhere; Stop (Esc) sits beside Send during a turn. */}
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickImage} />
+        <input ref={fileRef} type="file" hidden onChange={onPickFile} />
         {/* Keys / Quick dock — a single in-flow site above the pill, picked from its « + » sheet. Keys
             mounts the NavTray (unmounts on close, so tab/queue reset each open); Quick mounts the two
             one-tap reply grids plus the session's Handoff. */}
@@ -675,8 +675,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       {/* « + »: every secondary action of the reply box, at most two taps away. */}
       <BottomSheet open={drawer === "plus"} onClose={closeDrawer} title={tr("pane.composer.more")}>
         <ActionRow
-          icon={<ImagePlus className={ROW_ICON} />}
-          label={tr("pane.attach")}
+          icon={<Paperclip className={ROW_ICON} />}
+          label={tr("pane.attachFile")}
           disabled={upload.uploading || locked}
           onClick={() => {
             closeDrawer();
