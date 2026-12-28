@@ -108,7 +108,7 @@ describe("ProjectRoute", () => {
 
   it.each([
     [{ enabled: false }, "No objective · autonomy: Manual, the orchestrator launches nothing on its own."],
-    [{ enabled: true, startWhenIdle: true, maxChain: null, maxLots: 3 }, "No objective · autonomy: All out."],
+    [{ enabled: true, startWhenIdle: true, maxChain: null, maxLots: 5 }, "No objective · autonomy: All out."],
   ])("without an objective, says the real autonomy level", async (autonomy, line) => {
     server.use(
       http.get("*/api/goals", () => HttpResponse.json({ goals: [] })),
