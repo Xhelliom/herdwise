@@ -6,11 +6,14 @@
 2. Open the agent. **Reading** tab (the conversation) or **Terminal**.
 3. Write in “Reply to {name}…” → **Send** (Enter or {mod} + Enter).
 4. Common replies: **+** → **Quick** → yes · no · continue · skip · retry · commit and push.
-5. The **+** left of the input opens **Attach image**, **Keys** (special keys), **Quick**, **Agent**, **Switch pane** and **View**; the mic dictates. An attached image can be retouched with **Edit** (crop, pen, circle, arrow).
+5. The **+** left of the input opens **Attach a file**, **Keys** (special keys), **Quick**, **Agent**, **Switch pane** and **View**; the mic dictates. An attached image can be retouched with **Edit** (crop, pen, circle, arrow).
+6. **Attach a file** takes any file — PDF, text, CSV, log, archive, code — up to 25 MB; pasting one works too. It shows as a chip and a `[File #1]` marker in your text; the agent receives its path on the machine. Same in the orchestrator's drawer.
 
 **What you should see**: your reply in the conversation, the state goes from “needs you” to “working”.
 
 **Traps**
+- An attached file is erased after 48 hours, unless a card that is not done cites it.
+- A cell range copied from a spreadsheet pastes as text, not as its picture.
 - “A dialog is waiting — answer it first, then send.”: the agent is showing a menu; answer it (Keys) before sending text.
 - “Destructive: … — tap Send again to confirm”: risky command, one confirmation.
 - “Read-only — device not authorised”: this device can read, not write.

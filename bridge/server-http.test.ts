@@ -44,7 +44,7 @@ describe("the HTTP server, for real", () => {
 
   test("an oversize upload is refused", async () => {
     const form = new FormData();
-    form.set("file", new File([new Uint8Array(11 * 1024 * 1024)], "big.png", { type: "image/png" }));
+    form.set("file", new File([new Uint8Array(25.5 * 1024 * 1024)], "big.png", { type: "image/png" }));
     // The 413 leaves the body unread: that connection must not serve the next test.
     const res = await fetch(`${server.url}/api/pane/w1%3Ap1/upload`, { method: "POST", body: form, keepalive: false });
     expect(res.status).toBe(413);

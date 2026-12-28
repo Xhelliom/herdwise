@@ -164,9 +164,27 @@ describe("OrchestratorPanel", () => {
     expect(screen.queryByAltText("#1")).not.toBeInTheDocument();
   });
 
+  it("a pasted PDF is a [Fichier #N] token, sent as its path", async () => {
+    let sent: { text?: string } = {};
+    server.use(
+      http.post(/\/api\/pane\/[^/]+\/upload$/, () => HttpResponse.json({ ok: true, path: "/up/devis.pdf" })),
+      http.post("*/api/pane/w1%3Ap2/reply", async ({ request }) => {
+        sent = (await request.json()) as { text?: string };
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    mount("/g/app", { paneId: "w1:p2", running: true });
+    const box = await screen.findByLabelText("Message à l'orchestrateur");
+    const file = new File(["x"], "devis.pdf", { type: "application/pdf" });
+    fireEvent.paste(box, { clipboardData: { items: [{ kind: "file", type: file.type, getAsFile: () => file }] } });
+    await waitFor(() => expect(box).toHaveValue("[Fichier #1]"));
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    await waitFor(() => expect(sent.text).toBe("/up/devis.pdf"));
+  });
+
   it("offers the picker as a button too, for a phone", async () => {
     mount("/g/app", { paneId: "w1:p2", running: true });
-    expect(await screen.findByRole("button", { name: "Joindre une image" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Joindre un fichier" })).toBeEnabled();
   });
 
   it("sends on Enter, on Super+Enter, and keeps Shift+Enter for a newline", async () => {

@@ -64,7 +64,7 @@ export const GET_TIMEOUT_MS = 10_000;
 //   - Mutations drive a real terminal on the host, which can legitimately take a beat — more slack.
 const MUTATION_TIMEOUT_MS = 20_000;
 //   - Uploads carry a whole file over the phone's uplink — the most generous budget.
-const UPLOAD_TIMEOUT_MS = 60_000;
+const UPLOAD_TIMEOUT_MS = 150_000; // 25 MB at 1.4 Mbit/s
 //   - Integration gestures (merge/pr/resolve) run git on the host, and `pr` runs the pre-push hook —
 //     typecheck plus both test suites, one to two minutes. 20 s gave up on a PR that then opened.
 export const INTEGRATION_TIMEOUT_MS = 180_000;
