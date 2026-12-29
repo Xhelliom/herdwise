@@ -202,14 +202,14 @@ test("offline: the message waits with its image, and both go when the remote is 
   const { bare, a, b } = setup();
   a.share();
   b.share();
-  renameSync(bare, `${bare}.off`);
+  sh(a.repo, "remote", "set-url", "origin", "https://127.0.0.1:1/off.git");
   const url = await a.attach(png(10));
   a.say(`![vue](${url})`);
   await a.tick();
   expect(journalStatus(a.db, a.repo)).toMatchObject({ offline: true });
   expect(a.db.journalUnsent(a.repo)).toBe(1);
 
-  renameSync(`${bare}.off`, bare);
+  sh(a.repo, "remote", "set-url", "origin", bare);
   await a.tick();
   await b.tick();
   expect(a.db.journalUnsent(a.repo)).toBe(0);

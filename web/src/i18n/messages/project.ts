@@ -589,6 +589,7 @@ export const project = defineMessages({
     fr: { one: "{count} changement non envoyé", other: "{count} changements non envoyés" },
   },
   "project.share.offline": { en: "Offline", fr: "Hors ligne" },
+  "project.share.gone": { en: "You no longer have access, or the repository is gone", fr: "Tu n'as plus accès, ou le dépôt a disparu" },
   "project.share.readOnly": { en: "Read-only: {reason}", fr: "Lecture seule : {reason}" },
   "project.share.askWhat": {
     en: "What goes on the branch: cards and their specs, agent reports, comments and discussion images, names, git e-mail addresses and photos, and any local path written in that text.",

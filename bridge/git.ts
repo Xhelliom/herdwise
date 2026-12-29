@@ -1675,6 +1675,41 @@ export async function closePr(repoPath: string, ref: string, gh: GitRunner = run
   }
 }
 
+export type GhApiFailure = { ok: false; kind: "no-gh" | "signed-out" | "offline" | "timeout" | "rate-limit" | "no-right" | "not-found" | "refused"; error: string };
+
+/** Why GitHub's API said no, as a sentence: never `gh`'s own words. Pure. */
+export function ghApiFailure(stderr: string): GhApiFailure {
+  const no = (kind: GhApiFailure["kind"], error: string): GhApiFailure => ({ ok: false, kind, error });
+  if (/timed out after \d/.test(stderr)) return no("timeout", "GitHub did not answer in time: reload before trying again, it may have been done");
+  if (/gh auth login|HTTP 401|bad credentials/i.test(stderr)) return no("signed-out", "this machine is not signed in to GitHub: run “gh auth login” in a terminal");
+  if (/rate limit/i.test(stderr)) return no("rate-limit", "GitHub asks to wait: too many requests from this account");
+  if (/HTTP 403/.test(stderr)) return no("no-right", "this machine's GitHub account does not have the right to do this on the repository");
+  if (/HTTP 404/.test(stderr)) return no("not-found", "GitHub does not find it any more: reload the members");
+  if (/HTTP 4\d\d/.test(stderr)) return no("refused", "GitHub refused: the account may not accept it, or a limit of invitations is reached");
+  return no("offline", "GitHub cannot be reached: check this machine's connection");
+}
+
+/**
+ * One call to github.com's REST API with this machine's account; `rows` is the answer, one entry per
+ * element of a `list` (every page). `path` is built by the caller from validated parts.
+ */
+export async function ghApi(
+  repoPath: string,
+  path: string,
+  opts: { method?: "PUT" | "DELETE"; list?: boolean; fields?: string[] } = {},
+  gh: GitRunner = runGh,
+): Promise<{ ok: true; rows: unknown[] } | GhApiFailure> {
+  const args = ["api", "--hostname", "github.com", ...(opts.method ? ["-X", opts.method] : []), path, ...(opts.list ? ["--paginate"] : []), "--jq", opts.list ? ".[]" : ".", ...(opts.fields ?? []).flatMap((f) => ["-f", f])];
+  let r: Awaited<ReturnType<GitRunner>>;
+  try {
+    r = await gh(args, repoPath);
+  } catch {
+    return { ok: false, kind: "no-gh", error: "GitHub's command line tool, gh, is not installed on this machine" };
+  }
+  if (!r.ok) return ghApiFailure(r.stderr);
+  return { ok: true, rows: linesOf(r.stdout).map((l) => JSON.parse(l) as unknown) };
+}
+
 /** The end of a failed check's log, or "" when the run cannot be told or read. */
 export async function failedLog(repoPath: string, detailsUrl: string, gh: GitRunner = runGh): Promise<string> {
   const id = /\/actions\/runs\/(\d+)/.exec(detailsUrl)?.[1];
@@ -1705,21 +1740,34 @@ const ENTITY_RE = /^(?:(?:cards|phases|runs|profiles)\/[A-Za-z0-9_-]+|roadmap|pr
 
 export type JournalFailure = {
   ok: false;
-  /** `rejected`: another pair pushed first — fetch, then send again next tick. `denied`: no right to push (403, protected). `foreign`: the branch there is not a shared board. */
-  kind: "rejected" | "denied" | "unreachable" | "foreign" | "error";
+  /** `rejected`: another pair pushed first — fetch, then send again next tick. `denied`: no right to push (403, protected). `gone`: no access at all any more, or no repository. `foreign`: the branch there is not a shared board. */
+  kind: "rejected" | "denied" | "gone" | "unreachable" | "foreign" | "error";
   error: string;
 };
 
-/** Sort a failed fetch or push by what the caller must do next. Pure, so the patterns are tested. */
-export function journalFailure(output: string): JournalFailure {
+/** In place of git's words. `joinFailure` reads it back as `refused` when connecting a board fails. */
+const GONE = "access denied, or the repository no longer exists: ask a member of the project";
+const NETWORK_DOWN = /could not resolve host|failed to connect|couldn't connect|connection (refused|timed out|reset|closed)|network is unreachable|no route to host|operation timed out/i;
+/** The host answered that this account sees no such repository. GitHub says « not found » for a private one, over ssh and https alike. */
+const NO_ACCESS = /repository not found|repository '[^']*' not found|cannot find repository|could not be found or you don't have permission|does not appear to be a git repository|access denied|authentication failed|could not read (username|password)|permission denied \(|returned error: 40[14]/i;
+
+/** Sort a failed fetch (`reading`) or push by what the caller must do next. Ssh ends every failure alike, so the precise causes come first. Pure, so the patterns are tested. */
+export function journalFailure(output: string, reading = false): JournalFailure {
+  const refused = /\b403\b|permission denied|permission to .* denied|protected branch/i;
   const kind = /\[rejected\]|non-fast-forward|fetch first/i.test(output)
     ? "rejected"
-    : /\[remote rejected\]|\b403\b|permission denied|permission to .* denied|protected branch|authentication failed/i.test(output)
+    : /\[remote rejected\]/i.test(output)
       ? "denied"
-      : /could not resolve host|unable to access|could not read from remote|does not appear to be a git repository|connection (refused|timed out|reset)|network is unreachable|no route to host|operation timed out/i.test(output)
+      : NETWORK_DOWN.test(output)
         ? "unreachable"
-        : "error";
-  return { ok: false, kind, error: tailOf(output) || "git failed" };
+        : NO_ACCESS.test(output) || (reading && refused.test(output))
+          ? "gone"
+          : refused.test(output)
+            ? "denied"
+            : /unable to access|could not read from remote/i.test(output)
+              ? "unreachable"
+              : "error";
+  return { ok: false, kind, error: kind === "gone" ? GONE : tailOf(output) || "git failed" };
 }
 
 export const okRemote = (remote: string) => /^[A-Za-z0-9._-]+$/.test(remote) && !remote.startsWith("-");
@@ -1771,7 +1819,7 @@ export async function receiveJournal(
   if (!okRemote(remote)) return { ok: false, kind: "error", error: `not a remote name: ${remote}` };
   const before = await revOf(repoPath, JOURNAL_REMOTE_REF, git);
   const f = await git(["fetch", "--no-tags", "--no-write-fetch-head", remote, `+${JOURNAL_BRANCH}:${JOURNAL_REMOTE_REF}`], repoPath);
-  if (!f.ok && !/couldn't find remote ref/i.test(f.stderr)) return journalFailure(f.stderr || f.stdout);
+  if (!f.ok && !/couldn't find remote ref/i.test(f.stderr)) return journalFailure(f.stderr || f.stdout, true);
   if (f.ok && !(await isJournal(repoPath, JOURNAL_REMOTE_REF, git))) {
     // Forget it, or the next send would build on it.
     await git(before ? ["update-ref", JOURNAL_REMOTE_REF, before] : ["update-ref", "-d", JOURNAL_REMOTE_REF], repoPath);
@@ -2005,7 +2053,7 @@ export function joinFailure(output: string): JoinFailure {
   if (/timed out after \d/.test(output)) return { ok: false, kind: "timeout", error: "it took too long and was stopped — try again" };
   if (/host key verification failed|host identification has changed/i.test(output))
     return { ok: false, kind: "host-key", error: "this machine does not trust that ssh server's key — connect to it once with ssh in a terminal, then try again" };
-  if (/could not resolve host|failed to connect|couldn't connect|connection (refused|timed out|reset|closed)|network is unreachable|no route to host|operation timed out/i.test(output))
+  if (NETWORK_DOWN.test(output))
     return { ok: false, kind: "offline", error: "the server cannot be reached — check this machine's connection and the address" };
   if (/not found|does not exist|permission denied|access denied|authentication failed|could not read (username|password)|returned error: 40[134]|does not appear to be a git repository|could not read from remote/i.test(output))
     return { ok: false, kind: "refused", error: "access refused, or no such repository — ask whoever invited you for access, and check that this machine's git account is the right one" };

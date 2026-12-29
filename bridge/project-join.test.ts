@@ -6,7 +6,7 @@ import { gitFreeEnv } from "../scripts/test-env.ts";
 
 import { handleBoardRoute, isBoardPath } from "./board-routes.ts";
 import { BoardDb } from "./db.ts";
-import { cloneRepo, joinFailure } from "./git.ts";
+import { cloneRepo, joinFailure, journalFailure } from "./git.ts";
 import { Hlc } from "./journal.ts";
 import { JournalSync } from "./journal-sync.ts";
 import { joinLine, parseInvitation, type JoinJob } from "./project-join.ts";
@@ -202,6 +202,8 @@ test("access to the code and to the board are told apart, and refused is not off
   expect(kind("fatal: unable to access 'https://h/': Could not resolve host: h")).toBe("offline");
   expect(kind("Host key verification failed.\nfatal: Could not read from remote repository.")).toBe("host-key");
   expect(kind("git clone: timed out after 5 s")).toBe("timeout");
+  // The shared board's own sentence, when connecting it fails (journalFailure).
+  expect(kind(journalFailure("remote: Repository not found.").error)).toBe("refused");
   expect(joinFailure("fatal: odd me:s3cret@h.test me@private.test").error).not.toMatch(/s3cret|me@/);
 });
 

@@ -100,6 +100,7 @@ import { handleFactsRoute } from "./project-facts.ts";
 import { handleQuickRoute } from "./project-quick.ts";
 import { handleMcpSetupRoute } from "./mcp-setup.ts";
 import { handleProjectJoinRoute } from "./project-join.ts";
+import { handleMembersRoute } from "./members.ts";
 import { handleProjectRoute } from "./project-routes.ts";
 import { GOAL_JOURNAL, goalView, handleGoalRoute, recordStartGauge, weekPercent } from "./goal-routes.ts";
 import { isOrchestratorAgent } from "./orchestrator.ts";
@@ -141,7 +142,7 @@ import { liveMigrateBlock, migrationIdentity, migrateToHc } from "./migrate-hc.t
 import { handleMigrateHcRoute } from "./migrate-hc-routes.ts";
 import { ClaudeTranscriptSource } from "./transcript.ts";
 import type { StateEngine } from "./state-engine.ts";
-import type { OutboundPeer } from "./pairing.ts";
+import type { OutboundPeer, PeersView } from "./pairing.ts";
 import { detachOnPeer, diffOnPeer, endOnPeer, environmentChangeRefusal, environmentsForRepo, parseCardEnvironment, promptOnPeer, remoteSessionFor, remoteStateOf, startOnPeer, type RemoteDeps } from "./remote-launch.ts";
 import { assignedElsewhere } from "./claim.ts";
 
@@ -269,7 +270,7 @@ export interface BoardContext {
   /** Lift the idle timeout from this request: a backup of gigabytes answers after minutes of silence. */
   holdOpen?: () => void;
   /** The machines this one drives (`peers.toml`), for a card that runs in a peer's environment. Absent: none. */
-  peers?: { outbound(): readonly OutboundPeer[] };
+  peers?: { outbound(): readonly OutboundPeer[]; view?(): PeersView };
   fetch?: typeof fetch;
   /** The hc core beside the bridge's own engine, for « Migrer vers herdr-core ». Absent: the default socket. */
   hc?: Mux;
@@ -555,6 +556,8 @@ async function route(
   if (deliverables) return deliverables;
   const joined = await handleProjectJoinRoute(pathname, req, ctx);
   if (joined) return joined;
+  const members = await handleMembersRoute(pathname, req, ctx);
+  if (members) return members;
   const share = await handleShareRoute(pathname, req, ctx);
   if (share) return share;
   const mainBranch = await handleMainBranchRoute(pathname, req, ctx);

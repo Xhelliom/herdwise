@@ -94,6 +94,8 @@ export function ShareSettings({ repo }: { repo: string }) {
     ? null
     : sync.foreign
       ? t("project.share.foreign")
+      : sync.gone
+      ? `${t("project.share.gone")} · ${t("project.share.unsent", { count: sync.unsent })}`
       : sync.rewritten
       ? t("project.share.rewritten")
       : sync.readOnly
