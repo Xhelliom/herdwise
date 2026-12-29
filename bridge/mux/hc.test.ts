@@ -493,3 +493,35 @@ describe("a forced reply never answers an authorisation", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+// Screens read off real 1.19.6, 2.2.7 and 2.6.7 under hc 0.1.23.
+describe("an OpenCode too old for Herdwise", () => {
+  const mute = (name: string): HcTerminal => ({ ...claude, status: null, foreground: { pid: -1, name, argv: [name], cwd: "/w" } });
+  const banner = (v: string) => `\n▪ oc mini v${v} · /w\n\n┃ Ask anything, / for commands, @ for context…\n`;
+  const fail = async (t: HcTerminal, text: string, kind = "opencode") => {
+    const { dial } = fakeDial((req) => reply(req.method === "terminal.get" ? t : req.method === "terminal.read" ? { complete: true, text } : {}));
+    const hc = new Hc("/unused", "auto", dial);
+    return (await launchAgent(hc, "t5", kind, "x", noWait).then(() => new Error("started"), (e: Error) => e)).message;
+  };
+
+  it("says so, with the gesture, when the screen shows a version that never reports its state", async () => {
+    expect(await fail(mute("opencode"), banner("2.0.12"))).toMatch(/^This version of OpenCode is too old for Herdwise: update it/);
+  });
+
+  it("says so for 1.x, which takes `mini` for a directory (the path wrapped by the screen)", async () => {
+    expect(await fail(mute("bash"), "$ opencode mini\nError: Failed to change directory to /home/u/w/mi\nni\nbash-5.3$ ")).toMatch(/too old/);
+  });
+
+  it("stays neutral on any other failure", async () => {
+    for (const [t, text, kind] of [
+      [mute("opencode"), "Background service failed to start", "opencode"],
+      [mute("opencode"), banner("2.6.7"), "opencode"],
+      [mute("opencode"), banner("2.10.0"), "opencode"],
+      [mute("bash"), banner("2.0.12"), "opencode"], // it left: something else went wrong
+      [mute("bash"), "Error: Failed to change directory to /gone", "opencode"],
+      [mute("opencode"), banner("2.0.12"), "claude"],
+    ] as const) {
+      expect(await fail(t, text, kind)).toBe("agent did not become ready within 60s");
+    }
+  });
+});

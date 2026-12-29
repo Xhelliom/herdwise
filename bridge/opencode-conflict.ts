@@ -18,7 +18,7 @@ const TAIL_BYTES = 4 * 1024 * 1024;
 const STARTING = /^timestamp=(\S+) level=\S+ run=\S+ message="cli starting" version=(\S+)/gm;
 
 /** Each distinct `opencode` program, links followed, under the path it was first found at. */
-async function programs(dirs: string[]): Promise<string[]> {
+export async function programs(dirs: string[]): Promise<string[]> {
   const found = new Map<string, string>();
   for (const dir of dirs) {
     const path = join(dir, "opencode");
@@ -55,13 +55,17 @@ async function recentVersions(log: string, now: number): Promise<string[]> {
 }
 
 /** Null unless proven: two different programs AND two versions in the log. */
+/** Where `opencode` may come from here: the bridge's PATH is not always the terminal's. */
+export function openCodeDirs(env: Record<string, string | undefined>, home: string): string[] {
+  return [...(env.PATH ?? "").split(delimiter).filter(Boolean), join(home, ".opencode", "bin")];
+}
+
 export async function readOpenCodeConflict({
   env = process.env as Record<string, string | undefined>,
   home = homedir(),
   now = Date.now(),
 } = {}): Promise<OpenCodeConflict | null> {
-  // The bridge's PATH is not always the terminal's, hence OpenCode's own install dir.
-  const paths = await programs([...(env.PATH ?? "").split(delimiter).filter(Boolean), join(home, ".opencode", "bin")]);
+  const paths = await programs(openCodeDirs(env, home));
   if (paths.length < 2) return null;
   const versions = await recentVersions(join(defaultOpenCodeDbPath(process.platform, env, home), "log", "opencode.log"), now);
   return versions.length < 2 ? null : { versions, paths };

@@ -1,3 +1,5 @@
+import { readlink } from "node:fs/promises";
+import { homedir } from "node:os";
 import type { AgentStatus } from "../types.ts";
 import { dialHerdr, type DialHandlers, type DialMode, type SockHandle } from "../dial.ts";
 import {
@@ -19,6 +21,7 @@ import {
 import { DEFAULT_TIMEOUT_MS } from "./herdr09.ts";
 import { claudeSessionId } from "../claude-session.ts";
 import { isOldSpaceName } from "../legacy-names.ts";
+import { openCodeDirs, programs } from "../opencode-conflict.ts";
 import { addWorktreeAt, runGit, worktreeDirFor, worktreePathFor, type GitRunner } from "../git.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -201,6 +204,22 @@ const APP_AGENT: Record<string, string> = { "claude-code": "claude" };
 export function hcAgent(t: HcTerminal): string | null {
   const app = t.status?.app;
   return app ? (APP_AGENT[app] ?? app) : null;
+}
+
+/** The first version seen reporting its state under hc; 2.0.12 and 2.2.7 are mute. */
+const OPENCODE_REPORTS = [2, 6, 7];
+
+/**
+ * Does this screen prove the OpenCode in it is too old? Either `mini` shows its version and it is mute,
+ * or it is gone after taking `mini` for a directory (1.x). Pure.
+ */
+export function showsOldOpenCode(screen: string, running: boolean): boolean {
+  // The screen wraps the path anywhere, and the shell's prompt follows on the next line.
+  if (!running) return /Failed to change directory to [\s\S]{0,500}?[\\/]\n?m\n?i\n?n\n?i(?!\S)/.test(screen);
+  const v = [...screen.matchAll(/oc mini v(\d+)\.(\d+)\.(\d+)/g)].at(-1)?.slice(1).map(Number);
+  if (!v) return false;
+  const i = v.findIndex((n, at) => n !== OPENCODE_REPORTS[at]);
+  return i >= 0 && v[i]! < OPENCODE_REPORTS[i]!;
 }
 
 export function toWirePane(t: HcTerminal): WirePane {
@@ -806,6 +825,18 @@ export class Hc implements Mux {
   async getAgent(target: string): Promise<WireAgent> {
     const t = await this.request<HcTerminal>("terminal.get", { terminal: target });
     return { ...toWirePane(t), interactive_ready: hcAgent(t) !== null };
+  }
+
+  /** The program is the one running; 1.x has already left, so then every `opencode` found here. */
+  async openCodeTooOld(paneId: string): Promise<string | null> {
+    const t = await this.request<HcTerminal>("terminal.get", { terminal: paneId });
+    const running = t.foreground?.name === "opencode" ? t.foreground : null;
+    if (hcAgent(t) || !showsOldOpenCode((await this.terminalRead(paneId, 0)).text, !!running)) return null;
+    // Linux only; elsewhere, and once it has left, the lookup answers.
+    const exe = running ? await readlink(`/proc/${running.pid}/exe`).catch(() => null) : null;
+    const paths = exe ? [] : await programs(openCodeDirs(process.env, homedir()));
+    const where = exe ?? (paths.length ? `found here: ${paths.join(", ")}` : "");
+    return `This version of OpenCode is too old for Herdwise: update it${where ? ` (${where})` : ""}`;
   }
 
   /**

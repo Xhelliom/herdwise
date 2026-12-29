@@ -253,6 +253,8 @@ export interface Mux {
   // ── Agents — only through launchAgent()/promptAndConfirm() in cards.ts ──
   startAgent(opts: { paneId: string; kind: string; name: string; args?: string[]; timeoutMs?: number }): Promise<void>;
   getAgent(target: string): Promise<WireAgent>;
+  /** After a failed launch: the sentence to show when the pane proves OpenCode is too old, else null. */
+  openCodeTooOld?(paneId: string): Promise<string | null>;
   /** hc says whether the prompt took (`started`; null = it can't tell); herdr 0.9 says nothing (void). */
   promptAgent(opts: { target: string; text: string; until?: AgentStatus[]; timeoutMs?: number }): Promise<boolean | null | void>;
 }
