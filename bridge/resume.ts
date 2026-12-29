@@ -11,8 +11,8 @@ import type { EngineSnapshot } from "./state-engine.ts";
 /** Autonomous resumes per lot; past it, the operator's gesture again. */
 export const MAX_AUTO_RESUMES = 3;
 
-/** A decision halt: the lead's rounds ran out, it called finished a branch with no commit, or a branch rule refused. Checked first — it quotes the worker. */
-const DECISION = /rounds without the lead|yet the branch has no commit|protected branch|remote: .*GH0(06|13)\b|repository rule violations|approving review|review is required/i;
+/** A decision halt: the lead's rounds ran out, the same conflict kept coming back (ADR 0089), it called finished a branch with no commit, or a branch rule refused. Checked first — it quotes the worker. */
+const DECISION = /rounds without the lead|conflicts in a row|yet the branch has no commit|protected branch|remote: .*GH0(06|13)\b|repository rule violations|approving review|review is required/i;
 const MECHANICAL = [
   /^PR not merged: .*(not up to date|out of date|is behind)/is, // PR not up to date with its base
   /^(PR|merge direct|lot merge): .*(pre-push|failed to push|hook declined)/is, // a red pre-push hook
@@ -62,7 +62,7 @@ export function autoResumeRefusal(db: BoardDb, run: Run, pane: string, snap: Eng
     return "only the operator or the repo's live orchestrator may resume a lot — tell the orchestrator why it is halted";
   const held: BoardEvent[] = heldHalts(db, run);
   if (held.some((h) => !mechanicalHalt(h.payload as { reason?: unknown })))
-    return "this halt is a decision (the lead's rounds, an empty branch, a verdict) — the operator's to resume";
+    return "this halt is a decision (the lead's rounds, repeated conflicts, an empty branch, a verdict) — the operator's to resume";
   if (autoResumes(db, run) >= MAX_AUTO_RESUMES) return `${MAX_AUTO_RESUMES} resumes without the operator on this lot — the bound is reached, theirs now`;
   return null;
 }

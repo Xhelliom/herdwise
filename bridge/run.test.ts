@@ -1547,6 +1547,84 @@ describe("one PR for the lot (ADR 0041)", () => {
   });
 });
 
+describe("a conflict that keeps coming back stops the card (ADR 0089)", () => {
+  type World = ReturnType<typeof world>;
+  const clash = { ok: false as const, error: { kind: "conflict", message: "would conflict in a.ts" } };
+  const setup = (opts: Parameters<typeof world>[1] = {}, integration: "card" | "lot" = "card") => {
+    const db = new BoardDb(":memory:");
+    const a = db.createCard({ title: "a", repoPath: "/r" });
+    const run = db.createRun({ repoPath: "/r", cardIds: [a.id], foldInCap: 0, integration });
+    db.openSession({ cardId: a.id, paneId: "p" });
+    const w = world(db, opts);
+    w.ports.conflictFiles = async () => ["a.ts", "b.ts"];
+    return { db, a, run, w };
+  };
+  /** The worker lands, and the board goes as far as it can with it. */
+  const round = async (db: BoardDb, a: Card, w: World) => {
+    db.setStatus(a.id, "working", "agent working");
+    land(db, a);
+    w.rechecks.push({ decision: "resolved", reason: "clean" });
+    await ticks(w);
+  };
+  const ticks = async (w: World) => {
+    for (let i = 0; i < 5; i++) {
+      w.clock.now += 31_000;
+      w.coord.update(snap({ p: "idle" }));
+      await flush();
+    }
+  };
+  const resolves = (w: World) => w.calls.filter((c) => c === "resolve a").length;
+  const halts = (db: BoardDb, a: Card) => events(db, a, "run.halted").map((e) => (e.payload as { reason: string }).reason);
+
+  const loops: [string, () => ReturnType<typeof setup>][] = [
+    ["the lot's PR against the base", () => { const s = setup({}, "lot"); s.w.setPr(clash); return s; }],
+    ["the card against its lot", () => { const s = setup({}, "lot"); s.w.folds.push(clash, clash, clash, clash); return s; }],
+    ["a card's PR", () => { const s = setup(); s.w.setPr(clash); return s; }],
+    ["a PR GitHub finds conflicting once pushed", () => setup({ merge: { conflict: true, reason: "the PR has a conflict" } })],
+    ["a direct merge", () => { const s = setup({ direct: true }); s.w.merges.push(clash, clash, clash, clash); return s; }],
+  ];
+  it.each(loops)("%s: the 4th in a row halts, naming the files, and the agent is left alone", async (_name, make) => {
+    const { db, a, run, w } = make();
+    for (let i = 0; i < 3; i++) await round(db, a, w);
+    expect(resolves(w)).toBe(3);
+    expect(halts(db, a)).toEqual([]);
+    // By type, not a window: a chatty journal must not hide the first conflicts.
+    for (let i = 0; i < 250; i++) db.recordEvent(a.id, "card.noise", {});
+    await round(db, a, w);
+    await ticks(w);
+    expect(resolves(w)).toBe(3);
+    expect(halts(db, a)).toHaveLength(1);
+    expect(halts(db, a)[0]).toMatch(/^3 conflicts in a row .*a\.ts/);
+    expect(runState(run, [{ card: db.getCard(a.id)!, events: db.listEvents(a.id, 200) }])).toBe("halted");
+    expect(mechanicalHalt({ reason: halts(db, a)[0] })).toBe(false);
+  });
+
+  it("the operator's resume starts the count again", async () => {
+    const { db, a, run, w } = setup({}, "lot");
+    w.setPr(clash);
+    for (let i = 0; i < 4; i++) await round(db, a, w);
+    expect(halts(db, a)).toHaveLength(1);
+    expect(resumeRun(db, run)).toBe(1);
+    await ticks(w);
+    expect(resolves(w)).toBe(4);
+    for (let i = 0; i < 2; i++) await round(db, a, w);
+    expect(resolves(w)).toBe(6);
+    expect(halts(db, a)).toHaveLength(1);
+    await round(db, a, w);
+    expect(halts(db, a)).toHaveLength(2);
+  });
+
+  it("a PR that went through starts the count again", async () => {
+    const { db, a, w } = setup();
+    w.setPr(clash);
+    for (let i = 0; i < 3; i++) await round(db, a, w);
+    db.recordEvent(a.id, "card.pr_updated", {});
+    await round(db, a, w);
+    expect(resolves(w)).toBe(4);
+    expect(halts(db, a)).toEqual([]);
+  });
+});
+
 describe("a repo set to merge direct (ADR 0043)", () => {
   /** One card through start → lead "finished" → integration, in a world merged direct. */
   const toIntegration = async (db: BoardDb, a: Card, w: ReturnType<typeof world>) => {
