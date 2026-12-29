@@ -14,6 +14,7 @@ import { basename, join } from "node:path";
 
 import type { BoardContext } from "./board-routes.ts";
 import { promptAndConfirm } from "./cards.ts";
+import { MAX_SENTENCE, terminalLine } from "./paste.ts";
 import { memoOn } from "./http-cache.ts";
 import { findOrchestrator } from "./orchestrator.ts";
 import { deliverablesRoot, listDeliverables, servedAs } from "./deliverables.ts";
@@ -97,9 +98,9 @@ const PREPARE_ROUTE = /^\/api\/cards\/([^/]+)\/checks\/([^/]+)\/prepare$/;
 export function prepareMessage(card: Pick<Card, "id" | "title" | "capability">, step: Pick<ManualCheck, "text" | "expected">): string {
   return [
     `L'opérateur va vérifier à la main une étape de la recette et te demande de l'y amener.`,
-    `Carte : « ${card.title} » (${card.id})${card.capability ? ` — ce qu'on peut faire maintenant : « ${card.capability} »` : ""}.`,
-    `Étape : ${step.text}`,
-    ...(step.expected ? [`Attendu : ${step.expected}`] : []),
+    `Carte : « ${terminalLine(card.title)} » (${terminalLine(card.id)})${card.capability ? ` — ce qu'on peut faire maintenant : « ${terminalLine(card.capability, MAX_SENTENCE)} »` : ""}.`,
+    `Étape : ${terminalLine(step.text, MAX_SENTENCE)}`,
+    ...(step.expected ? [`Attendu : ${terminalLine(step.expected, MAX_SENTENCE)}`] : []),
     "Amène-le au bon endroit : ouvre la bonne vue, prépare l'état qu'il faut, lance ce qui doit tourner. Ne rends pas le verdict à sa place.",
     "Réponds-lui ici, dans ton panneau, en deux lignes au plus : où aller et quoi faire.",
   ].join("\n");

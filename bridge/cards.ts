@@ -50,7 +50,7 @@ import { gateHolder, gatesRunning, gatesWaiting } from "./gate.ts";
 import { owedStep, resolvePipeline } from "./flows.ts";
 import { awaitsReview } from "./review-gate.ts";
 import { composePrompt, modelArgs } from "./templates.ts";
-import { stripControls } from "./paste.ts";
+import { stripControls, terminalLine } from "./paste.ts";
 import type { AgentStatus, AgentView } from "./types.ts";
 
 /**
@@ -1419,7 +1419,7 @@ export function initialPrompt(card: Card, after?: { title: string; notes: string
   if (after) {
     parts.push(
       [
-        `This task follows on from “${after.title}”, which is already finished. Its work is ALREADY`,
+        `This task follows on from “${terminalLine(after.title)}”, which is already finished. Its work is ALREADY`,
         "IN YOUR BRANCH — read the recent commits and the working tree before you start; you are not",
         "on a clean base.",
         ...(after.notes?.trim() ? ["", "How that work was reviewed:", after.notes.trim()] : []),

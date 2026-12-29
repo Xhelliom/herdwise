@@ -184,7 +184,8 @@ describe("startOnPeer / endOnPeer", () => {
 
   it("an @agent owed rides the launch prompt — no local pane for the waker — and is marked told", async () => {
     const { db, d, card, calls } = setup(() => Response.json({ ok: true, paneId: "w9:p1", branch: "b" }));
-    db.recordEvent(card.id, COMMENT_EVENT, { by: "bob", as: "person", text: "@agent", mentions: ["agent"] });
+    db.setPeerIdentity(card.repoPath!, "bob@x.io");
+    db.recordEvent(card.id, COMMENT_EVENT, { by: "bob@x.io", as: "person", text: "@agent", mentions: ["agent"] });
     await startOnPeer(d, card);
     expect((calls[0]!.body as { prompt: string }).prompt).toContain("[fil] bob t'a mentionné");
     expect(mentionOwed(db, card.id)).toBeNull();

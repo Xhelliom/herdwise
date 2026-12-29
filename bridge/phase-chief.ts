@@ -10,6 +10,7 @@ import type { BoardDb, Phase, PhaseChief } from "./db.ts";
 import { boardTab, type Mux } from "./mux/mux.ts";
 import { orchestratorModelArgs, spaceLabel } from "./orchestrator.ts";
 import { samePath } from "./paths.ts";
+import { terminalLine } from "./paste.ts";
 import { priorConversation } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { THREAD_TONE } from "./thread-tone.ts";
@@ -77,7 +78,7 @@ export function chiefView(snap: () => EngineSnapshot, db: ChiefDb, phase: Phase)
 export function chiefPrompt(phase: Pick<Phase, "id" | "name" | "goal" | "repoPath">, name: string, note: string): string {
   const thread = `/api/project/comments?repo=${encodeURIComponent(phase.repoPath)}`;
   return [
-    `${chiefMarker(phase.id)} : tu t'appelles ${name}, et tu gardes le fil de la phase « ${phase.name} » du dépôt ${phase.repoPath} dans Herdwise.`,
+    `${chiefMarker(phase.id)} : tu t'appelles ${name}, et tu gardes le fil de la phase « ${terminalLine(phase.name)} » du dépôt ${phase.repoPath} dans Herdwise.`,
     "",
     `Objectif de la phase : ${phase.goal.trim() || "(non écrit — demande-le à l'orchestrateur avant de découper)"}`,
     "",

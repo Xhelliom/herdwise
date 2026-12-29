@@ -27,6 +27,25 @@ export function stripControls(text: string): string {
   return [...text].filter(keeps).join("");
 }
 
+/** A whole escape sequence — CSI, OSC and its kin with their text, or a short one — so no « [31m » is left behind. */
+const ESCAPES = /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b[\]PX^_]|[\u0090\u0098\u009d-\u009f])[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -/]*[0-~]?/g;
+
+/** What a name — a card's, a phase's, a person's — may take in a message typed to an agent. */
+export const MAX_NAME = 80;
+/** The same for a sentence: a reason, a step, a decision. */
+export const MAX_SENTENCE = 500;
+
+/**
+ * A name or a sentence set INSIDE a message typed to an agent: one line, no control byte, escape
+ * sequence nor invisible character, at most `max` characters. It may come from a peer (the shared
+ * journal), so every one goes through here; not a text → "".
+ */
+export function terminalLine(value: unknown, max = MAX_NAME): string {
+  if (typeof value !== "string") return "";
+  const line = [...value.replace(ESCAPES, "").replace(/[\s\p{Cc}\p{Z}]+/gu, " ").replace(/[\p{Cf}\p{Cs}\p{Co}]/gu, "").trim()];
+  return line.length > max ? `${line.slice(0, max - 1).join("")}…` : line.join("");
+}
+
 /**
  * The bytes to type for `text` into `paneId`: framed as a bracketed paste when the pane runs Claude
  * Code and the text is long, bare otherwise — control bytes stripped in both cases. Only Claude: a program that never enabled
