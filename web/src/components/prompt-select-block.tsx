@@ -40,6 +40,16 @@ const FAMILY_CAPTION: Record<PromptFamily, () => string> = {
 // An unnumbered dialog's options are an arrow walk: the pointed row shows the terminal's own glyph.
 const KEY_BADGE: Record<string, string> = { Enter: "❯", Up: "↑", Down: "↓" };
 
+const INTENT_LABEL: Record<NonNullable<PromptOption["intent"]>, () => string> = {
+  once: () => t("pane.permission.once"),
+  always: () => t("pane.permission.always"),
+  reject: () => t("pane.permission.reject"),
+  confirm: () => t("pane.permission.confirm"),
+  cancel: () => t("pane.dialog.cancel"),
+  next: () => t("pane.dialog.next"),
+  submit: () => t("pane.dialog.submit"),
+};
+
 export function PromptSelectBlock({ prompt, onAction, onFreeText, disabled }: PromptSelectBlockProps) {
   const [sending, setSending] = useState<number | null>(null);
 
@@ -57,13 +67,25 @@ export function PromptSelectBlock({ prompt, onAction, onFreeText, disabled }: Pr
   const free = prompt.freeText;
   const freeRow =
     free && onFreeText ? (
-      <FreeTextRow key="free" keyLabel={free.n} disabled={disabled || sending !== null} onSubmit={onFreeText} />
+      <FreeTextRow
+        key="free"
+        keyLabel={prompt.family === "permission" ? undefined : free.n}
+        label={prompt.family === "permission" ? t("pane.permission.reason") : undefined}
+        disabled={disabled || sending !== null}
+        onSubmit={onFreeText}
+      />
     ) : null;
   const freeAt = free ? prompt.options.findIndex((o) => Number(o.keys[0]) > free.n) : -1;
 
   return (
     <PromptPanel ariaLabel={prompt.question}>
       <OptionGroupCaption>{FAMILY_CAPTION[prompt.family]()}</OptionGroupCaption>
+      {prompt.subject ? (
+        <pre className="max-h-[40dvh] overflow-auto whitespace-pre-wrap break-words rounded-md bg-terminal-background px-2.5 py-1.5 font-mono text-xs text-terminal-foreground">
+          {prompt.subject}
+        </pre>
+      ) : null}
+      {prompt.cropped ? <p className="px-0.5 text-xs text-status-blocked">{t("pane.permission.cropped")}</p> : null}
       <div className="flex flex-col gap-1">
         {prompt.options.map((option, index) => {
           const busy = sending === index;
@@ -72,8 +94,8 @@ export function PromptSelectBlock({ prompt, onAction, onFreeText, disabled }: Pr
             <OptionButton
               key={index}
               tone={busy ? "busy" : option.current ? "selected" : "default"}
-              keyLabel={option.badge ?? KEY_BADGE[option.keys[0]!] ?? option.keys[0]}
-              label={option.label}
+              keyLabel={option.intent ? undefined : option.badge ?? KEY_BADGE[option.keys[0]!] ?? option.keys[0]}
+              label={option.intent ? INTENT_LABEL[option.intent]() : option.label}
               description={option.description}
               disabled={disabled || sending !== null}
               onClick={() => press(index, option)}

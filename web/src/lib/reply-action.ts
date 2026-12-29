@@ -79,13 +79,13 @@ export interface GuardedReplyArgs {
 }
 
 export async function sendGuardedReply(args: GuardedReplyArgs): Promise<ReplyOutcome> {
-  const adapter = adapterFor(args.agent ?? undefined);
+  const box = adapterFor(args.agent ?? undefined)?.inputBox;
   // No grammar for this harness → the input box is unreadable, so there is nothing to verify
   // against and the guard cannot run. Keep the legacy one-shot send rather than guess: a heuristic
   // over the raw mirror has a false-negative that is worse than the bug — a no-echo input (a shell's
   // sudo prompt) would never show the text, so the submit key would be withheld forever. Non-Claude
   // harnesses gain this safety exactly when they gain an adapter.
-  if (!adapter || args.hc) return oneShot(args);
+  if (!box || args.hc) return oneShot(args);
 
   let typed;
   try {
@@ -104,7 +104,7 @@ export async function sendGuardedReply(args: GuardedReplyArgs): Promise<ReplyOut
     let draft: string | null = null;
     try {
       const fresh = await fetchPane(args.paneId, args.requestedLines, args.session);
-      draft = adapter.extractInputDraft(splitLines(parseAnsi(fresh.text)));
+      draft = box.extractInputDraft(splitLines(parseAnsi(fresh.text)));
     } catch {
       continue; // transient read failure — the bounded loop is the timeout
     }
@@ -114,7 +114,7 @@ export async function sendGuardedReply(args: GuardedReplyArgs): Promise<ReplyOut
     // guard used to stall on every long prompt: the text sat in the input box and the user had to
     // walk over to the pane and press Enter by hand. The chip is evidence in its own right (the box
     // is holding a big paste, and send()'s pre-clear means the only paste there is ours).
-    if (draftCarriesSend(args.text, draft) || (draft !== null && adapter.isCollapsedDraft(draft))) {
+    if (draftCarriesSend(args.text, draft) || (draft !== null && box.isCollapsedDraft(draft))) {
       return submitOnly(args);
     }
   }

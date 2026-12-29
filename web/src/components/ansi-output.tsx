@@ -145,8 +145,9 @@ export const AnsiOutput = memo(function AnsiOutput({
   // reveal route finds it by its line and column, which a trim would shift.
   const blocks = useMemo(() => {
     const lines = splitLines(segments);
-    const trim = !!agent && agent !== "shell" && !adapterFor(agent) && !text.includes("••••••");
-    return buildBlocks(trim ? trimFrame(lines) : lines, { agent });
+    const blocks = buildBlocks(lines, { agent });
+    const trim = !!agent && agent !== "shell" && !adapterFor(agent)?.inputBox && !text.includes("••••••");
+    return trim && blocks.every((b) => b.kind === "raw") ? [{ kind: "raw" as const, lines: trimFrame(lines) }] : blocks;
   }, [segments, agent, text]);
 
   const rawBlocks = useMemo(

@@ -34,8 +34,10 @@ export interface PromptOption {
   keys: string[];
   /** `picker` rows only: the row's number or fold glyph, shown instead of the key to be sent. */
   badge?: string;
-  /** `picker` rows only: the choice in force now (the terminal's "✔"). */
+  /** The choice in force now (a picker's "✔", an OpenCode box already ticked). */
   current?: boolean;
+  /** OpenCode only: an answer the app names itself, in the user's language, instead of `label`. */
+  intent?: "once" | "always" | "reject" | "confirm" | "cancel" | "next" | "submit";
 }
 
 /** The dialog's free-text row. Shared with the wizard grammar. */
@@ -46,7 +48,13 @@ export interface FreeTextRow {
 
 /** A recognised single-choice dialog: the question, its selectable options, and the family. */
 export interface PromptModel {
+  /** Whose dialog: decides which grammar re-reads it before a tap (absent = Claude Code). */
+  harness?: "opencode";
   question: string;
+  /** What is being decided (the command, the diff), shown above the options in place of the terminal's. */
+  subject?: string;
+  /** The terminal's own panel cuts `subject`. */
+  cropped?: boolean;
   options: PromptOption[];
   family: PromptFamily;
   /**

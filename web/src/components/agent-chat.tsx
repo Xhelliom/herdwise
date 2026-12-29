@@ -237,7 +237,7 @@ export function AgentChat({
   const statusLines = useMemo(
     () =>
       grammarsOn
-        ? adapterFor(agent?.agent)?.extractStatusLines(splitLines(parseAnsi(display))) ?? []
+        ? adapterFor(agent?.agent)?.inputBox?.extractStatusLines(splitLines(parseAnsi(display))) ?? []
         : [],
     [display, agent?.agent, grammarsOn],
   );
@@ -251,7 +251,7 @@ export function AgentChat({
   const rawTerminalDraft = useMemo(
     () =>
       grammarsOn
-        ? adapterFor(agent?.agent)?.extractInputDraft(splitLines(parseAnsi(display))) ?? null
+        ? adapterFor(agent?.agent)?.inputBox?.extractInputDraft(splitLines(parseAnsi(display))) ?? null
         : null,
     [display, agent?.agent, grammarsOn],
   );
@@ -276,8 +276,8 @@ export function AgentChat({
   const terminalScreenHolds = useMemo(() => {
     if (dialogBlock || !display) return false;
     if (agent?.status === "blocked") return true;
-    const adapter = agent?.status === "idle" ? adapterFor(agent.agent) : undefined;
-    return !!adapter && !adapter.hasInputBox(splitLines(parseAnsi(display)));
+    const box = agent?.status === "idle" ? adapterFor(agent.agent)?.inputBox : undefined;
+    return !!box && !box.hasInputBox(splitLines(parseAnsi(display)));
   }, [dialogBlock, display, agent?.status, agent?.agent]);
 
   // Both are threaded to the composer: the RAW value (live) plus a stabilised one. extractInputDraft
