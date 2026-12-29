@@ -65,6 +65,15 @@ Sent to a `herdwise-board` branch: cards and specs, agent reports, comments and 
 git e-mail addresses and photos, and any local path written in that text. **It stays in the branch's
 history**, even after you stop sharing.
 
+**Public code** (or visibility unknown): you are first asked where the board goes.
+1. **A separate private repository** (recommended): pick the account and the name → **Continue** → read → **Create the
+   private repository**. Then **Confirm** the sharing.
+2. **A repository that already exists**: paste its address.
+3. **The code's repository**: whoever can read the code can read the board.
+
+**What you should see**: “Shared on board”. If something fails on the way, turn sharing on again: the repository
+already created is picked up. Herdwise never deletes a repository; do it on GitHub if you change your mind.
+
 **Change remote**: turn sharing off, choose the other **Remote**, turn it on again. You are asked what goes, and
 **Confirm** stays off until you choose:
 - **From now on**: cards, phases, lots and roadmap as they are, without past discussions, images, journal or commits.
@@ -76,7 +85,8 @@ it does not know are added to it.
 
 **Traps**
 - **Public repository**: anyone can read all of it. **Confirm** stays off until you tick **I agree to make
-  all of this public**. Otherwise, share to a private remote.
+  all of this public**. Otherwise, choose the separate private repository.
+- Members need access to both repositories: invite them from **Members** ([12](./12-machines-and-people.md)).
 - **Shared on another repository than the code's**: the plan PR is off unless you turn it on (**Settings** →
   **Export the plan at the end of each lot**), and PRs carry the card's title and number only. Titles stay visible there.
 - “Visibility of {remote} unknown” (not on GitHub, or GitHub did not answer): nothing blocks you — check

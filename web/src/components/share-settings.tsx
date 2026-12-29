@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { BoardRepoChoice } from "@/components/board-repo-choice";
 import { MAIN_BRANCH_CHANGED, MainBranchCheck } from "@/components/main-branch-protection";
 import { useT } from "@/i18n";
 import { Switch } from "@/components/ui/switch";
@@ -17,6 +18,8 @@ export function ShareSettings({ repo }: { repo: string }) {
   // The remote the operator picked; the one shown is what the bridge answered for it (`info.remote`).
   const [picked, setPicked] = useState<string | undefined>();
   const [asking, setAsking] = useState<"on" | "off" | null>(null);
+  // Public code, or maybe: where the board goes is asked before the confirm (ADR 0096).
+  const [placed, setPlaced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
   // Another remote than before (ADR 0092): what goes, with nothing ticked beforehand.
@@ -36,6 +39,7 @@ export function ShareSettings({ repo }: { repo: string }) {
   useEffect(() => {
     setAccepted(false);
     setHistory(null);
+    setPlaced(false);
     if (asking !== "on") return;
     const ac = new AbortController();
     setMain(null);
@@ -51,6 +55,15 @@ export function ShareSettings({ repo }: { repo: string }) {
   const remote = info.remote;
   const isPublic = info.visibility === "public";
   const moves = info.moves === true;
+  const onCode = remote === (info.remotes.includes("origin") ? "origin" : info.remotes[0]);
+  const choosing = asking === "on" && !placed && onCode && (isPublic || info.visibility === "unknown");
+
+  /** The confirm then speaks of `to`: its answer is waited for, or it would still name the code's remote. */
+  async function shareOn(to: string) {
+    setInfo(await fetchRepoShare(repo, to));
+    setPicked(to);
+    setPlaced(true);
+  }
 
   async function apply() {
     setBusy(true);
@@ -169,7 +182,9 @@ export function ShareSettings({ repo }: { repo: string }) {
         )}
         {asking && (
           <div role="alertdialog" aria-label={t("project.share.on")} className="flex flex-col gap-2 rounded-xl border border-status-blocked/40 bg-status-blocked/10 p-3 text-xs">
-            {asking === "on" ? (
+            {choosing ? (
+              <BoardRepoChoice repo={repo} codeRemote={remote ?? ""} onRemote={shareOn} onCode={() => setPlaced(true)} onCancel={() => setAsking(null)} />
+            ) : asking === "on" ? (
               <>
                 {!moves && <p>{t("project.share.askWhat")}</p>}
                 <p>{t("project.share.askOn")}</p>
@@ -206,19 +221,21 @@ export function ShareSettings({ repo }: { repo: string }) {
                 <p>{t("project.share.askOffBranch")}</p>
               </>
             )}
-            <div className="flex justify-end gap-2">
-              <button type="button" disabled={busy} onClick={() => setAsking(null)} className="rounded-sm border px-3 py-1.5">
-                {t("project.share.cancel")}
-              </button>
-              <button
-                type="button"
-                disabled={busy || (asking === "on" && ((isPublic && !accepted) || (moves && !history)))}
-                onClick={() => void apply()}
-                className="rounded-sm bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-50"
-              >
-                {t("project.share.confirm")}
-              </button>
-            </div>
+            {!choosing && (
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={busy} onClick={() => setAsking(null)} className="rounded-sm border px-3 py-1.5">
+                  {t("project.share.cancel")}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || (asking === "on" && ((isPublic && !accepted) || (moves && !history)))}
+                  onClick={() => void apply()}
+                  className="rounded-sm bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-50"
+                >
+                  {t("project.share.confirm")}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
