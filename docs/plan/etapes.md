@@ -974,9 +974,9 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
 
 On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et Herdwise clone, ajoute le projet et branche le partage. Par git d'abord.
 
-### Lot — Rejoindre un projet (planned, one at a time)
+### Lot — Rejoindre un projet (launched, one at a time)
 
-- **Écran « Rejoindre un projet » : coller, vérifier, accepter** — backlog
+- **Écran « Rejoindre un projet » : coller, vérifier, accepter** — done
   - after: Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage
 
   Le parcours de l'invité, dans l'app, au-dessus des routes de la carte précédente.
@@ -996,12 +996,12 @@ On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et 
   
   Téléphone d'abord, clavier et lecteur d'écran, feuilles et composants existants, textes en/fr, démo si elle montre l'ajout d'un projet, guide d'usage (`docs/usage/guide/12-machines-and-people.md`). Captures des trois écrans publiées sur la carte, avec des données inventées. Fragment.
 
-  - [ ] On va de l'adresse collée au projet ouvert sans commande git ni réglage
-  - [ ] Rien n'est cloné ni partagé avant « Accepter »
-  - [ ] Accès au code refusé, board absent, dossier déjà pris et échec réseau ont chacun leur message et leur suite
-  - [ ] Quitter puis revenir montre l'avancement réel
-  - [ ] Captures publiées ; textes en/fr ; guide à jour ; tests web verts
-- **Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage** — backlog
+  - [x] On va de l'adresse collée au projet ouvert sans commande git ni réglage
+  - [x] Rien n'est cloné ni partagé avant « Accepter »
+  - [x] Accès au code refusé, board absent, dossier déjà pris et échec réseau ont chacun leur message et leur suite
+  - [x] Quitter puis revenir montre l'avancement réel
+  - [x] Captures publiées ; textes en/fr ; guide à jour ; tests web verts
+- **Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage** — done
 
   Aujourd'hui, rejoindre un projet partagé se fait à la main : cloner, ajouter le dossier, ouvrir les réglages, activer le partage. Cette carte fait la partie bridge d'un parcours unique, en mode git.
   
@@ -1026,10 +1026,22 @@ On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et 
   Le partage n'est activé que par le geste final, jamais parce qu'une branche de board existe (ADR 0048 § 1). Un accès refusé ou un dépôt introuvable donne une phrase claire, distincte de « hors ligne ».
   
   Écrire l'ADR de la partie git (parcours unique, invitation sans secret, code et board montrés séparément), SECURITY.md et SKILL.md (route de l'opérateur). Fragment minor. Hors périmètre : l'écran, inviter ou retirer un membre, le relais.
+  
+  Depuis l'ADR 0092, changer de dépôt de partage exige un choix (« à partir de maintenant » ou « tout l'historique »). Si un clone déjà présent était partagé ailleurs, l'aperçu le dit et le rejoindre demande ce choix ; ne jamais choisir à la place de la personne.
 
-  - [ ] Une adresse valide donne un aperçu complet sans rien écrire sur le disque
-  - [ ] Rejoindre clone, ajoute le projet et branche le board, avec un board dans le même dépôt puis dans un dépôt à part, vérifié sur de vrais dépôts git locaux par les tests
-  - [ ] Un clone déjà présent est réutilisé, jamais recloné ni modifié
-  - [ ] Un échec à chaque étape est dit clairement, ne laisse pas de reste et se reprend
-  - [ ] Chaque règle de sécurité listée a son test ; un pane reçoit 403
-  - [ ] ADR, SECURITY.md, SKILL.md et fragment ; bun run check et tests verts
+  - [x] Une adresse valide donne un aperçu complet sans rien écrire sur le disque
+  - [x] Rejoindre clone, ajoute le projet et branche le board, avec un board dans le même dépôt puis dans un dépôt à part, vérifié sur de vrais dépôts git locaux par les tests
+  - [x] Un clone déjà présent est réutilisé, jamais recloné ni modifié
+  - [x] Un échec à chaque étape est dit clairement, ne laisse pas de reste et se reprend
+  - [x] Chaque règle de sécurité listée a son test ; un pane reçoit 403
+  - [x] ADR, SECURITY.md, SKILL.md et fragment ; bun run check et tests verts
+
+### Not in a lot
+
+- **Consignes d’agent : citer comme un texte reçu ce qui vient d’un autre membre** — backlog
+
+  Suite de « Avis de mention : seulement des noms sûrs ». Deux textes longs peuvent venir d’un autre membre du board et sont repris tels quels dans la consigne d’un agent : les notes de relecture de la carte précédente, et la consigne gardée pour un renvoi après un démarrage raté. Les présenter comme une citation attribuée et bornée en longueur, ou pour le renvoi, reconstruire la consigne sur cette machine au lieu de relire la valeur reçue. Chercher d’abord les appelants et réutiliser ce qui cite déjà une relecture GitHub.
+
+  - [ ] Les notes de relecture d’une carte précédente apparaissent citées, attribuées et bornées dans la consigne suivante
+  - [ ] Un renvoi après démarrage raté n’utilise jamais une consigne venue d’une autre machine
+  - [ ] Des tests couvrent les deux cas
