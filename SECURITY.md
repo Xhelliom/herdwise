@@ -121,6 +121,18 @@ two remotes; when they cannot be read or compared, it counts as another.
 - **Agents** are told not to quote a discussion in a commit or a PR. This is an instruction, **not a barrier**.
 - **Not undone**: what was pushed before, and the text of a PR already open.
 
+### Creating that repository
+
+When the code is public, or GitHub cannot say, turning sharing on first offers a private repository for the board alone
+([ADR 0096](.adr/0096-le-depot-prive-du-board-est-note-avant-d-etre-cree.md)), created with this machine's `gh` account.
+
+- **The operator only**: an agent pane gets a 403. The screen shows the account, the name and “private” before the creation.
+- **Private is read back** from GitHub after the creation. Anything else, or no answer: no remote is added, nothing is sent.
+- **A name already taken is refused**, never reused. Only the repository this clone asked for (`herdwise.boardRepo` in
+  its git configuration) is picked up after a failure.
+- **Herdwise never deletes a repository**, not even one it created and could not use.
+- **An existing address** is `https` or `ssh`, without credentials; a public one still needs the second agreement.
+
 ## Joining a project
 
 Accepting an invitation clones a repository someone else named, with this machine's git account

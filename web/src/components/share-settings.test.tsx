@@ -11,6 +11,10 @@ const base: RepoShare = { share: null, remotes: ["origin"], remote: "origin", br
 let answer: RepoShare = base;
 const fetchRepoShare = vi.fn(async (_r: string, _remote?: string) => answer);
 const setRepoShare = vi.fn(async (_p: string, _r: string | null, _m?: boolean, _a?: boolean, _h?: string) => ({ ok: true as const }));
+const proposal = { owners: ["boss", "acme"], owner: "boss", name: "app-board", taken: false as boolean | null, unfinished: null as string | null };
+const fetchBoardRepo = vi.fn(async (_r: string, asked?: { owner: string; name: string }) => ({ ...proposal, ...asked }));
+const createBoardRepo = vi.fn(async (_r: string, _o: string, _n: string) => ({ remote: "board" }));
+const connectBoardRepo = vi.fn(async (_r: string, _a: string) => ({ remote: "board" }));
 const resendJournal = vi.fn(async (_p: string) => ({ ok: true as const, lines: 4 }));
 
 vi.mock("@/lib/board", async (orig) => ({
@@ -19,6 +23,9 @@ vi.mock("@/lib/board", async (orig) => ({
   setRepoShare: (p: string, r: string | null, m?: boolean, a?: boolean, h?: string) => setRepoShare(p, r, m, a, h),
   fetchMainBranch: async () => ({ main: "main", protect: false, choice: null, githubProtected: true, protectedBranches: [] }),
   resendJournal: (p: string) => resendJournal(p),
+  fetchBoardRepo: (r: string, a?: { owner: string; name: string }) => fetchBoardRepo(r, a),
+  createBoardRepo: (r: string, o: string, n: string) => createBoardRepo(r, o, n),
+  connectBoardRepo: (r: string, a: string) => connectBoardRepo(r, a),
 }));
 
 vi.mock("@/lib/status", async (orig) => ({ ...(await orig<typeof import("@/lib/status")>()), setStatus: vi.fn() }));
@@ -28,11 +35,16 @@ const show = async (a: RepoShare) => {
   render(<ShareSettings repo="/r/app" />);
   return screen.findByRole("switch");
 };
+const inTheCode = async () => {
+  await click(screen.getByRole("radio", { name: /Le dépôt du code/ }));
+  await click(screen.getByRole("button", { name: "Continuer" }));
+};
 const click = (el: HTMLElement) => act(async () => void fireEvent.click(el));
 
 beforeEach(() => {
   fetchRepoShare.mockClear();
   setRepoShare.mockClear();
+  for (const f of [fetchBoardRepo, createBoardRepo, connectBoardRepo]) f.mockClear();
   setPreference("fr");
 });
 afterEach(() => setPreference("en"));
@@ -119,9 +131,10 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
 
   it("says what goes, and asks a second agreement for a public remote", async () => {
     await click(await show({ ...base, visibility: "public" }));
+    await inTheCode();
     expect(screen.getByText(/rapports d'agents, commentaires.*e-mail/)).toBeInTheDocument();
     expect(screen.getByText(/Dépôt public/)).toBeInTheDocument();
-    expect(screen.getByText(/remote privé/)).toBeInTheDocument();
+    expect(screen.getByText(/un dépôt privé pour le board seul/)).toBeInTheDocument();
     const confirm = screen.getByRole("button", { name: "Confirmer" });
     expect(confirm).toBeDisabled();
     await click(screen.getByRole("checkbox", { name: /rendre tout cela public/ }));
@@ -160,6 +173,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
 
   it("still asks the agreement for a public remote once the choice is made, and says a board is already there", async () => {
     await click(await show({ ...base, moves: true, branch: true, visibility: "public" }));
+    await inTheCode();
     expect(screen.getByText(/origin porte déjà un board/)).toBeInTheDocument();
     await click(screen.getByRole("radio", { name: /À partir de maintenant/ }));
     expect(screen.getByRole("button", { name: "Confirmer" })).toBeDisabled();
@@ -174,5 +188,83 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
   it("offers the remote choice when there are several", async () => {
     await show({ ...base, remotes: ["origin", "private"] });
     expect(screen.getByRole("combobox", { name: "Remote" })).toBeInTheDocument();
+  });
+});
+
+describe("a private repository for the board alone (ADR 0096)", () => {
+  const toConfirm = async () => click(screen.getByRole("button", { name: "Continuer" }));
+  /** Once connected, the bridge answers for the new remote. */
+  const connected = () => (answer = { ...base, remotes: ["origin", "board"], remote: "board", visibility: "private" });
+
+  it.each(["public", "unknown"] as const)("is the first choice when the code is %s, and is created only after a confirm that says what it is", async (visibility) => {
+    await click(await show({ ...base, visibility }));
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(3);
+    expect(radios[0]).toBe(screen.getByRole("radio", { name: /Un dépôt privé à part/ }));
+    expect(radios[0]).toBeChecked();
+    fireEvent.change(screen.getByRole("combobox", { name: "Compte ou organisation" }), { target: { value: "acme" } });
+    await toConfirm();
+    expect(createBoardRepo).not.toHaveBeenCalled();
+    const said = screen.getByRole("alertdialog");
+    for (const text of ["acme", "app-board", "Privé"]) expect(said).toHaveTextContent(text);
+    connected();
+    await click(screen.getByRole("button", { name: "Créer le dépôt privé" }));
+    expect(createBoardRepo).toHaveBeenCalledWith("/r/app", "acme", "app-board");
+    // The existing confirm, on the new remote: nothing is shared before it.
+    expect(setRepoShare).not.toHaveBeenCalled();
+    await click(screen.getByRole("button", { name: "Confirmer" }));
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "board", true, undefined, undefined);
+  });
+
+  it("is not asked when the code is private", async () => {
+    await click(await show({ ...base, visibility: "private" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(fetchBoardRepo).not.toHaveBeenCalled();
+  });
+
+  it("says a taken name, and goes no further", async () => {
+    await click(await show({ ...base, visibility: "public" }));
+    fetchBoardRepo.mockResolvedValueOnce({ ...proposal, taken: true });
+    await toConfirm();
+    expect(screen.getByRole("alert")).toHaveTextContent("Ce nom est déjà pris");
+    expect(screen.queryByRole("button", { name: "Créer le dépôt privé" })).toBeNull();
+  });
+
+  it("says a repository that is not private, shares nothing, and continues that same one", async () => {
+    await click(await show({ ...base, visibility: "public" }));
+    await toConfirm();
+    createBoardRepo.mockRejectedValueOnce(new ApiError("x", 409, "not-private"));
+    fetchBoardRepo.mockResolvedValueOnce({ ...proposal, taken: true, unfinished: "boss/app-board" });
+    await click(screen.getByRole("button", { name: "Créer le dépôt privé" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("n'est pas privé : rien n'a été envoyé");
+    expect(setRepoShare).not.toHaveBeenCalled();
+    expect(screen.getByText(/boss\/app-board a déjà été créé/)).toBeInTheDocument();
+    connected();
+    await toConfirm();
+    expect(createBoardRepo).toHaveBeenLastCalledWith("/r/app", "boss", "app-board");
+    expect(screen.getByRole("button", { name: "Confirmer" })).toBeEnabled();
+  });
+
+  it("takes the address of a repository that exists", async () => {
+    await click(await show({ ...base, visibility: "public" }));
+    await click(screen.getByRole("radio", { name: /qui existe déjà/ }));
+    expect(screen.getByRole("button", { name: "Continuer" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Adresse du dépôt" }), { target: { value: " git@git.home:boss/b.git " } });
+    // Its visibility may be unknown: the question is not asked again.
+    answer = { ...base, remotes: ["origin", "board"], remote: "board", visibility: "unknown" };
+    await toConfirm();
+    expect(connectBoardRepo).toHaveBeenCalledWith("/r/app", "git@git.home:boss/b.git");
+    expect(createBoardRepo).not.toHaveBeenCalled();
+    await click(screen.getByRole("button", { name: "Confirmer" }));
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "board", true, undefined, undefined);
+  });
+
+  it("leaves the other ways open when GitHub cannot be asked", async () => {
+    fetchBoardRepo.mockRejectedValueOnce(new ApiError("x", 409, "no-gh"));
+    await click(await show({ ...base, visibility: "unknown" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("gh, n'est pas installé");
+    expect(screen.getByRole("button", { name: "Continuer" })).toBeDisabled();
+    await inTheCode();
+    expect(screen.getByRole("button", { name: "Confirmer" })).toBeEnabled();
   });
 });

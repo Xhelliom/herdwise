@@ -1691,15 +1691,16 @@ export function ghApiFailure(stderr: string): GhApiFailure {
 
 /**
  * One call to github.com's REST API with this machine's account; `rows` is the answer, one entry per
- * element of a `list` (every page). `path` is built by the caller from validated parts.
+ * element of a `list` (every page). `path` is built by the caller from validated parts. `typed` fields
+ * are sent as JSON (`private=true` is a boolean): never a value from a request, gh reads a file for `@…`.
  */
 export async function ghApi(
   repoPath: string,
   path: string,
-  opts: { method?: "PUT" | "DELETE"; list?: boolean; fields?: string[] } = {},
+  opts: { method?: "PUT" | "POST" | "DELETE"; list?: boolean; fields?: string[]; typed?: string[] } = {},
   gh: GitRunner = runGh,
 ): Promise<{ ok: true; rows: unknown[] } | GhApiFailure> {
-  const args = ["api", "--hostname", "github.com", ...(opts.method ? ["-X", opts.method] : []), path, ...(opts.list ? ["--paginate"] : []), "--jq", opts.list ? ".[]" : ".", ...(opts.fields ?? []).flatMap((f) => ["-f", f])];
+  const args = ["api", "--hostname", "github.com", ...(opts.method ? ["-X", opts.method] : []), path, ...(opts.list ? ["--paginate"] : []), "--jq", opts.list ? ".[]" : ".", ...(opts.fields ?? []).flatMap((f) => ["-f", f]), ...(opts.typed ?? []).flatMap((f) => ["-F", f])];
   let r: Awaited<ReturnType<GitRunner>>;
   try {
     r = await gh(args, repoPath);

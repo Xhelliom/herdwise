@@ -1225,6 +1225,26 @@ export type HistoryChoice = "now" | "all";
 /** Share on `remote`, or stop with null. The bridge refuses it to an agent pane. */
 export const setRepoShare = (path: string, remote: string | null, protectMain?: boolean, acceptPublic?: boolean, history?: HistoryChoice): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
   apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote, protectMain, acceptPublic, history }) });
+/** A private repository for the board alone (ADR 0096, bridge/board-repo.ts). */
+export interface BoardRepoProposal {
+  /** This machine's GitHub account, then its organizations. */
+  owners: string[];
+  owner: string;
+  name: string;
+  /** Null: GitHub could not say. */
+  taken: boolean | null;
+  /** `owner/name` created earlier for this board: continue it, never create a second one. */
+  unfinished: string | null;
+}
+const BOARD_REPO = "/api/repos/board-repo";
+export const fetchBoardRepo = (repo: string, asked?: { owner: string; name: string }, signal?: AbortSignal): Promise<BoardRepoProposal> =>
+  apiRequest(`${BOARD_REPO}?${new URLSearchParams({ repo, ...asked })}`, { signal }, 60_000);
+/** Create it, private, and add its remote. The operator's gesture: confirm it first. */
+export const createBoardRepo = (repo: string, owner: string, name: string): Promise<{ remote: string }> =>
+  apiRequest(BOARD_REPO, { method: "POST", body: JSON.stringify({ repo, owner, name }) }, 180_000);
+/** Add the remote of a repository that exists, by its address. */
+export const connectBoardRepo = (repo: string, address: string): Promise<{ remote: string }> =>
+  apiRequest(BOARD_REPO, { method: "POST", body: JSON.stringify({ repo, address }) }, 60_000);
 /** « Renvoyer mon journal »: every line this pair wrote, pushed again — idempotent. Refused to an agent pane. */
 export const resendJournal = (path: string): Promise<{ ok: true; lines: number }> =>
   apiRequest("/api/repos/share/resend", { method: "POST", body: JSON.stringify({ path }) });

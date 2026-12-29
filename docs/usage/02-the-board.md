@@ -194,7 +194,7 @@ tools (not read-only): `reply_to_agent`, `create_card`, `launch_lot`, `finish_ca
   on the remote** (GitHub: block deletion and force-pushes) — a force-push to an older state drops
   lines that only *Resend my journal*, in the project settings, puts back. Before turning it on, the
   settings say what goes (cards, reports, comments, e-mail addresses); on a public GitHub repository
-  they ask a second agreement, and suggest a private remote instead. On another remote than before, they
+  they first offer to create a private repository for the board alone, and ask a second agreement otherwise. On another remote than before, they
   ask what goes: the board from now on, or its whole history. What the journal exposes:
   [`SECURITY.md`](../../SECURITY.md#the-shared-boards-journal).
   A board shared before the branch had this name moves by itself from `collie-board`, with its history.
