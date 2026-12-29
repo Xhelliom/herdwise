@@ -10,7 +10,7 @@ import { chiefOfPane } from "./phase-chief.ts";
 import { writerOf } from "./held.ts";
 import { localPart, type PersonName } from "./people.ts";
 import { PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
-import { repoPathOf } from "./paths.ts";
+import { repoPathOf, samePath } from "./paths.ts";
 import { threadSync } from "./journal-sync.ts";
 
 export const COMMENT_EVENT = "card.comment";
@@ -34,6 +34,8 @@ export interface Comment {
   /** An `agent` comment by a phase's chief (phase-chief.ts): its first name and its phase's, as they were when it wrote. */
   chiefName?: string;
   chiefPhase?: string;
+  /** An `orchestrator` comment by ANOTHER repo's: it may wake this one (mention-wake.ts). A bare boolean — the journal may be public. */
+  otherRepo?: true;
 }
 
 /** What a pane is, as an author (ADR 0010): the repo's orchestrator, else an agent — a pane the board does not know included. */
@@ -135,6 +137,7 @@ export function threadOf(events: { id: number; ts: number; payload: unknown }[])
         ...(typeof p.agentTitle === "string" ? { agentTitle: p.agentTitle } : {}),
         ...(typeof p.chiefName === "string" ? { chiefName: p.chiefName } : {}),
         ...(typeof p.chiefPhase === "string" ? { chiefPhase: p.chiefPhase } : {}),
+        ...(p.otherRepo === true ? { otherRepo: true as const } : {}),
       };
     })
     .filter((c): c is Comment => c !== null)
@@ -202,9 +205,11 @@ export async function handleCommentRoute(
   const mentions = [...new Set(mentionsOf(text).map((h) => resolveMention(h, names)))];
   const own = as === "agent" ? ctx.db.openSessionByPane(pane!)?.cardId : undefined;
   const ownCard = own ? ctx.db.getCard(own) : null;
-  const writer = as === "agent" ? ctx.engine.current().agents.find((a) => a.paneId === pane) : undefined;
-  const chief = writer ? chiefOfPane(ctx.db, writer) : null;
-  const payload = { by: by || null, as, text, mentions, ...(scripted ? { scripted: true } : {}), ...(ownCard ? { agentCard: ownCard.id, agentTitle: ownCard.title } : {}), ...(chief ? { chiefName: chief.name, chiefPhase: chief.phase.name } : {}) };
+  const writer = pane ? ctx.engine.current().agents.find((a) => a.paneId === pane) : undefined;
+  const chief = as === "agent" && writer ? chiefOfPane(ctx.db, writer) : null;
+  // Same test as findOrchestrator: the orchestrator of `repo` is the one sitting in it.
+  const otherRepo = as === "orchestrator" && !!repo && !samePath(writer!.cwd, repo);
+  const payload = { by: by || null, as, text, mentions, ...(scripted ? { scripted: true } : {}), ...(ownCard ? { agentCard: ownCard.id, agentTitle: ownCard.title } : {}), ...(chief ? { chiefName: chief.name, chiefPhase: chief.phase.name } : {}), ...(otherRepo ? { otherRepo: true } : {}) };
   ctx.db.recordEvent(key, type, payload);
   const mine = ctx.db.listEventsOf(key, [type]).at(-1);
   return ctx.json({ comment: mine ? threadOf([mine])[0] : null, ...shared() }, 201);

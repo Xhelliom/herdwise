@@ -1,4 +1,4 @@
-import { mentionOwed } from "./mention-wake.ts";
+import { mentionOwed, projectMentionOwed, recordProjectMentionTold } from "./mention-wake.ts";
 import { describe, expect, test } from "bun:test";
 
 import { BoardNotifier } from "./board-notify.ts";
@@ -20,7 +20,8 @@ function board(): BoardDb {
 function ctx(db: BoardDb) {
   const agents = [
     { paneId: "p-agent", workspaceLabel: "card-x" },
-    { paneId: "p-orch", workspaceLabel: orchestratorLabel(REPO) },
+    { paneId: "p-orch", workspaceLabel: orchestratorLabel(REPO), cwd: REPO },
+    { paneId: "p-orch-other", workspaceLabel: orchestratorLabel("/r/secret"), cwd: "/r/secret" },
   ];
   return {
     db,
@@ -235,6 +236,31 @@ describe("project comments", () => {
     expect((await threadP(db, REPO)).map((c) => c.as)).toEqual(["orchestrator"]);
     expect((await call("read_project_thread", { repoPath: REPO })).content[0]!.text).toMatch(/me@corp\.io \(orchestrator\) : Lot fini, @Hélène relis$/);
     expect((await call("comment_project", { repoPath: "rel", text: "x" })).isError).toBe(true);
+  });
+
+  test("another repo's orchestrator wakes this one; two of them stop after one round trip", async () => {
+    const db = board();
+    for (const repo of [REPO, "/r/secret"]) db.setPeerIdentity(repo, "me@corp.io");
+    const wake = (repo: string) => {
+      const due = projectMentionOwed(db, repo);
+      if (due) recordProjectMentionTold(db, repo, due);
+      return due?.from ?? null;
+    };
+
+    // The body cannot claim it: only the pane says where an orchestrator sits.
+    const req = new Request(url(REPO), { method: "POST", body: JSON.stringify({ text: "@orchestrateur mine", otherRepo: true }) });
+    await handleCommentRoute("/api/project/comments", req, ctx(db), "p-orch");
+    expect(wake(REPO)).toBeNull();
+
+    await postP(db, REPO, "@orchestrateur a question", "p-orch-other");
+    const stored = db.listEventsOf(`repo:${REPO}`, ["project.comment"]).at(-1)!.payload;
+    expect(stored).toEqual({ by: "me@corp.io", as: "orchestrator", text: "@orchestrateur a question", mentions: ["orchestrateur"], otherRepo: true });
+    expect(wake(REPO)).toBe("l'orchestrateur d'un autre projet");
+
+    await postP(db, "/r/secret", "@orchestrateur an answer", "p-orch");
+    expect(wake("/r/secret")).toBe("l'orchestrateur d'un autre projet");
+    await postP(db, REPO, "@orchestrateur thanks", "p-orch-other");
+    expect(wake(REPO)).toBeNull();
   });
 
   test("an unshared repo keeps a local thread; a bad repo is refused", async () => {

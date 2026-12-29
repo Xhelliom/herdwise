@@ -400,7 +400,8 @@ curl -s "http://127.0.0.1:8788/api/project/comments?repo=/abs/path/to/repo"   # 
 
 `@orchestrateur` there wakes the repo's live orchestrator the same way as `@agent` on a card
 (`[fil projet] X t'a mentionné — lis le fil : GET …/project/comments?repo=…`), once it is at rest;
-with none running, the notice rides its next start's prompt. Same loop guard, except for a live phase chief of
+with none running, the notice rides its next start's prompt. The repo's own orchestrator never wakes itself;
+another repo's does (the bridge reads it from the pane and marks the comment `otherRepo: true`, no path or name). Same loop guard, except for a live phase chief of
 the repo: each of its calls wakes the orchestrator, up to 10 agent-only notices in a row without a person's message.
 
 ### Images in a thread
