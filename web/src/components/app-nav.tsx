@@ -13,6 +13,8 @@ import { SessionSwitcher } from "@/components/session-switcher";
 import { homePath, spacesPath, settingsPath } from "@/lib/nav";
 import { loadRepoScope, projectPath } from "@/lib/board";
 import { loadLastProject } from "@/lib/quick-access";
+import { readQuota, shortLabel, tone, useUsage } from "@/lib/usage";
+import { ago } from "@/lib/project-facts";
 import { SidebarSections } from "@/components/sidebar-quick";
 import { UnreadBadge } from "@/components/unread-badge";
 import { projectsUnread, useUnread } from "@/lib/unread";
@@ -157,6 +159,7 @@ function Sidebar({ data }: { data: HomeData }) {
 
       <div className="mt-auto flex flex-col gap-2 pt-4">
         <SessionSwitcher sessions={data.sessions ?? []} current={data.session} />
+        <SidebarQuota onOpen={() => navigate(homePath(data.session))} />
         <button
           type="button"
           onClick={() => navigate(SETTINGS_ITEM.path(data.session))}
@@ -174,6 +177,46 @@ function Sidebar({ data }: { data: HomeData }) {
       </div>
     </nav>
   );
+}
+
+/** The quota in one line per provider; the detail is the home's. */
+function SidebarQuota({ onOpen }: { onOpen: () => void }) {
+  const t = useT();
+  const { providers } = useUsage();
+  if (providers === null) return <div data-usage-placeholder aria-hidden className="h-[2.625rem]" />;
+  return providers.map((p) => {
+    const { limit, named, percent, day, stale } = readQuota(p);
+    const label = named && limit ? shortLabel(limit.label) : p.label;
+    const age = stale ? t("home.usage.age", { ago: ago(p.checkedAt) }) : null;
+    const detail = [
+      ...p.limits.map((l) => [t("home.usage.aria", { label: shortLabel(l.label), percent: l.percent }), l.resetsAt && t("home.usage.resets", { when: l.resetsAt })].filter(Boolean).join(", ")),
+      day && `${t("home.usage.day", day)}, ${t("home.usage.dayMark", { percent: day.at })}`,
+      age,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <button
+        key={p.id}
+        type="button"
+        onClick={onOpen}
+        title={detail}
+        aria-label={`${p.label} — ${detail}`}
+        className={cn("flex flex-col gap-1.5 rounded-sm px-2.5 py-2 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground", stale && "opacity-60")}
+      >
+        <span className="flex w-full items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+          {day && <span className="shrink-0 text-[11px]">{t("home.usage.day", day)}</span>}
+          <span className="shrink-0 font-semibold tabular-nums text-foreground">{percent}%</span>
+        </span>
+        <span className="relative h-1 w-full rounded-full bg-border">
+          <span className={cn("absolute inset-y-0 left-0 rounded-full", `bg-status-${tone(percent)}`)} style={{ width: `${Math.min(percent, 100)}%` }} />
+          {day && <span data-day-mark className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: `${day.at}%` }} />}
+        </span>
+        {age && <span className="text-left text-[11px]">{age}</span>}
+      </button>
+    );
+  });
 }
 
 function MobileTabBar({ data }: { data: HomeData }) {

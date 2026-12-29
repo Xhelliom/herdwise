@@ -58,10 +58,9 @@ const FILED = new Set(["done", "archived"]);
 const STUCK = new Set(["blocked", "orphaned"]);
 const within = (g: Goal, t: number) => t >= g.createdAt && (g.endedAt === null || t <= g.endedAt);
 
-/** The week's all-models limit, as the gauge reads it — the one the budget's `quotaPct` is about. */
+/** The week's all-models limit, the one the budget's `quotaPct` is about; a single model's limit is never a stand-in. */
 export function weekPercent(u: ClaudeUsage | null): number | null {
-  const week = u?.limits.filter((l) => /week/i.test(l.label)) ?? [];
-  return (week.find((l) => /all models/i.test(l.label)) ?? week[0])?.percent ?? null;
+  return u?.limits.find((l) => /week.*all models/i.test(l.label))?.percent ?? null;
 }
 
 /** {@link weekPercent} of a reading no older than the TTL, else null: a stale gauge journaled as a fact is worse than « inconnu ». */

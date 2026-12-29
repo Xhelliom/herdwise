@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { server } from "@/test/setup";
@@ -8,13 +8,14 @@ import type { DashboardView } from "@/lib/dashboard";
 import type { RepoTile } from "@/lib/dashboard";
 import type { AgentView } from "@/lib/types";
 import { CardsLine, HomeHero, Machines, machinesOf, OpenPrs, ProjectRows, UsageRings } from "./home-dashboard";
+import { __resetUsage } from "@/lib/usage";
 
 const dash = { review: 2, stuck: 3, ready: 1, delivered: 4, repos: [] } as unknown as DashboardView;
 
 const claude = {
   id: "claude",
   label: "Claude Code",
-  checkedAt: 1_000,
+  checkedAt: Date.now(),
   limits: [
     { label: "Current session", percent: 53, resetsAt: "Aug 24, 11:59am (Europe/Paris)" },
     { label: "Current week (all models)", percent: 15, resetsAt: null },
@@ -22,32 +23,72 @@ const claude = {
 };
 
 describe("UsageRings", () => {
-  it("draws one ring per provider, at the limit closest to its wall", async () => {
+  const serve = (...providers: unknown[]) => server.use(http.get("/api/board/usage", () => HttpResponse.json({ usage: null, providers })));
+  const week = (percent: number, extra: object = {}) => ({ label: "Current week (all models)", percent, resetsAt: null, ...extra });
+
+  it("shows the kept reading on the first render, before the bridge answers", () => {
+    localStorage.setItem("herdwise:usage", JSON.stringify([claude]));
+    __resetUsage();
+    render(<UsageRings />);
+    expect(screen.getByText("15%")).toBeInTheDocument();
+  });
+
+  it("dims a reading older than 15 minutes and gives its age", () => {
+    localStorage.setItem("herdwise:usage", JSON.stringify([{ ...claude, checkedAt: Date.now() - 20 * 60_000 }]));
+    __resetUsage();
+    render(<UsageRings />);
+    expect(screen.getByText(/20 min/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /claude code/i }).innerHTML).toContain("opacity-60");
+  });
+
+  it("ignores an unreadable kept reading, and holds the place while loading", () => {
+    localStorage.setItem("herdwise:usage", "{nope");
+    __resetUsage();
+    const { container } = render(<UsageRings />);
+    expect(container.querySelector("[data-usage-placeholder]")).not.toBeNull();
+  });
+
+  it("puts the day of the week beside the figure, with a mark on the gauge", async () => {
+    serve({ ...claude, limits: [week(40, { day: { n: 6, of: 7 } })] });
+    const { container } = render(<UsageRings />);
+    expect(await screen.findByText("day 6 of 7")).toBeInTheDocument();
+    expect(container.querySelector("[data-day-mark]")).not.toBeNull();
+    expect(screen.getByRole("img", { name: /day 6 of 7, mark at 86%/ })).toBeInTheDocument();
+  });
+
+  it("shows nothing more without a day", async () => {
+    serve({ ...claude, limits: [week(40)] });
+    const { container } = render(<UsageRings />);
+    await screen.findByText("40%");
+    expect(screen.queryByText(/day \d/)).toBeNull();
+    expect(container.querySelector("[data-day-mark]")).toBeNull();
+  });
+
+  it("draws one ring per provider, on the week unless another limit is at 85% and higher", async () => {
     server.use(http.get("/api/board/usage", () => HttpResponse.json({ usage: claude, providers: [claude, { ...claude, id: "other", label: "Other", limits: [{ label: "Current session", percent: 90, resetsAt: null }] }] })));
     render(<UsageRings />);
-    expect(await screen.findByText("53%")).toBeInTheDocument();
-    expect(screen.getByText("90%")).toBeInTheDocument();
-    expect(screen.queryByText("15%")).not.toBeInTheDocument();
+    expect(await screen.findByText("15%")).toBeInTheDocument();
+    expect(screen.getByText("90%")).toBeInTheDocument(); // no "all models" line: the highest, named
+    expect(screen.queryByText("53%")).not.toBeInTheDocument();
   });
 
   it("lists every limit on a tap", async () => {
     server.use(http.get("/api/board/usage", () => HttpResponse.json({ usage: claude, providers: [claude] })));
     render(<UsageRings />);
     await userEvent.click(await screen.findByRole("button", { name: /claude code/i }));
-    expect(await screen.findByText("15%")).toBeInTheDocument();
+    expect(await screen.findByText("53%")).toBeInTheDocument();
   });
 
   it("falls back to the legacy single reading from an older bridge", async () => {
     server.use(http.get("/api/board/usage", () => HttpResponse.json({ usage: claude })));
     render(<UsageRings />);
-    expect(await screen.findByText("53%")).toBeInTheDocument();
+    expect(await screen.findByText("15%")).toBeInTheDocument();
   });
 
   it("renders nothing without a reading", async () => {
     server.use(http.get("/api/board/usage", () => HttpResponse.json({ usage: null, providers: [] })));
     const { container } = render(<UsageRings />);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(container).toBeEmptyDOMElement();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });
 

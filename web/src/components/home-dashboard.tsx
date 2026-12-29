@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronRight, GitPullRequest, RefreshCw, Target } from "lucide-react";
 
@@ -13,18 +13,20 @@ import { firstSentence, isOpenGoal, type OpenGoal, type OpenGoalStatus } from "@
 import { budgetPct } from "@/components/goal-panel";
 import { sectionTitle } from "@/components/agent-list";
 import { useT } from "@/i18n";
-import { boardPath, fetchGoals, fetchLots, fetchOpenPrs, fetchPhases, fetchUsage, prsPath, projectPath, type CardView, type Lot, type Phase, type ProviderUsage } from "@/lib/board";
+import { boardPath, fetchGoals, fetchLots, fetchOpenPrs, fetchPhases, prsPath, projectPath, type CardView, type Lot, type Phase, type ProviderUsage } from "@/lib/board";
 import { byLot, herdCounts, tileLot, type DashboardView, type RepoTile, type TileLot } from "@/lib/dashboard";
 import { fetchRecette } from "@/lib/recette";
 import { engineName, type MachineEngine, type PeerHerdView } from "@/lib/peers";
 import type { AgentView, BridgeStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CRITICAL, readQuota, refreshUsage, shortLabel, tone, useUsage } from "@/lib/usage";
+import { ago } from "@/lib/project-facts";
 import { projectThreadKey, useUnread } from "@/lib/unread";
 import { UnreadBadge } from "@/components/unread-badge";
 
 // The home: one sentence and the herd's ring, the cards waiting as a line of links, the agents at work,
 // the projects in progress, the machines and the quota. Every figure is derived from the snapshot or the
-// cards the loader already polls, or fetched ONCE on mount (quota, PRs) — no timer of its own.
+// cards the loader already polls, or fetched on mount (quota, PRs; the quota is re-read on the poll tick) — no timer of its own.
 
 /** The title: who waits for you and how many work, as a sentence; the herd at work as the ring beside it. */
 export function HomeHero({ agents, cards }: { agents: AgentView[]; cards: ReactNode }) {
@@ -414,15 +416,13 @@ export function Machines({ machines, strip, className }: { machines: Machine[]; 
   );
 }
 
-const CRITICAL = 85;
-const tone = (pct: number) => (pct >= CRITICAL ? "blocked" : pct >= 70 ? "working" : "done");
-
 function ProviderQuota({ p, onRefresh, busy }: { p: ProviderUsage; onRefresh: () => void; busy: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  // The limit that decides is the one closest to its wall — it fills the ring; the rest are the tap's.
-  const worst = p.limits.reduce((hi, l) => (l.percent > (hi?.percent ?? -1) ? l : hi), p.limits[0]);
-  const pct = worst?.percent ?? 0;
+  const { limit, named, percent: pct, day, stale } = readQuota(p);
+  const name = limit && shortLabel(limit.label);
+  const title = pct >= CRITICAL ? [named ? name : null, t("home.usage.atLimit")].filter(Boolean).join(" · ") : (name ?? p.label);
+  const aria = [t("home.usage.aria", { label: p.label, percent: pct }), day && `${t("home.usage.day", day)}, ${t("home.usage.dayMark", { percent: day.at })}`].filter(Boolean).join(", ");
   return (
     <section className="flex flex-col gap-1.5" aria-label={t("home.usage.account", { label: p.label })}>
       <div className="flex items-center">
@@ -438,20 +438,22 @@ function ProviderQuota({ p, onRefresh, busy }: { p: ProviderUsage; onRefresh: ()
         </button>
       </div>
       <div className="flex flex-col gap-2 rounded-xl border bg-card shadow-(--shadow-2) p-3.5">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-4 text-left">
-          <Ring arcs={[{ value: pct, className: `stroke-status-${tone(pct)}` }]} total={100} label={t("home.usage.aria", { label: p.label, percent: pct })} className="size-16">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn("flex items-center gap-4 text-left", stale && "opacity-60")}>
+          <Ring arcs={[{ value: pct, className: `stroke-status-${tone(pct)}` }]} total={100} label={aria} mark={day ? day.at / 100 : undefined} className="size-16">
             <span className="text-sm font-semibold leading-none tabular-nums">{pct}%</span>
           </Ring>
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate font-medium">{pct >= CRITICAL ? t("home.usage.atLimit") : (worst?.label.replace(/^Current\s+/i, "") ?? p.label)}</span>
-            {worst?.resetsAt && <span className="truncate text-sm text-muted-foreground">{t("home.usage.resets", { when: worst.resetsAt })}</span>}
+            <span className="truncate font-medium">{title}</span>
+            {day && <span className="truncate text-sm">{t("home.usage.day", day)}</span>}
+            {limit?.resetsAt && <span className="truncate text-sm text-muted-foreground">{t("home.usage.resets", { when: limit.resetsAt })}</span>}
+            {stale && <span className="truncate text-sm text-muted-foreground">{t("home.usage.age", { ago: ago(p.checkedAt) })}</span>}
           </span>
         </button>
         {open && (
           <ul className="w-full space-y-1 text-xs text-muted-foreground">
             {p.limits.map((l) => (
               <li key={l.label} className="flex items-baseline gap-2">
-                <span className="truncate">{l.label.replace(/^Current\s+/i, "")}</span>
+                <span className="truncate">{shortLabel(l.label)}</span>
                 <span className="tabular-nums text-foreground">{l.percent}%</span>
                 {l.resetsAt && <span className="ml-auto truncate text-[11px]">{t("home.usage.resets", { when: l.resetsAt })}</span>}
               </li>
@@ -463,31 +465,15 @@ function ProviderQuota({ p, onRefresh, busy }: { p: ProviderUsage; onRefresh: ()
   );
 }
 
-/** « Ton compte Claude »: one quota per provider the bridge can read. Fetched on mount; nothing without a reading. */
+/** « Ton compte Claude »: one quota per provider the bridge can read; the reading is lib/usage's, shared with the menu. */
 export function UsageRings() {
-  const [providers, setProviders] = useState<ProviderUsage[]>([]);
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(async (refresh: boolean, signal?: AbortSignal) => {
-    setBusy(true);
-    try {
-      const r = await fetchUsage(refresh, signal);
-      if (!signal?.aborted) setProviders(r.providers ?? (r.usage ? [{ id: "claude", label: "Claude Code", ...r.usage }] : []));
-    } catch {
-      /* Optional: a failed read leaves whatever was there. */
-    } finally {
-      if (!signal?.aborted) setBusy(false);
-    }
-  }, []);
-  useEffect(() => {
-    const ac = new AbortController();
-    void load(false, ac.signal);
-    return () => ac.abort();
-  }, [load]);
-  if (providers.length === 0) return null;
+  const { providers, busy } = useUsage();
+  // No reading kept: hold the section's place until the bridge has answered.
+  if (providers === null) return <div data-usage-placeholder aria-hidden className="h-[8.25rem]" />;
   return (
     <>
       {providers.map((p) => (
-        <ProviderQuota key={p.id} p={p} busy={busy} onRefresh={() => void load(true)} />
+        <ProviderQuota key={p.id} p={p} busy={busy} onRefresh={() => void refreshUsage()} />
       ))}
     </>
   );

@@ -1616,6 +1616,8 @@ export interface UsageLimit {
   /** Percentage of that limit already USED — the gauge shows 100 − this. */
   percent: number;
   resetsAt: string | null;
+  /** Where the limit's period stands (day 6 of 7). Absent from an older bridge. */
+  day?: { n: number; of: number } | null;
 }
 
 export interface ClaudeUsage {
