@@ -369,6 +369,22 @@ curl -s http://127.0.0.1:8788/api/cards/<id>/comments   # {comments:[{id, ts, by
 ```
 
 `as` is `person`, `agent` or `orchestrator`. A phase chief is an `agent` with `chiefName` and `chiefPhase`. 4000 characters max; an empty text is a 400.
+
+**Short message, full content attached** (ADR 0090). A message sent with `x-herdwise-pane`, in a card's
+thread or the project's, is refused (400) past **500 characters**, `/card/<id>` links and `![…](…)` images
+not counted. A person's message keeps the 4000 limit. Write it as to a colleague: first person, full
+sentences, what matters first, no label, heading or numbered list, one question per message with your own
+view, and always say whether it is settled, blocked or waiting for a decision. Figures, risks, “computed,
+not tried”, lot order and side questions go, with nothing removed, in the optional `attachment`
+`{title, text}` (title: one line, 120 max; text: Markdown, 12000 max). GET and POST return it, so reading
+a thread gives everything. It travels with its message on a shared repo. Mentions are read in the message
+only, and images inside an attachment do not travel.
+
+```bash
+curl -s -X POST "http://127.0.0.1:8788/api/project/comments?repo=/abs/path/to/repo" -H 'content-type: application/json' \
+  -H "x-herdwise-pane: ${HERDR_PANE_ID:-$HC_TERMINAL_ID}" -d '{"text":"@orchestrateur The import lot is ready, but I am waiting for a decision: do we launch it before the export? I would.",
+    "attachment":{"title":"Import lot: figures and risks","text":"## Figures\n- 3 cards, computed, not tried\n## Risks\n- …"}}'
+```
 On a shared repo both GET and POST also return `sync: {syncedAt, retrying, pending}` — the last fetch
 or push that got through (epoch ms, `null` before the first), whether the last one failed (the next
 sync retries), and the `ts` of the thread's lines not pushed yet. Absent on an unshared repo. The
@@ -380,7 +396,7 @@ in hand; with no agent running, the notice rides the next start's prompt. Read t
 in it (POST above, with `x-herdwise-pane`). Loop guard: two `@agent` from agents in a row on one card
 need a person's comment between them — and a POST with no `Origin` (curl, a script) is not a person there.
 
-**With the MCP server**: `comment_card {cardId, text}` and `read_thread {cardId}` — the same routes,
+**With the MCP server**: `comment_card {cardId, text, attachment?}` and `read_thread {cardId}` — the same routes,
 your pane relayed, so an agent's or the orchestrator's comment is marked as such.
 
 ### The project's thread
@@ -428,7 +444,7 @@ the same repo: colleagues get it under an `/api/project/images/<sha256>.<ext>` a
 history for good, public if the repo is: never cite an image that shows a secret. A repo that is not
 shared pushes nothing.
 
-**With the MCP server**: `comment_project {repoPath, text}` and `read_project_thread {repoPath}` — the
+**With the MCP server**: `comment_project {repoPath, text, attachment?}` and `read_project_thread {repoPath}` — the
 same routes, your pane relayed, so an agent's or the orchestrator's message is marked as such.
 
 **When to write in the project's thread** — what concerns the project, not one card: a decision that
@@ -568,8 +584,8 @@ autonomy is on **and** the repo's “Automatic phase chiefs” setting is on (`p
 for any other pane). Start one for a big phase, when at least two independent phases move at once and ask
 the user for few choices; never for a short phase or one mostly waiting on the user. Tell the user when
 you start one, and why. One per phase, 3 alive at most per repo (`409`). It keeps its
-first name until the phase is validated, relaunches included, and reports “Fait”, “Bloqué” or “À décider”
-in the project's thread. The user talks to the orchestrator, not to it.
+first name until the phase is validated, relaunches included, and reports in the project's thread,
+in plain sentences that say whether it is settled, blocked or waiting for a decision (details attached). The user talks to the orchestrator, not to it.
 
 ```bash
 B=http://127.0.0.1:8788; H=(-H 'content-type: application/json' -H "x-herdwise-pane: ${HERDR_PANE_ID:-$HC_TERMINAL_ID}")

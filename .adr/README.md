@@ -108,3 +108,4 @@ A superseded ADR is never deleted or edited into agreement with the present. Mar
 | [0087](./0087-un-chef-par-phase-sous-l-orchestrateur.md) | Un chef par phase, sous l'orchestrateur : il ne lance rien et l'opérateur ne lui parle pas | Accepted — extends 0021, 0023 |
 | [0088](./0088-le-chef-de-phase-automatique-est-un-reglage-a-part.md) | L'orchestrateur ne démarre un chef de lui-même que sur un réglage à part, éteint par défaut | Accepted — extends 0087 |
 | [0089](./0089-la-carte-qui-apporte-la-base-la-donne-pour-second-parent.md) | La carte qui apporte la base au lot la donne pour second parent ; trois conflits de suite rendus à l'agent, puis la carte s'arrête | Accepted — amends 0075 |
+| [0090](./0090-un-message-court-et-le-contenu-complet-en-piece-jointe.md) | Dans un fil, un agent écrit 500 caractères au plus et met le contenu complet en pièce jointe ; ni réécriture par un modèle, ni deux fils | Accepted — précise 0087 |
