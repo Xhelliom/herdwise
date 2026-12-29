@@ -9,7 +9,7 @@
 // directly into the same `TranscriptEntry[]` shape, so the phone renders one
 // conversation either way.
 //
-// SHAPE OF THE SOURCE (2.x, verified 2026-09-22 and 2026-11-02 on opencode v2.0.12):
+// SHAPE OF THE SOURCE (2.x, verified on opencode v2.0.12 — 2026-09-22 and 11-02 — and 2.6.7 — 12-29):
 //   session_v2:    id, directory, time_created, time_updated (ms epoch), model (JSON)
 //   session_message: id, session_id, type ('user'|'assistant'), seq, time_created,
 //     data (JSON):
@@ -18,8 +18,10 @@
 //       finish, tokens}. A `tool` block carries its call AND its result together:
 //       state: {status, input, content: [{type:'text', text}]}, so unlike the Claude
 //       log there is nothing to fold across rows.
-// A `reasoning` block's `text` is empty in practice (encrypted payload kept server-
-// side), exactly like Claude's empty `thinking` blocks — skipped unless non-blank.
+//   2.6.7 writes `content: []` and puts the same blocks in `session_part` rows; opencode-store.ts
+//   puts them back, so this file only ever sees the shape above. `idle` rows are skipped.
+// A `reasoning` block's `text` is empty when the provider keeps it encrypted (like Claude's empty
+// `thinking` blocks) and filled when it does not — shown as thinking unless blank.
 //
 // 1.x stores (session/message/part) are rebuilt into this same shape by opencode-store.ts,
 // which also owns the pane → session link (reported id, then directory with the start and
@@ -124,7 +126,7 @@ export function parseOpenCodeMessages(rows: MessageRow[]): TranscriptEntry[] {
         if (block.text.trim() !== "")
           parts.push({ kind: "text", ...clamp(stripAnsi(block.text), MAX_TEXT_CHARS) });
       } else if (block.type === "reasoning" && typeof block.text === "string") {
-        // Empty in practice (encrypted payload stays server-side) — kept for the day it isn't.
+        // Blank when the provider keeps it server-side.
         if (block.text.trim() !== "")
           parts.push({ kind: "thinking", ...clamp(stripAnsi(block.text), MAX_TEXT_CHARS) });
       } else if (block.type === "tool") {
