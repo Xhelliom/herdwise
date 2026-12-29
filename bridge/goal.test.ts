@@ -177,12 +177,17 @@ describe("a repo's objective (ADR 0056)", () => {
 describe("goal budget and quota", () => {
   it("reads the week's all-models limit", () => {
     const limits = [
-      { label: "Current session", percent: 90, resetsAt: null },
-      { label: "Current week (Opus)", percent: 50, resetsAt: null },
-      { label: "Current week (all models)", percent: 42, resetsAt: null },
+      { label: "Current session", percent: 90, resetsAt: null, day: null },
+      { label: "Current week (Opus)", percent: 50, resetsAt: null, day: null },
+      { label: "Current week (all models)", percent: 42, resetsAt: null, day: null },
     ];
     expect(weekPercent({ limits, checkedAt: 0 })).toBe(42);
     expect(weekPercent(null)).toBeNull();
+  });
+
+  it("answers null, never a model's limit, when the all-models line is missing", () => {
+    const limits = [{ label: "Current week (Fable)", percent: 0, resetsAt: null, day: null }];
+    expect(weekPercent({ limits, checkedAt: 0 })).toBeNull();
   });
 
   it("rejects an out-of-range budget", () => {
