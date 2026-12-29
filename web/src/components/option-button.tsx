@@ -147,10 +147,13 @@ export function OptionButton({
  *  refused send; a sent one takes the dialog — and this row — off the screen. */
 export function FreeTextRow({
   keyLabel,
+  label = t("pane.dialog.freeText"),
   disabled,
   onSubmit,
 }: {
-  keyLabel: ReactNode;
+  keyLabel?: ReactNode;
+  /** What the text is for, when it is not a free answer. */
+  label?: string;
   disabled?: boolean;
   onSubmit: (text: string) => void | Promise<void>;
 }) {
@@ -170,7 +173,7 @@ export function FreeTextRow({
 
   return (
     <form onSubmit={submit} className={cn(optionSurface(busy ? "busy" : "default"), "items-center")}>
-      <KeyBadge>{keyLabel}</KeyBadge>
+      {keyLabel != null ? <KeyBadge>{keyLabel}</KeyBadge> : null}
       {/* text-base: under 16px iOS zooms the page on focus. */}
       <input
         value={draft}
@@ -178,8 +181,8 @@ export function FreeTextRow({
         maxLength={FREE_TEXT_MAX_LENGTH}
         disabled={disabled || busy}
         enterKeyHint="send"
-        aria-label={t("pane.dialog.freeText")}
-        placeholder={t("pane.dialog.freeText")}
+        aria-label={label}
+        placeholder={label}
         className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
       />
       <button

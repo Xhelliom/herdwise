@@ -1,5 +1,5 @@
-// The pluggable detection seam. Each supported agent (Claude today; codex/opencode/… tomorrow)
-// contributes ONE HarnessAdapter: its own block-building pipeline plus the two chrome re-surfacing
+// The pluggable detection seam. Each supported agent (Claude, OpenCode)
+// contributes ONE HarnessAdapter: its own block-building pipeline plus, when it can read the agent's input box, the chrome re-surfacing
 // probes (the statusline the mirror strips, and a stranded input-box draft). The registry
 // (registry.ts) maps a Herdr snapshot `agent` string to its adapter; everything not in the registry
 // falls back to the universal raw mirror. This is the single decision site the render pipeline and
@@ -17,6 +17,12 @@ export interface HarnessAdapter {
   /** The adapter's OWN full block pipeline over the pane's styled lines — for Claude that is the
    *  raw-or-dialog result (dialog lift + chrome strip, else a single raw block). */
   buildBlocks(lines: StyledLine[]): Block[];
+  /** Absent when the agent's input box is not read (OpenCode): its screen then stays as the terminal
+   *  draws it, and a message is sent in one go, unverified. */
+  inputBox?: InputBoxProbes;
+}
+
+export interface InputBoxProbes {
   /** Re-surface the chrome lines this agent's stripping peeled off the mirror tail — the statusline
    *  and whatever the TUI paints under it (empty = no box at the tail, so nothing to surface). */
   extractStatusLines(lines: StyledLine[]): string[];

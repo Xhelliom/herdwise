@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { BoardDb } from "./db.ts";
+import { recordPromptFailed } from "./start-prompt.ts";
 import { NUDGE_TEXT, STUCK_AFTER_MS, StuckCards, nudgeState, screenPrint, stuckState, stuckStep } from "./stuck-card.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
@@ -155,7 +156,7 @@ describe("StuckCards — asking the agent", () => {
 
   it("never asks an agent whose first prompt failed: the question would be its whole brief", async () => {
     const w = world([]);
-    w.db.recordEvent(w.card.id, "card.start_failed", { stage: "agent.prompt", prompt: "P", turn: 0 });
+    recordPromptFailed(w.db, w.card.id, new Error("x"), "P");
     await w.run("idle", 0, 180);
     expect(w.sent).toHaveLength(0);
   });
