@@ -5,7 +5,8 @@ import { useT } from "@/i18n";
 
 import { cn } from "@/lib/utils";
 import { parseAnsi, type AnsiSegment } from "@/lib/ansi";
-import { buildBlocks } from "@/lib/harness";
+import { adapterFor, buildBlocks } from "@/lib/harness";
+import { trimFrame } from "@/lib/trim-frame";
 import {
   splitLines,
   type Block,
@@ -140,7 +141,13 @@ export const AnsiOutput = memo(function AnsiOutput({
     return () => document.removeEventListener("visibilitychange", hide);
   }, []);
   const segments = useMemo(() => parseAnsi(text), [text]);
-  const blocks = useMemo(() => buildBlocks(splitLines(segments), { agent }), [segments, agent]);
+  // Claude, a shell and the raw terminal stay byte-faithful. So does a screen holding a mask: the
+  // reveal route finds it by its line and column, which a trim would shift.
+  const blocks = useMemo(() => {
+    const lines = splitLines(segments);
+    const trim = !!agent && agent !== "shell" && !adapterFor(agent) && !text.includes("••••••");
+    return buildBlocks(trim ? trimFrame(lines) : lines, { agent });
+  }, [segments, agent, text]);
 
   const rawBlocks = useMemo(
     () => blocks.filter((b): b is RawBlock => b.kind === "raw"),

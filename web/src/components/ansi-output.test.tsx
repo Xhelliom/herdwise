@@ -74,3 +74,17 @@ describe("AnsiOutput — the XSS boundary", () => {
     expect(container.textContent).toBe(shown);
   });
 });
+
+describe("AnsiOutput — a centred full-frame screen", () => {
+  const screen = "\n\n\n\n      hello";
+
+  it("trims the frame of an agent with no grammar of its own", () => {
+    const { container } = render(<AnsiOutput text={screen} agent="opencode" />);
+    expect(container.querySelector("pre")!.textContent).toBe("hello");
+  });
+
+  it.each(["claude", "shell", undefined])("shows the screen untouched for %s", (agent) => {
+    const { container } = render(<AnsiOutput text={screen} agent={agent} />);
+    expect(container.querySelector("pre")!.textContent).toBe(screen);
+  });
+});

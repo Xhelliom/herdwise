@@ -233,6 +233,11 @@ export interface ResolveOpts {
   mirror?: string | null | (() => Promise<string | null>);
 }
 
+/** The sessions this pane's agent could have opened: its directory, not older than its process. */
+export function paneCandidates(s: OpenCodeStore, cwd: string, startedAt: number | null) {
+  return rootSessions(s, cwd).filter((c) => startedAt === null || c.time_created >= startedAt - START_SLACK_MS);
+}
+
 /** The session backing a pane, or null when there is no safe answer. See the header. */
 export async function resolveOpenCodeSession(
   s: OpenCodeStore,
@@ -241,9 +246,7 @@ export async function resolveOpenCodeSession(
   if (opts.sessionId && getSession(s, opts.sessionId)) return opts.sessionId;
   if (!opts.cwd) return null;
   const startedAt = opts.startedAt ?? null;
-  const candidates = rootSessions(s, opts.cwd).filter(
-    (c) => startedAt === null || c.time_created >= startedAt - START_SLACK_MS,
-  );
+  const candidates = paneCandidates(s, opts.cwd, startedAt);
   if (candidates.length === 0) return null;
   const at = (opts.now ?? Date.now)();
   const live = candidates.filter((c) => at - c.time_updated < OPENCODE_LIVE_MS).length;
