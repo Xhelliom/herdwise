@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { handlers, resetTypedDraft } from "./handlers";
 import { __resetConnectionHealth } from "@/lib/connection-health";
 import { __setPins } from "@/lib/pins";
+import { __resetUsage } from "@/lib/usage";
 
 // findBy*/waitFor give up after 1 s by default: on a starved CPU (several agents pushing at once) a
 // route that renders late reads as "element not found". Headroom only; a missing element still fails.
@@ -26,6 +27,8 @@ beforeAll(() => server.listen({ onUnhandledRequest: "warn" }));
 beforeEach(() => {
   __resetConnectionHealth();
   __setPins([]);
+  localStorage.removeItem("herdwise:usage");
+  __resetUsage();
   localStorage.setItem("herdwise:help-welcomed", "1"); // the help welcome would cover every screen; its own suite clears it
 });
 afterEach(() => {

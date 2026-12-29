@@ -17,7 +17,7 @@ export interface Arc {
  * one after the other over `total`; each is drawn from the top up to its own end, the first on top,
  * so round caps never leave a gap. They grow from nothing on mount (still for reduced motion).
  */
-export function Ring({ arcs, total, label, children, className }: { arcs: Arc[]; total: number; label: string; children: ReactNode; className?: string }) {
+export function Ring({ arcs, total, label, children, className, mark }: { arcs: Arc[]; total: number; label: string; children: ReactNode; className?: string; /** A tick across the ring, 0–1 from the top. */ mark?: number }) {
   const [armed, setArmed] = useState(calm());
   useEffect(() => {
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setArmed(true)));
@@ -47,6 +47,9 @@ export function Ring({ arcs, total, label, children, className }: { arcs: Arc[];
             />
           ))
           .reverse()}
+        {mark !== undefined && (
+          <line data-day-mark x1={78 + R - 9} y1="78" x2={78 + R + 9} y2="78" className="stroke-foreground stroke-[4]" transform={`rotate(${mark * 360} 78 78)`} />
+        )}
       </svg>
       <div className="grid gap-0.5 text-center">{children}</div>
     </div>

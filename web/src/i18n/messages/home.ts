@@ -87,5 +87,8 @@ export const home = defineMessages({
   "home.usage.aria": { en: "{label}: {percent}% used", fr: "{label} : {percent} % utilisé" },
   "home.usage.resets": { en: "resets {when}", fr: "se réinitialise {when}" },
   "home.usage.atLimit": { en: "at the limit", fr: "à la limite" },
+  "home.usage.day": { en: "day {n} of {of}", fr: "jour {n} sur {of}" },
+  "home.usage.dayMark": { en: "mark at {percent}%", fr: "repère à {percent} %" },
+  "home.usage.age": { en: "read {ago}", fr: "lu {ago}" },
   "home.prs": { en: "Open PRs", fr: "PR ouvertes" },
 });
