@@ -97,7 +97,7 @@ the unit name; the Herdr action runs from anywhere.
   browser); backend pure-logic `bun run test` at the root (Bun's own runner — covers `checkAccess`,
   `StateEngine`, `loadConfig`); a bare root `bun test` skips `web/` (`bunfig.toml`
   `pathIgnorePatterns` — Vitest's files under Bun ran for 5 h). A **pre-push hook** (`scripts/git-hooks/pre-push`) runs **both** before
-  every push — override once with `SKIP_TESTS=1 git push`. A green pre-push notes the commit (`scripts/tests-passed.sh`); the repo's gate `bun run check` then only typechecks that same commit on a clean tree, CI stays the net (audit P6). The same hook refuses a push while a file sits untracked (`scripts/check-untracked.sh`) — a diff importing a never-`git add`ed file only breaks for the reviewer; `git add` it or `.gitignore` it. The bits that genuinely need `Bun.serve` /
+  every push — override once with `SKIP_TESTS=1 git push`. A green pre-push or `bun run check` notes the commit (`scripts/tests-passed.sh`); on that same commit and a clean tree, the other then only typechecks — the push only when that commit is HEAD and the one ref sent; CI stays the net (audit P6). The same hook refuses a push while a file sits untracked (`scripts/check-untracked.sh`) — a diff importing a never-`git add`ed file only breaks for the reviewer; `git add` it or `.gitignore` it. The bits that genuinely need `Bun.serve` /
   `Bun.connect` (HTTP handlers, the socket client) stay unit-untested — Vitest-on-Node can't run them,
   so keep new backend logic pure/injectable enough for `bun test`, or exercise it through `web/`.
 - Service: `systemd --user` unit `collie` on the deployment host; logs `journalctl --user -u herdwise -f`.

@@ -51,6 +51,15 @@ if [ "${SKIP_TESTS:-}" = "1" ]; then
   exit 0
 fi
 
+# Already green on the very commit being sent (`bun run check` or an earlier push): HEAD noted, tree clean,
+# and it is the only ref pushed. Any doubt → run them.
+if [[ "$PUSHED" != *$'\n'* ]] && read -r _ sent _ <<<"$PUSHED" &&
+  [ "$sent" = "$(cd "$ROOT" && git rev-parse HEAD)" ] && (cd "$ROOT" && bash scripts/tests-passed.sh); then
+  echo "pre-push: tests already green on ${sent:0:9} — skipping test suite" >&2
+  exit 0
+fi
+tested="$(cd "$ROOT" && bash scripts/tests-passed.sh stamp || true)"
+
 # The same suites as the gate's `bun run test`, so a green here can stand in for it (scripts/tests-passed.sh).
 echo "pre-push: running backend test suite (bun run test:bun)…" >&2
 if ! (cd "$ROOT" && bun run test:bun); then
@@ -87,7 +96,7 @@ fi
 
 # Every suite the gate would run is green on this tree: note the commit so the gate does not run them again.
 if [ -z "${ctl_skipped:-}" ]; then
-  (cd "$ROOT" && bash scripts/tests-passed.sh record) || true
+  (cd "$ROOT" && bash scripts/tests-passed.sh record "$tested") || true
 fi
 
 exit 0
