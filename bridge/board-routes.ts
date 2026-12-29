@@ -893,8 +893,9 @@ async function route(
     const repo = path.trim();
     const value = { provider, model, effort } as RepoModel;
     ctx.db.setRepoModel(repo, adapter.kind, value);
-    // The file beside the repo's worktrees follows the setting at once, « None » included.
-    if (adapter.modelFile) for (const dir of await worktreeDirs(repo)) syncModelFile(adapter, dir, ctx.db.repoModel(repo, adapter.kind));
+    // The file beside the repo's worktrees follows the setting at once, « None » included; none while launches go to hc.
+    const hc = ctx.herdr instanceof CompositeMux && ctx.herdr.launchEngine().engine === "hc";
+    if (adapter.modelFile) for (const dir of await worktreeDirs(repo)) syncModelFile(adapter, dir, hc ? null : ctx.db.repoModel(repo, adapter.kind));
     ctx.audit.record({ action: "repo.model", session: ctx.session, device: ctx.device, detail: { path: repo, kind: adapter.kind, provider, model, effort } });
     return ctx.json({ kind: adapter.kind, value: ctx.db.repoModel(repo, adapter.kind) });
   }

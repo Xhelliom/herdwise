@@ -110,8 +110,8 @@ export const orchestrator = defineMessages({
   "orch.provider": { en: "Provider", fr: "Fournisseur" },
   "orch.providerNone": { en: "No provider", fr: "Aucun fournisseur" },
   "orch.modelHintFile": {
-    en: "For the cards of this repo: written beside their worktrees as opencode.json, never in git. Not « New agent » nor the orchestrator, which start in the main checkout. None: OpenCode's own default.",
-    fr: "Pour les cartes de ce dépôt : écrit à côté de leurs worktrees (opencode.json), jamais dans git. Ni « Nouvel agent » ni l'orchestrateur, qui démarrent dans le checkout principal. Aucun : le défaut d'OpenCode.",
+    en: "For every OpenCode launch in this repo: cards, « New agent », handoffs, the orchestrator. Under herdr 0.9, cards only: written beside their worktrees as opencode.json, never in git. None: OpenCode's own default.",
+    fr: "Pour tout lancement OpenCode de ce dépôt : cartes, « Nouvel agent », relais, orchestrateur. Sous herdr 0.9, les cartes seulement : écrit à côté de leurs worktrees (opencode.json), jamais dans git. Aucun : le défaut d'OpenCode.",
   },
   "orch.modelHint": {
     en: "For every Claude launch in this repo whose template names no model: cards, « New agent », handoffs, the orchestrator unless it has its own below. A template's model wins. None: Claude Code's own default, which changes with each release.",

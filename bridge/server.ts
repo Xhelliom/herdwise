@@ -206,6 +206,7 @@ export function startServer(opts: {
       const path = await new ClaudeTranscriptSource(cfg.transcriptRoot).resolveByCwd(cwd);
       return path ? basename(path, ".jsonl") : null;
     },
+    (repoPath, kind) => board.repoModel(repoPath, kind),
   );
 
   const server = Bun.serve({

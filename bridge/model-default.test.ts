@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { BUILTIN_ADAPTERS } from "./adapters.ts";
 import { BoardDb } from "./db.ts";
 import { opencodeChoices, readOpencodeChoices, stripJsonc } from "./model-choices.ts";
-import { MODEL_FILE_MARK, modelFileDir, modelSpec, syncModelFile } from "./model-file.ts";
+import { MODEL_FILE_MARK, modelFileDir, syncModelFile } from "./model-file.ts";
+import { modelSpec } from "./templates.ts";
 
 const oc = BUILTIN_ADAPTERS.opencode;
 

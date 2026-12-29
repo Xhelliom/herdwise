@@ -28,10 +28,10 @@ import { THREAD_TONE } from "./thread-tone.ts";
 export const ORCH_MODEL_KEY = "orchestrator";
 
 /** The orchestrator's model flags, for a start as for a resume: its slot, else the repo's default for the kind. */
-export function orchestratorModelArgs(db: Pick<BoardDb, "repoModel">, repoPath: string, kind: string, adapters: Record<string, AgentAdapter> = BUILTIN_ADAPTERS): string[] {
+export function orchestratorModelArgs(db: Pick<BoardDb, "repoModel">, repoPath: string, kind: string, adapters: Record<string, AgentAdapter> = BUILTIN_ADAPTERS, paneId?: string): string[] {
   // The slot offers Claude's aliases, which mean nothing to another harness.
   const own = kind === "claude" ? db.repoModel(repoPath, ORCH_MODEL_KEY) : null;
-  return modelArgs(kind, null, adapters, own ?? db.repoModel(repoPath, kind));
+  return modelArgs(kind, null, adapters, own ?? db.repoModel(repoPath, kind), paneId);
 }
 
 /** The workspace label's prefix — what the notification hook and the adoption both recognise. */
@@ -199,7 +199,7 @@ export interface OrchestratorDeps {
   /** The repo's memory note, read at start so a renewed orchestrator picks up where the last one stopped. */
   memory?: (repoPath: string) => { note: string; updatedAt: number } | null;
   /** The orchestrator's model flags ({@link orchestratorModelArgs}) — none when absent. */
-  modelArgs?: (repoPath: string, kind: string) => string[];
+  modelArgs?: (repoPath: string, kind: string, paneId: string) => string[];
   /** Where the repo's last orchestrator conversation is looked for, so a plain start resumes it (a reboot, herdr 0.9 gone). */
   transcripts?: TranscriptSource;
   /** The board, for an `@orchestrateur` owed from the project thread (mention-wake.ts) — none in tests that don't care. */
@@ -236,7 +236,7 @@ async function doStart(deps: OrchestratorDeps, repoPath: string, ignore?: string
   if (kind === "claude") trustFolder(repoPath);
   // A renewal (`ignore`) wants a fresh one; a plain start picks the last conversation back up.
   const prior = ignore === undefined && kind === "claude" && transcripts ? await priorConversation(transcripts, repoPath, orchestratorMarker(repoPath)) : null;
-  const args = modelArgs?.(repoPath, kind) ?? [];
+  const args = modelArgs?.(repoPath, kind, paneId) ?? [];
   if (prior) {
     await launchAgent(herdr, paneId, kind, orchestratorName(repoPath), wait, [...args, "--resume", prior]);
     console.log(`[orchestrator] resumed ${prior} in ${paneId} (${repoPath})`);

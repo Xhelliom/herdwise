@@ -13,6 +13,10 @@ engine it was born on; only a **new** launch picks one. By default (`HERDWISE_MU
 ([ADR 0052](../../.adr/0052-collie-v2-sur-herdr-core.md) §4.2). An agent already running under 0.9 moves
 over with the card's **Migrate to herdr-core** button, offered whenever hc answers.
 
+**OpenCode opens in its minimal interface** (`opencode mini`) under herdr-core, with the repository's default
+model if you set one. `/models`, `/sessions` and `/undo` do not exist there: for those, run
+`opencode --session <id>` in your own terminal, on the same conversation. Under herdr 0.9 nothing changes.
+
 > **Start the core from herdr-app or your desktop session — never from an agent.** The core hands its
 > own environment to every terminal it starts. Started from a Claude Code pane, it passes on
 > `CLAUDE_CODE_CHILD_SESSION`: every Claude it launches then **writes no transcript** (no history, no

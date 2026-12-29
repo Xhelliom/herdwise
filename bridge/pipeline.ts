@@ -131,8 +131,8 @@ async function swapRoleNow(
   // The card's explicit kind, else the ROLE's (ADR 0026) — never the kind an earlier role ran with.
   const kind = card.agentKind ?? role.agentKind ?? cfg.boardAgentKind;
   const next = db.openSession({ cardId: card.id, paneId: created.paneId, agentKind: kind });
-  const args = modelArgs(kind, role.model, adapters, db.repoModel(card.repoPath, kind));
-  syncAtLaunch((adapters ?? BUILTIN_ADAPTERS)[kind], cwd, card.repoPath, db.repoModel(card.repoPath, kind));
+  const args = modelArgs(kind, role.model, adapters, db.repoModel(card.repoPath, kind), created.paneId);
+  syncAtLaunch((adapters ?? BUILTIN_ADAPTERS)[kind], cwd, card.repoPath, db.repoModel(card.repoPath, kind), created.paneId);
   try {
     await launchAgent(herdr, created.paneId, kind, agentNameFor(card.branch ?? card.title), wait, [...args, ...leanArgs(kind, cfg, card.repoPath, db.repoKeptMcp(card.repoPath), cwd, card.spec)]);
   } catch (err) {

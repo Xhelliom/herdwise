@@ -34,8 +34,9 @@ describe("commandsFor", () => {
   it("returns the opencode catalog for 'opencode'", () => {
     const cmds = commandsFor("opencode");
     expect(cmds.length).toBeGreaterThan(0);
-    expect(cmds.some((c) => c.command === "/unshare")).toBe(true); // opencode-specific command
-    expect(cmds.some((c) => c.command === "/branch")).toBe(false); // Claude-only command
+    // Only what `opencode mini` runs as named: it takes the closest match for any other (/sessions
+    // compacted the conversation, /models started an automation), or leaves it in the box (/undo, /editor).
+    expect(cmds.map((c) => c.command).sort()).toEqual(["/automation", "/compact", "/exit", "/goal", "/init", "/new", "/review"]);
   });
 
   it("is case-insensitive", () => {

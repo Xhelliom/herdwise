@@ -169,7 +169,7 @@ async function launch(deps: ChiefDeps, phase: Phase, name: string, snap: EngineS
   const kind = cfg.boardCopilotKind || cfg.boardAgentKind;
   if (kind === "claude") trustFolder(repoPath);
   const prior = kind === "claude" && deps.transcripts ? await priorConversation(deps.transcripts, repoPath, chiefMarker(phase.id)) : null;
-  const args = orchestratorModelArgs(db, repoPath, kind, deps.adapters);
+  const args = orchestratorModelArgs(db, repoPath, kind, deps.adapters, paneId);
   await launchAgent(herdr, paneId, kind, chiefAgentName(phase.id), wait, prior ? [...args, "--resume", prior] : args);
   if (!prior && !(await promptAndConfirm(herdr, paneId, chiefPrompt(phase, name, db.getPhaseChief(phase.id)?.note ?? ""), wait, { firstAfterLaunch: true })))
     throw new Error(`${name} a démarré mais n'a pas pris sa consigne : ferme son terminal (${paneId}), puis redémarre-le`);
