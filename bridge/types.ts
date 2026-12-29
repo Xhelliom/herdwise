@@ -47,6 +47,8 @@ export interface AgentView {
    * re-derives this server-side from the pane id and NEVER trusts a client-supplied value.
    */
   agentSessionId?: string;
+  /** OpenCode panes only: the terminal title, which names the conversation on screen. */
+  terminalTitle?: string;
   /**
    * The agent's own session as a PATH (`agent_session.kind === "path"` — herdr's `AgentSessionRefKind`
    * is the enum `["id","path"]`, and `herdr pane report-agent` exposes both). An agent whose sessions
@@ -263,7 +265,7 @@ export interface PaneReadResponse {
  * switched off (`disabled`).
  */
 export type PaneHistoryResponse =
-  | { paneId: string; available: false; reason: "disabled" | "no-session" | "no-log" | "unsupported" }
+  | { paneId: string; available: false; reason: "disabled" | "no-session" | "no-log" | "unsupported" | "unrecognized" }
   | {
       paneId: string;
       available: true;
@@ -271,6 +273,8 @@ export type PaneHistoryResponse =
       entries: TranscriptEntry[];
       /** Older turns exist before `entries[0]` — page with `?before=<its uuid>`. */
       hasMore: boolean;
+      /** OpenCode only: the conversation the page is from ("" = not started). A change replaces, never appends. */
+      conversation?: string;
       /** Turns available in the parsed window. */
       total: number;
       /** The log exceeded the read cap, so only its tail was parsed. */

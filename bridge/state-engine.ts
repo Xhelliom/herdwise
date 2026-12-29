@@ -258,6 +258,9 @@ export class StateEngine {
           ...(typeof p.label === "string" && p.label.length > 0 ? { paneLabel: p.label } : {}),
           ...(mixed && p.engine ? { engine: p.engine } : {}),
           ...(p.app_place ? { appPlace: p.app_place } : {}),
+          // OpenCode only: its title names the conversation on screen. Other agents animate theirs,
+          // which would change every snapshot.
+          ...(agent === "opencode" && p.terminal_title ? { terminalTitle: p.terminal_title } : {}),
           // hc's children_of (mux/hc.ts): the subagents, read off the engine instead of a transcript.
           ...(p.children?.length ? { subagents: p.children } : {}),
           // The agent's own session, in either kind herdr defines: an "id" naming an on-disk

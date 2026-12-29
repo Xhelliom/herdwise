@@ -1093,3 +1093,37 @@ Un agent OpenCode se lit et se pilote dans Herdwise aussi bien qu'un agent Claud
   - [x] Une base 2.0.12 sans la table et une base 1.x se lisent comme avant
   - [x] La jauge de contexte reste juste
   - [x] Des tests couvrent les trois formes de base
+
+### Lot — OpenCode : suites et tests propres (launched, 3 at a time)
+
+- **Ne jamais accepter une autorisation avec un texte forcé** — done
+  - after: OpenCode : une conversation rouverte s'affiche, pas « Nouvelle conversation »
+
+  Constat 4 de `docs/revues/opencode-mini.md`. `POST /api/pane/:id/reply` avec `force: true` (`bridge/server.ts`, `sendReplySteps`, `sendPaneLine`) envoie le texte puis Entrée, même si l'agent attend une autorisation. OpenCode ignore le texte et l'Entrée valide « Allow once » : envoyer « non » a autorisé la commande.
+  
+  Refuser `force` quand l'agent attend une AUTORISATION, avec une phrase qui dit quoi faire (répondre avec les touches ou les boutons). Une question reste ouverte à la réponse libre (`web/src/lib/free-text-action.ts`). Le motif d'un refus, tapé après Échap, doit encore passer. Regarder comment herdr-core distingue autorisation et question (`bridge/mux/hc.ts`), et ne pas casser les réponses de Claude. Pour essayer un vrai OpenCode : `HOME` et `XDG_*` dans un dossier temporaire et `opencode service set port <port libre>` dans ce même environnement ; jamais le service de la machine.
+
+  - [x] Un texte forcé vers un agent qui attend une autorisation est refusé et rien n'est tapé
+  - [x] La réponse libre à une question marche toujours, pour Claude et OpenCode
+  - [x] Donner un motif après avoir refusé marche toujours
+  - [x] Des tests couvrent ces trois cas
+- **OpenCode : une conversation rouverte s'affiche, pas « Nouvelle conversation »** — done
+
+  Limite connue de la carte « un écran centré se voit dès l'ouverture » : une conversation reprise (`opencode --session <id>`, `--continue`, ou choisie dans la liste d'OpenCode) a été créée avant le démarrage du processus. `resolveOpenCodeSession` (`bridge/opencode-store.ts`) l'écarte, et le mode lecture annonce « Nouvelle conversation, écris ton premier message » alors que la conversation est pleine.
+  
+  Preuves à utiliser, de la plus sûre à la moins sûre : l'identifiant passé dans les arguments du processus (`-s`, `--session`, lu par `foreground.argv` sous herdr-core, `bridge/mux/hc.ts`) ; à défaut le titre que l'agent annonce (`status.title`), s'il désigne UNE seule conversation du dossier ; à défaut l'écran, comme aujourd'hui. Attention : `-s` dit la conversation d'ouverture, l'utilisateur peut en changer ensuite ; si le titre annoncé en désigne une autre, c'est le titre qui compte. Dans le doute, dire que la conversation n'a pas été reconnue, jamais « Nouvelle conversation » ni une autre conversation. Historique et jauge passent par la même règle. Pour essayer un vrai OpenCode : `HOME` et `XDG_*` dans un dossier temporaire et `opencode service set port <port libre>` dans ce même environnement ; jamais le service de la machine.
+
+  - [x] `opencode --session <id>` montre toute la conversation en mode lecture
+  - [x] Changer de conversation dans OpenCode change celle qui est affichée
+  - [x] Un OpenCode vraiment neuf garde son invitation
+  - [x] Deux conversations de même titre : pas de choix au hasard
+  - [x] Des tests couvrent chaque cas
+- **Les tests ne laissent plus de dossiers dans le dossier temporaire** — done
+
+  Constat du 29/12 : `bun run test` laisse ses dossiers `mkdtemp` derrière lui. Sur une machine où plusieurs agents lancent les tests, des milliers de dossiers se sont accumulés dans `/tmp`, dont environ 26 Mo à chaque passage pour `bridge/docs-image.test.ts`. Le disque temporaire (16 Go, en mémoire) est arrivé à saturation, et les commandes des agents ont échoué.
+  
+  Corriger à un seul endroit : dans `bridge/test-preload.ts`, chargé avant chaque `bun test`, créer UN dossier par exécution, en faire le dossier temporaire du processus (`TMPDIR`, et `TEMP`/`TMP` sous Windows) avant tout import qui le lit, puis le supprimer à la fin, échec compris. Regarder si les tests de `web/` et de `scripts/` ont le même défaut. Attention aux tests qui comparent un chemin à `tmpdir()`, à la longueur des chemins de sockets et aux verrous de fichiers sous Windows. Ne jamais supprimer un dossier que cette exécution n'a pas créé.
+
+  - [x] Après `bun run test`, le nombre de dossiers laissés dans le dossier temporaire n'augmente pas (mesure avant et après dans le bilan)
+  - [x] Même chose quand un test échoue
+  - [x] Toute la suite passe, CI Windows comprise
