@@ -192,9 +192,9 @@ describe("the shared board moves to herdwise-board (ADR 0080)", () => {
   }, REAL_GIT_MS);
 
   test("unreachable: nothing migrates, then it resumes", async () => {
-    const { root, bare, a, pa } = await shared();
+    const { bare, a, pa } = await shared();
     pa.upgrade();
-    sh(a, "remote", "set-url", "origin", join(root, "nowhere.git"));
+    sh(a, "remote", "set-url", "origin", "https://127.0.0.1:1/nowhere.git");
     pa.db.createCard({ title: "offline", repoPath: a });
     await pa.tick();
     expect(journalStatus(pa.db, a)).toMatchObject({ offline: true, rewritten: false });

@@ -176,9 +176,9 @@ describe("journal over git — a refusal says which one", () => {
   });
 
   test("unreachable: the remote is gone", async () => {
-    const { root, clones } = setup(1);
+    const { clones } = setup(1);
     const a = clones[0]!;
-    sh(a, "remote", "set-url", "origin", join(root, "nowhere.git"));
+    sh(a, "remote", "set-url", "origin", "https://127.0.0.1:1/nowhere.git");
     expect(await receiveJournal(a, "origin")).toMatchObject({ ok: false, kind: "unreachable" });
     expect(await sendJournal(a, "origin", A, [ev("cards/c1", hlc(1, A), { title: "x" })])).toMatchObject({ ok: false, kind: "unreachable" });
   });
@@ -189,6 +189,34 @@ describe("journal over git — a refusal says which one", () => {
     expect(journalFailure(" ! [rejected]        herdwise-board -> herdwise-board (fetch first)").kind).toBe("rejected");
     expect(journalFailure("fatal: unable to access 'https://github.com/o/r.git/': Could not resolve host: github.com").kind).toBe("unreachable");
     expect(journalFailure("fatal: bad object").kind).toBe("error");
+  });
+
+  test("access withdrawn, or the repository gone, is not a network failure — over ssh and https", () => {
+    const kind = (out: string, reading = true) => journalFailure(out, reading).kind;
+    const end = "\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.";
+    for (const out of [
+      `ERROR: Repository not found.${end}`,
+      `git@github.com: Permission denied (publickey).${end}`,
+      `ERROR: The project you were looking for could not be found or you don't have permission to view it.${end}`,
+      `Forgejo: Cannot find repository: team/app${end}`,
+      `fatal: '/srv/app.git' does not appear to be a git repository${end}`,
+      "remote: Repository not found.\nfatal: repository 'https://github.com/o/r.git/' not found",
+      "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+      "remote: Invalid username or token.\nfatal: Authentication failed for 'https://github.com/o/r.git/'",
+      "fatal: unable to access 'https://github.com/o/r.git/': The requested URL returned error: 403",
+    ]) expect([out, kind(out)]).toEqual([out, "gone"]);
+    for (const out of [
+      `ssh: Could not resolve hostname github.com: Name or service not known${end}`,
+      `ssh: connect to host github.com port 22: Connection timed out${end}`,
+      `Connection closed by 140.82.121.4 port 22${end}`,
+      `Host key verification failed.${end}`,
+      "fatal: unable to access 'https://github.com/o/r.git/': Could not resolve host: github.com",
+      "fatal: unable to access 'https://github.com/o/r.git/': Failed to connect to github.com port 443",
+      "fatal: unable to access 'https://github.com/o/r.git/': The requested URL returned error: 503",
+    ]) expect([out, kind(out)]).toEqual([out, "unreachable"]);
+    // A push refused for want of rights still leaves the board readable.
+    expect(kind("fatal: unable to access 'https://github.com/o/r.git/': The requested URL returned error: 403", false)).toBe("denied");
+    expect(kind(`ERROR: Repository not found.${end}`, false)).toBe("gone");
   });
 
   test("a remote name or entity that could be an option is refused before git runs", async () => {

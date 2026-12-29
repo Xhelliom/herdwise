@@ -49,7 +49,7 @@ function install(repo: string, pairId: string, clock: { t: number }, git?: Journ
 }
 
 const state = (over: Partial<RepoSync> = {}): RepoSync => ({
-  busy: false, lastFetch: 0, lastSend: 0, refetch: false, offline: false, readOnly: null, rewritten: false, foreign: false, legacy: false, outdated: [], error: null, syncedAt: null, ...over,
+  busy: false, lastFetch: 0, lastSend: 0, refetch: false, offline: false, gone: false, readOnly: null, rewritten: false, foreign: false, legacy: false, outdated: [], error: null, syncedAt: null, ...over,
 });
 
 describe("plan — the throttle, on an injected clock", () => {
@@ -227,14 +227,14 @@ describe("two installations, one bare remote", () => {
   });
 
   test("offline: the unsent count is exact, nothing is retried before the next fetch, then it resumes", async () => {
-    const { root, bare, clones } = setup(2);
+    const { bare, clones } = setup(2);
     const [a, b] = clones as [string, string];
     const clock = { t: 1_000_000 };
     const pa = install(a, A, clock);
     const pb = install(b, B, clock);
     await pa.tick(); // first fetch, nothing yet
 
-    sh(a, "remote", "set-url", "origin", join(root, "nowhere.git"));
+    sh(a, "remote", "set-url", "origin", "https://127.0.0.1:1/nowhere.git");
     pa.db.createCard({ title: "one", repoPath: a });
     clock.t += SEND_EVERY_MS;
     await pa.tick();
@@ -257,6 +257,24 @@ describe("two installations, one bare remote", () => {
 
     await pb.tick();
     expect(pb.db.listCards().map((c) => c.title).sort()).toEqual(["one", "two"]);
+  });
+
+  test("access withdrawn: said as such, nothing is sent, and it resumes when access is back", async () => {
+    const { root, bare, clones } = setup(1);
+    const a = clones[0]!;
+    const clock = { t: 1_000_000 };
+    const pa = install(a, A, clock);
+    await pa.tick();
+    sh(a, "remote", "set-url", "origin", join(root, "nowhere.git"));
+    pa.db.createCard({ title: "one", repoPath: a });
+    clock.t += FETCH_EVERY_MS;
+    await pa.tick();
+    expect(journalStatus(pa.db, a)).toMatchObject({ gone: true, offline: false, readOnly: null });
+    expect(journalStatus(pa.db, a)!.error).not.toContain("fatal");
+    sh(a, "remote", "set-url", "origin", bare);
+    clock.t += FETCH_EVERY_MS;
+    await pa.tick();
+    expect(journalStatus(pa.db, a)).toMatchObject({ gone: false, unsent: 0, error: null });
   });
 
   test("denied: the repo goes read-only for this pair, its entity writes are refused with the reason", async () => {

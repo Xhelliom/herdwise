@@ -1206,6 +1206,8 @@ export interface RepoShare {
     unsent: number;
     readOnly: string | null;
     offline: boolean;
+    /** No access any more, or the repository is gone: not a network failure. Optional: older bridges omit it. */
+    gone?: boolean;
     rewritten: boolean;
     /** The remote's `herdwise-board` branch is not a shared board; sends wait. Optional: older bridges omit both. */
     foreign?: boolean;

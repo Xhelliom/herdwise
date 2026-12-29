@@ -103,8 +103,8 @@ describe("claiming a shared card (§ 7)", () => {
   }, REAL_GIT_MS);
 
   test("offline: refused, unless the card is assigned to this pair", async () => {
-    const { root, a, pa, id } = await twoPairs();
-    sh(a, "remote", "set-url", "origin", join(root, "gone.git"));
+    const { a, pa, id } = await twoPairs();
+    sh(a, "remote", "set-url", "origin", "https://127.0.0.1:1/gone.git");
     // Constructed last, so claimForLaunch reaches this pair's sync.
     const solo = new JournalSync(pa.db, new Hlc(A));
     void solo;
