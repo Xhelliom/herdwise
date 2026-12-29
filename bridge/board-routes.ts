@@ -96,6 +96,7 @@ import { syncModelFile, worktreeDirs } from "./model-file.ts";
 import { handleFactsRoute } from "./project-facts.ts";
 import { handleQuickRoute } from "./project-quick.ts";
 import { handleMcpSetupRoute } from "./mcp-setup.ts";
+import { handleProjectJoinRoute } from "./project-join.ts";
 import { handleProjectRoute } from "./project-routes.ts";
 import { GOAL_JOURNAL, goalView, handleGoalRoute, recordStartGauge, weekPercent } from "./goal-routes.ts";
 import { isOrchestratorAgent } from "./orchestrator.ts";
@@ -226,7 +227,7 @@ const CARD_ROUTE =
  * can't be written, tested through `handleBoardRoute`, and still be answered with the SPA's HTML by
  * the real server (which is what happened to phases, the roadmap and `/api/runs/:id`).
  */
-const BOARD_PREFIXES = ["/api/cards", "/api/cost", "/api/repos", "/api/board", "/api/backup", "/api/runs", "/api/phases", "/api/roadmap", "/api/orchestrator", "/api/help", "/api/project", "/api/templates", "/api/flows", "/api/tidy", "/api/recette", "/api/docs", "/api/goals", "/api/profile", "/api/transcribe", "/api/speech", "/api/voice", "/api/people", "/api/panes/migrate-hc", "/api/update/repair"];
+const BOARD_PREFIXES = ["/api/cards", "/api/cost", "/api/repos", "/api/board", "/api/backup", "/api/runs", "/api/phases", "/api/roadmap", "/api/orchestrator", "/api/help", "/api/project", "/api/projects", "/api/templates", "/api/flows", "/api/tidy", "/api/recette", "/api/docs", "/api/goals", "/api/profile", "/api/transcribe", "/api/speech", "/api/voice", "/api/people", "/api/panes/migrate-hc", "/api/update/repair"];
 // ^ MIGRATE_HC_ROUTE and UPDATE_REPAIR_ROUTE, spelled out: importing it here would read it before their files (which import us) has set it.
 export const isBoardPath = (pathname: string): boolean =>
   BOARD_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -549,6 +550,8 @@ async function route(
   if (profile) return profile;
   const deliverables = await handleDeliverablesRoute(pathname, req, ctx);
   if (deliverables) return deliverables;
+  const joined = await handleProjectJoinRoute(pathname, req, ctx);
+  if (joined) return joined;
   const share = await handleShareRoute(pathname, req, ctx);
   if (share) return share;
   const mainBranch = await handleMainBranchRoute(pathname, req, ctx);

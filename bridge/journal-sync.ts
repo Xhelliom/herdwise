@@ -443,6 +443,11 @@ export class JournalSync {
   }
 }
 
+/** {@link JournalSync.activate} on the running consumer, for joining a project (project-join.ts), which asks for the same agreements first. */
+export async function activateShare(repo: string, remote: string, backup: () => Promise<string>, history?: HistoryChoice): Promise<Activation> {
+  return live ? live.activate(repo, remote, backup, undefined, history) : { ok: false, error: "the journal sync is not running" };
+}
+
 const ENTITY_PATH = /^\/api\/(cards|phases|runs)\/([^/]+)(\/deliverables)?/;
 
 /**

@@ -3505,6 +3505,11 @@ export class BoardDb {
     return this.db.query<{ path: string }, []>("SELECT path FROM repo_pref WHERE listed = 1 ORDER BY path").all().map((r) => r.path);
   }
 
+  /** Rows written so far: unchanged, a backup taken since is still the board as it is. */
+  writes(): number {
+    return this.db.query<{ n: number }, []>("SELECT total_changes() AS n").get()!.n;
+  }
+
   /** Add a repo to the project lists, or take it off. Touches no card. */
   setRepoListed(path: string, listed: boolean): void {
     this.db
