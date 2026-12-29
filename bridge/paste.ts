@@ -46,6 +46,14 @@ export function terminalLine(value: unknown, max = MAX_NAME): string {
   return line.length > max ? `${line.slice(0, max - 1).join("")}…` : line.join("");
 }
 
+/** The most a quoted text — a review, a report — may take in a message typed to an agent. */
+const MAX_QUOTE = 8000;
+
+/** Someone else's long text set INSIDE a message typed to an agent: bounded, and every line of it marked, so it cannot pass for the message. */
+export function quoted(text: string): string {
+  return text.trim().slice(0, MAX_QUOTE).split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]/).map((l) => `> ${l}`).join("\n");
+}
+
 /**
  * The bytes to type for `text` into `paneId`: framed as a bracketed paste when the pane runs Claude
  * Code and the text is long, bare otherwise — control bytes stripped in both cases. Only Claude: a program that never enabled
