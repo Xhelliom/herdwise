@@ -808,6 +808,7 @@ describe("startCard: an @agent left while no agent ran", () => {
   const owed = async (fail: Set<string>) => {
     const store = db();
     const card = store.createCard({ title: "ship it", repoPath: "/repo", baseRef: "main", status: "ready" });
+    store.setPeerIdentity("/repo", "bob@x.io");
     store.recordEvent(card.id, COMMENT_EVENT, { by: "bob@x.io", as: "person", text: "@agent regarde", mentions: ["agent"] });
     const { client } = fakeHerdr(fail);
     let text = "";
@@ -820,7 +821,7 @@ describe("startCard: an @agent left while no agent ran", () => {
 
   it("rides the brief and is journaled once the prompt landed; the waker is kept out meanwhile", async () => {
     const got = await owed(new Set());
-    expect(got.text).toContain("[fil] bob@x.io t'a mentionné");
+    expect(got.text).toContain("[fil] bob t'a mentionné");
     expect(got.launchingAtPrompt).toBe(true);
     expect(got.stillLaunching).toBe(false);
     expect(got.owed).toBeNull();
@@ -830,7 +831,7 @@ describe("startCard: an @agent left while no agent ran", () => {
     const got = await owed(new Set(["promptSwallowed"]));
     expect(got.text).toContain("[fil]");
     expect(got.stillLaunching).toBe(false);
-    expect(got.owed?.from).toBe("bob@x.io");
+    expect(got.owed?.from).toBe("bob");
   });
 });
 

@@ -9,7 +9,8 @@ import type { BoardDb } from "./db.ts";
 import type { Mux } from "./mux/mux.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { COMMENT_EVENT, threadOf, type Comment } from "./comments.ts";
-import type { PersonName } from "./people.ts";
+import { localPart } from "./people.ts";
+import { terminalLine } from "./paste.ts";
 import { promptAndConfirm } from "./cards.ts";
 import { PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
 import { findOrchestrator } from "./orchestrator.ts";
@@ -60,12 +61,25 @@ export interface MentionDue extends MentionTold {
 /** A person, for the loop guard: written from the app. A POST with no `Origin` (curl, a script, an agent that forgot `x-herdwise-pane`) is not. */
 const byPerson = (c: Comment) => c.as === "person" && !c.scripted;
 
-/** Who wrote it, as the notice says: a person by profile name, else the orchestrator or the card's agent. */
-export function authorLabel(c: Comment, names: Record<string, PersonName> = {}): string {
+/** What THIS board knows of a thread's authors: a comment may come from a peer, and the names it carries are only claims. */
+export interface Authors {
+  /** A person's name, by email. */
+  person?(email: string): string | undefined;
+  /** The title of a card of the thread's repo. */
+  cardTitle?(id: string): string | undefined;
+  /** Whether a phase of the thread's repo has this name and this chief. */
+  isChief?(name: string | undefined, phase: string | undefined): boolean;
+}
+
+/** Who wrote it, as the notice says: named from {@link Authors} only, never from the comment's own text; unknown here, a neutral word. */
+export function authorLabel(c: Comment, known: Authors = {}): string {
   if (c.as === "orchestrator") return c.otherRepo ? "l'orchestrateur d'un autre projet" : "l'orchestrateur";
-  if (c.chiefName) return `${c.chiefName}, chef de la phase « ${c.chiefPhase} »`;
-  if (c.as === "agent") return c.agentTitle ? `l'agent de « ${c.agentTitle} »` : "un agent";
-  return c.by ? (names[c.by]?.name ?? c.by) : "quelqu'un";
+  if (c.chiefName) return known.isChief?.(c.chiefName, c.chiefPhase) ? `${terminalLine(c.chiefName)}, chef de la phase « ${terminalLine(c.chiefPhase)} »` : "un chef de phase";
+  if (c.as === "agent") {
+    const title = terminalLine(c.agentCard && known.cardTitle?.(c.agentCard));
+    return title ? `l'agent de « ${title} »` : "un agent";
+  }
+  return terminalLine(c.by && known.person?.(c.by)) || "quelqu'un";
 }
 
 /**
@@ -75,7 +89,7 @@ export function authorLabel(c: Comment, names: Record<string, PersonName> = {}):
  * by its `@orchestrateur` (another repo's is not it), the card's agent (`self`) by its `@agent`. `again`: a call that needs no
  * person in between — a live phase chief's, bounded by its caller. Pure.
  */
-export function mentionDue(comments: Comment[], told: MentionTold | null, handle = "agent", names: Record<string, PersonName> = {}, self?: string, again: (c: Comment) => boolean = () => false): MentionDue | null {
+export function mentionDue(comments: Comment[], told: MentionTold | null, handle = "agent", known: Authors = {}, self?: string, again: (c: Comment) => boolean = () => false): MentionDue | null {
   const fresh = comments.filter((c) => c.id > (told?.upTo ?? 0));
   const ownAuthor = (c: Comment) => (handle === "orchestrateur" ? c.as === "orchestrator" && !c.otherRepo : !!self && c.as === "agent" && c.agentCard === self);
   const calls = fresh.filter((c) => !ownAuthor(c) && c.mentions.some((m) => m.toLowerCase() === handle));
@@ -85,7 +99,7 @@ export function mentionDue(comments: Comment[], told: MentionTold | null, handle
   const last = calls.reduce((a, b) => (b.id > a.id ? b : a));
   // An image may come in its own message, before the call: all of them — the last few, in a notice typed in a terminal.
   const images = [...new Set(fresh.flatMap((c) => threadImagesIn(c.text)))].slice(-MAX_NOTICE_IMAGES);
-  return { upTo: Math.max(...fresh.map((c) => c.id)), agentOnly, from: authorLabel(last, names), ...(images.length ? { images } : {}) };
+  return { upTo: Math.max(...fresh.map((c) => c.id)), agentOnly, from: authorLabel(last, known), ...(images.length ? { images } : {}) };
 }
 
 /**
@@ -102,18 +116,39 @@ export function mentionDelivery(where: { open: boolean; held: boolean; status?: 
 const imagesNote = (files: string[]) => (files.length ? ` · images jointes, à ouvrir : ${files.join(" , ")}` : "");
 
 export function mentionNotice(cardId: string, from: string, files: string[] = []): string {
+  const url = `/api/cards/${encodeURIComponent(cardId)}/comments`;
   // The header is what marks the answer `agent` — without it the loop guard would read a person.
-  return `[fil] ${from} t'a mentionné — lis le fil : GET /api/cards/${cardId}/comments · réponds-y : POST /api/cards/${cardId}/comments -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…","attachment":{"title":"…","text":"…"}} (attachment facultatif : le détail)${imagesNote(files)}`;
+  return `[fil] ${from} t'a mentionné — lis le fil : GET ${url} · réponds-y : POST ${url} -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…","attachment":{"title":"…","text":"…"}} (attachment facultatif : le détail)${imagesNote(files)}`;
 }
 
-type Db = Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities">;
-const namesOf = (db: Db, repo: string | null | undefined) => (repo && db.identities()[repo]?.names) || {};
+type Db = Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities" | "peerIdentity" | "profileOf"> & ChiefDb;
+
+export function authorsOf(db: Db, repo: string | null | undefined): Authors {
+  const here = (path: string | null | undefined) => (path && repo ? samePath(path, repo) : !path && !repo);
+  return {
+    person: (email) => {
+      const names = repo ? db.identities()[repo]?.names : undefined;
+      if (names) return Object.hasOwn(names, email) ? names[email]!.name : undefined;
+      // Not shared: this machine's own git identity is the only one there is.
+      return repo && email === db.peerIdentity(repo) ? (db.profileOf(email)?.name ?? localPart(email)) : undefined;
+    },
+    cardTitle: (id) => {
+      const card = db.getCard(id);
+      return card && here(card.repoPath) ? card.title : undefined;
+    },
+    isChief: (name, phase) =>
+      db.listPhaseChiefs().some((k) => {
+        const p = k.name === name ? db.getPhase(k.phaseId) : null;
+        return !!p && p.name === phase && here(p.repoPath);
+      }),
+  };
+}
 
 /** The card's thread and its last notice, out of the journal. */
 export function mentionOwed(db: Db, cardId: string): MentionDue | null {
   const events = db.listEventsOf(cardId, [COMMENT_EVENT, MENTION_TOLD_EVENT]);
   const told = events.filter((e) => e.type === MENTION_TOLD_EVENT).at(-1)?.payload as MentionTold | undefined;
-  return mentionDue(threadOf(events.filter((e) => e.type === COMMENT_EVENT)), told ?? null, "agent", namesOf(db, db.getCard(cardId)?.repoPath), cardId);
+  return mentionDue(threadOf(events.filter((e) => e.type === COMMENT_EVENT)), told ?? null, "agent", authorsOf(db, db.getCard(cardId)?.repoPath), cardId);
 }
 
 export function recordMentionTold(db: Db, cardId: string, due: MentionDue): void {
@@ -126,7 +161,7 @@ export function projectMentionNotice(repoPath: string, from: string, files: stri
 }
 
 /** `@orchestrateur` owed in the repo's project thread, out of the journal. `snap` says which phase chiefs live: they may call again (ADR 0087). */
-export function projectMentionOwed(db: Db & ChiefDb, repoPath: string, snap?: EngineSnapshot): MentionDue | null {
+export function projectMentionOwed(db: Db, repoPath: string, snap?: EngineSnapshot): MentionDue | null {
   const key = projectThreadKey(repoPath);
   const events = db.listEventsOf(key, [PROJECT_COMMENT_EVENT, PROJECT_MENTION_TOLD_EVENT]);
   const tolds = events.filter((e) => e.type === PROJECT_MENTION_TOLD_EVENT).map((e) => e.payload as MentionTold);
@@ -135,7 +170,7 @@ export function projectMentionOwed(db: Db & ChiefDb, repoPath: string, snap?: En
   const inARow = tolds.filter((t) => t.agentOnly && t.upTo > lastPerson).length;
   const chiefs = inARow < MAX_CHIEF_WAKES ? (snap?.agents ?? []).flatMap((a) => chiefOfPane(db, a) ?? []).filter((c) => samePath(c.phase.repoPath, repoPath)) : [];
   const again = (c: Comment) => c.as === "agent" && chiefs.some((k) => k.name === c.chiefName && k.phase.name === c.chiefPhase);
-  return mentionDue(thread, tolds.at(-1) ?? null, "orchestrateur", namesOf(db, repoPath), undefined, again);
+  return mentionDue(thread, tolds.at(-1) ?? null, "orchestrateur", authorsOf(db, repoPath), undefined, again);
 }
 
 export function recordProjectMentionTold(db: Db, repoPath: string, due: MentionDue): void {

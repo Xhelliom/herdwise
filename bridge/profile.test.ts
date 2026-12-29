@@ -56,7 +56,7 @@ describe("the profile in the journal", () => {
     db.setPairId(PAIR);
     return db;
   };
-  const line = (by: string, fields: Record<string, unknown>, hlc = "1800000000000.0000.bbbbbbbbbbbb") => ({
+  const line = (by: string, fields: Record<string, unknown>, hlc = "1600000000000.0000.bbbbbbbbbbbb") => ({
     entity: "profiles/bbbbbbbbbbbb",
     event: { v: 1 as const, hlc, type: "profile.set", by, fields },
   });
@@ -74,16 +74,16 @@ describe("the profile in the journal", () => {
 
   test("a colleague's line names them; a line naming someone else than its signer is ignored", () => {
     const db = shared();
-    db.applyJournal("/r", [line("bo@x", { email: "bo@x", name: "Bo Real", initials: null, photo: null }), line("eve@x", { email: "bo@x", name: "Forged", initials: null, photo: null }, "1900000000000.0000.cccccccccccc")], new Hlc(PAIR));
+    db.applyJournal("/r", [line("bo@x", { email: "bo@x", name: "Bo Real", initials: null, photo: null }), line("eve@x", { email: "bo@x", name: "Forged", initials: null, photo: null }, "1700000000000.0000.cccccccccccc")], new Hlc(PAIR));
     expect(db.identities()["/r"]!.names["bo@x"]!.name).toBe("Bo Real");
   });
 
   test("the newest line wins, whatever order they arrive in; an SVG photo is refused", () => {
     const db = shared();
-    const newer = line("bo@x", { email: "bo@x", name: "New", initials: null, photo: null }, "1900000000000.0000.bbbbbbbbbbbb");
+    const newer = line("bo@x", { email: "bo@x", name: "New", initials: null, photo: null }, "1700000000000.0000.bbbbbbbbbbbb");
     db.applyJournal("/r", [newer], new Hlc(PAIR));
     db.applyJournal("/r", [line("bo@x", { email: "bo@x", name: "Old", initials: null, photo: null })], new Hlc(PAIR));
-    db.applyJournal("/r", [line("bo@x", { email: "bo@x", name: "Svg", initials: null, photo: SVG }, "2000000000000.0000.bbbbbbbbbbbb")], new Hlc(PAIR));
+    db.applyJournal("/r", [line("bo@x", { email: "bo@x", name: "Svg", initials: null, photo: SVG }, "1750000000000.0000.bbbbbbbbbbbb")], new Hlc(PAIR));
     expect(db.profileOf("bo@x")?.name).toBe("New");
   });
 });

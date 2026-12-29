@@ -1198,6 +1198,8 @@ export interface RepoShare {
   visibility?: "public" | "private" | "unknown" | null;
   /** This clone was shared before: re-activating loses what was edited meanwhile (§ 6). */
   wasShared: boolean;
+  /** Sharing on `remote` leaves another one: the gesture must say what goes (ADR 0092). Older bridges omit it. */
+  moves?: boolean;
   identity: string;
   /** `rewritten`: the remote branch was force-pushed to an older state; sends wait for {@link resendJournal}. */
   sync: {
@@ -1209,14 +1211,18 @@ export interface RepoShare {
     foreign?: boolean;
     /** Another machine still writes to the old `collie-board` branch: it must be updated (ADR 0080). */
     outdated?: boolean;
+    /** Lines of the shared journal not applied here (ADR 0091). Optional: older bridges omit it. */
+    skipped?: number;
     error: string | null;
   } | null;
 }
 export const fetchRepoShare = (repo: string, remote?: string, signal?: AbortSignal): Promise<RepoShare> =>
   apiRequest(`/api/repos/share?repo=${encodeURIComponent(repo)}${remote ? `&remote=${encodeURIComponent(remote)}` : ""}`, { signal });
+/** What goes to a new remote: the board as it is now, or its whole history (ADR 0092). */
+export type HistoryChoice = "now" | "all";
 /** Share on `remote`, or stop with null. The bridge refuses it to an agent pane. */
-export const setRepoShare = (path: string, remote: string | null, protectMain?: boolean, acceptPublic?: boolean): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
-  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote, protectMain, acceptPublic }) });
+export const setRepoShare = (path: string, remote: string | null, protectMain?: boolean, acceptPublic?: boolean, history?: HistoryChoice): Promise<{ ok: true; dropped?: number; error?: string | null }> =>
+  apiRequest("/api/repos/share", { method: "POST", body: JSON.stringify({ path, remote, protectMain, acceptPublic, history }) });
 /** « Renvoyer mon journal »: every line this pair wrote, pushed again — idempotent. Refused to an agent pane. */
 export const resendJournal = (path: string): Promise<{ ok: true; lines: number }> =>
   apiRequest("/api/repos/share/resend", { method: "POST", body: JSON.stringify({ path }) });

@@ -186,7 +186,7 @@ describe("journal projection", () => {
     const entity = `cards/${card.id}`;
     const set = (hlc: string, fields: Record<string, unknown>): JournalEntry => ({ entity, event: { v: 1, hlc, type: "card.set", by: "b@x", fields } });
 
-    db.applyJournal(REPO, [set(`9999999999999.0000.${B}`, { title: "theirs", repo_path: "/evil", workspace_id: "w" }), set(`0000000000001.0000.${B}`, { spec: "old" })], clock);
+    db.applyJournal(REPO, [set(`0000087000000.0000.${B}`, { title: "theirs", repo_path: "/evil", workspace_id: "w" }), set(`0000000000001.0000.${B}`, { spec: "old" })], clock);
     expect(db.getCard(card.id)!.title).toBe("theirs");
     expect(db.getCard(card.id)!.repoPath).toBe(REPO);
     expect(db.getCard(card.id)!.workspaceId).toBeNull();
@@ -194,11 +194,11 @@ describe("journal projection", () => {
 
     db.patchCard(card.id, { title: "after" });
     const mine = outbox(db).at(-1)!.event;
-    expect(mine.hlc > `9999999999999.0000.${B}`).toBe(true); // the clock moved past what it read
+    expect(mine.hlc > `0000087000000.0000.${B}`).toBe(true); // the clock moved past what it read
 
     db.applyJournal(REPO, [{ entity, event: { v: 1, hlc: `0000000000002.0000.${B}`, type: "card.deleted", by: "b@x", fields: {} } }], clock);
     expect(db.getCard(card.id)).toBeNull();
-    db.applyJournal(REPO, [set(`9999999999999.9999.${B}`, { title: "zombie" })], clock);
+    db.applyJournal(REPO, [set(`0000087000000.9999.${B}`, { title: "zombie" })], clock);
     expect(db.getCard(card.id)).toBeNull();
   });
 

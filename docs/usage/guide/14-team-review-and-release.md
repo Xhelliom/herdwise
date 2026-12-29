@@ -65,10 +65,20 @@ Sent to a `herdwise-board` branch: cards and specs, agent reports, comments and 
 git e-mail addresses and photos, and any local path written in that text. **It stays in the branch's
 history**, even after you stop sharing.
 
+**Change remote**: turn sharing off, choose the other **Remote**, turn it on again. You are asked what goes, and
+**Confirm** stays off until you choose:
+- **From now on**: cards, phases, lots and roadmap as they are, without past discussions, images, journal or commits.
+- **The whole history**: all of it. This enters a permanent git history.
+
+Nothing is deleted here or on the previous remote, and past discussions stay readable on this machine. Sharing
+again on the same remote asks nothing. If the new remote already has a board, it is rebuilt here, then your cards
+it does not know are added to it.
+
 **Traps**
 - **Public repository**: anyone can read all of it. **Confirm** stays off until you tick **I agree to make
   all of this public**. Otherwise, share to a private remote.
 - “Visibility of {remote} unknown” (not on GitHub, or GitHub did not answer): nothing blocks you — check
   who can read it first.
+- To change the address of the shared remote (`git remote set-url`), turn sharing off first.
 - Visibility is checked when you turn sharing on, not at each send: making the repo public later
   publishes the history.

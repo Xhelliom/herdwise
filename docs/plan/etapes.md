@@ -969,3 +969,67 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
   - [x] Identifiant inconnu et dossier partagé : rien n’est affiché, jamais les données de l’autre (testé)
   - [x] Un agent seul dans son dossier et les cartes se comportent comme avant (testé)
   - [x] Un fragment changes/ en bump patch
+
+## Phase 76 — Inviter sur un projet
+
+On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et Herdwise clone, ajoute le projet et branche le partage. Par git d'abord.
+
+### Lot — Rejoindre un projet (planned, one at a time)
+
+- **Écran « Rejoindre un projet » : coller, vérifier, accepter** — backlog
+  - after: Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage
+
+  Le parcours de l'invité, dans l'app, au-dessus des routes de la carte précédente.
+  
+  L'étude et le projet d'ADR sont en livrables sur la carte /card/685a1763-97cd-4fc7-bade-d5723e7f1b87 (parties 1, 3 et 7) : les lire d'abord.
+  
+  Contrat partagé avec l'autre carte du lot :
+  - `POST /api/projects/join/check` `{invitation}` → ce que l'écran montre : adresse du code, adresse du board (la même ou une autre), clone déjà présent sur cette machine ou dossier proposé, accès au code et au board (oui, non, inconnu, avec la raison), board partagé trouvé ou non, visibilité si connue, identité git (nom, e-mail) ou absente. N'écrit rien.
+  - `POST /api/projects/join` avec les choix confirmés → travaille en arrière-plan ; `GET /api/projects/join` rend les étapes (récupérer le code, ajouter le projet, sauvegarder, brancher le board), chacune en attente, en cours, faite ou en échec avec sa raison. Relancer reprend sans refaire ce qui est fait.
+  
+  1. Depuis « Ajouter un projet » (`web/src/components/add-project-sheet.tsx`), une entrée visible « Rejoindre un projet » : un seul champ, « Colle l'invitation ou l'adresse du dépôt ».
+  2. « Vérifie avant d'accepter » : adresses exactes du code et du board, accès au code et au board montrés séparément, dossier proposé et modifiable ou clone déjà présent, nom sous lequel on écrira, et la phrase « Les autres membres verront tes cartes et tes messages sur ce projet ». Sans accès au code : dire quoi demander, avec un message prêt à copier, et ne pas proposer d'accepter. Bouton « Accepter ».
+  3. « En cours » : une ligne par étape, sa coche, « Réessayer » en cas d'échec. Fermer l'écran n'arrête rien ; on le retrouve en revenant.
+  4. À la fin, le projet s'ouvre avec « Tu as rejoint … ». Aucun agent ne démarre.
+  
+  Une adresse qui n'a pas de board partagé : le dire, et proposer d'ajouter le projet sans partage.
+  
+  Téléphone d'abord, clavier et lecteur d'écran, feuilles et composants existants, textes en/fr, démo si elle montre l'ajout d'un projet, guide d'usage (`docs/usage/guide/12-machines-and-people.md`). Captures des trois écrans publiées sur la carte, avec des données inventées. Fragment.
+
+  - [ ] On va de l'adresse collée au projet ouvert sans commande git ni réglage
+  - [ ] Rien n'est cloné ni partagé avant « Accepter »
+  - [ ] Accès au code refusé, board absent, dossier déjà pris et échec réseau ont chacun leur message et leur suite
+  - [ ] Quitter puis revenir montre l'avancement réel
+  - [ ] Captures publiées ; textes en/fr ; guide à jour ; tests web verts
+- **Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage** — backlog
+
+  Aujourd'hui, rejoindre un projet partagé se fait à la main : cloner, ajouter le dossier, ouvrir les réglages, activer le partage. Cette carte fait la partie bridge d'un parcours unique, en mode git.
+  
+  L'étude et le projet d'ADR sont en livrables sur la carte /card/685a1763-97cd-4fc7-bade-d5723e7f1b87 (parties 1, 3 et 7) : les lire d'abord.
+  
+  Contrat partagé avec l'autre carte du lot :
+  - `POST /api/projects/join/check` `{invitation}` → ce que l'écran montre : adresse du code, adresse du board (la même ou une autre), clone déjà présent sur cette machine ou dossier proposé, accès au code et au board (oui, non, inconnu, avec la raison), board partagé trouvé ou non, visibilité si connue, identité git (nom, e-mail) ou absente. N'écrit rien.
+  - `POST /api/projects/join` avec les choix confirmés → travaille en arrière-plan ; `GET /api/projects/join` rend les étapes (récupérer le code, ajouter le projet, sauvegarder, brancher le board), chacune en attente, en cours, faite ou en échec avec sa raison. Relancer reprend sans refaire ce qui est fait.
+  
+  L'invitation collée est soit une adresse de dépôt, soit un message qui contient une ligne lisible par Herdwise avec l'adresse du code et, si elle est à part, celle du board. Définir cette ligne, simple et sans secret, et la documenter : la carte « membres » la produira plus tard.
+  
+  Où : un nouveau fichier (`bridge/project-join.ts`) avec un branchement ; le clonage dans `bridge/git.ts`, seul autorisé à lancer git (ADR 0072). Réutiliser `normalizeRemote` pour retrouver un clone existant, les racines connues de `bridge/repos.ts` pour le dossier proposé, la liste des projets, et `activate` de `bridge/journal-sync.ts` pour le partage (avec ses gardes : sauvegarde, remote public refusé sans accord explicite). Un board à part devient un second remote du clone.
+  
+  Sécurité, à tester une par une :
+  - geste de l'opérateur seul : 403 pour un pane, comme le partage ;
+  - adresses `https` et `ssh` (forme `git@hôte:chemin` comprise) seulement ; ni `file`, ni `ext`, ni adresse commençant par `-`, ni identifiants dans l'adresse ; argv et `--`, jamais de shell ;
+  - pas de sous-modules, pas d'invite de mot de passe qui bloque, un délai maximal et une annulation propre ;
+  - le dossier est sous une racine connue ou confirmée ; jamais d'écriture dans un dossier existant non vide ; un clone échoué ne laisse pas de reste ;
+  - rien ne démarre : ni agent, ni commande du dépôt, ni installation de dépendances ;
+  - aucune adresse avec identifiants ni e-mail dans les journaux.
+  
+  Le partage n'est activé que par le geste final, jamais parce qu'une branche de board existe (ADR 0048 § 1). Un accès refusé ou un dépôt introuvable donne une phrase claire, distincte de « hors ligne ».
+  
+  Écrire l'ADR de la partie git (parcours unique, invitation sans secret, code et board montrés séparément), SECURITY.md et SKILL.md (route de l'opérateur). Fragment minor. Hors périmètre : l'écran, inviter ou retirer un membre, le relais.
+
+  - [ ] Une adresse valide donne un aperçu complet sans rien écrire sur le disque
+  - [ ] Rejoindre clone, ajoute le projet et branche le board, avec un board dans le même dépôt puis dans un dépôt à part, vérifié sur de vrais dépôts git locaux par les tests
+  - [ ] Un clone déjà présent est réutilisé, jamais recloné ni modifié
+  - [ ] Un échec à chaque étape est dit clairement, ne laisse pas de reste et se reprend
+  - [ ] Chaque règle de sécurité listée a son test ; un pane reçoit 403
+  - [ ] ADR, SECURITY.md, SKILL.md et fragment ; bun run check et tests verts

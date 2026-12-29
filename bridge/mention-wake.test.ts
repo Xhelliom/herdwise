@@ -19,7 +19,7 @@ const c = (id: number, as: Comment["as"], text: string, by: string | null = "ali
 describe("mentionDue", () => {
   test("@agent from a person is owed once, covering the newest comment", () => {
     const thread = [c(1, "person", "hello"), c(2, "person", "@agent regarde"), c(3, "person", "merci")];
-    expect(mentionDue(thread, null)).toEqual({ upTo: 3, agentOnly: false, from: "alice@x.io" });
+    expect(mentionDue(thread, null)).toEqual({ upTo: 3, agentOnly: false, from: "quelqu'un" });
     expect(mentionDue(thread, { upTo: 3, agentOnly: false })).toBeNull();
   });
 
@@ -55,11 +55,11 @@ describe("its own author is never woken", () => {
   test("a card's agent writing @agent on its own card; another card's agent still wakes it", () => {
     const own = { ...c(1, "agent", "@agent noté", null), agentCard: "k1", agentTitle: "K1" };
     expect(mentionDue([own], null, "agent", {}, "k1")).toBeNull();
-    expect(mentionDue([{ ...own, agentCard: "k2", agentTitle: "K2" }], null, "agent", {}, "k1")?.from).toBe("l'agent de « K2 »");
+    expect(mentionDue([{ ...own, agentCard: "k2", agentTitle: "K2" }], null, "agent", { cardTitle: (id) => (id === "k2" ? "K2 ici" : undefined) }, "k1")?.from).toBe("l'agent de « K2 ici »");
   });
   test("the notice names the author: profile name, the orchestrator, the agent", () => {
-    const names = { "alice@x.io": { name: "Alice Martin", initials: "AM", email: "alice@x.io" } };
-    expect(mentionDue([c(1, "person", "@agent")], null, "agent", names)?.from).toBe("Alice Martin");
+    const known = { person: (email: string) => (email === "alice@x.io" ? "Alice Martin" : undefined) };
+    expect(mentionDue([c(1, "person", "@agent")], null, "agent", known)?.from).toBe("Alice Martin");
     expect(mentionDue([c(1, "orchestrator", "@agent")], null)?.from).toBe("l'orchestrateur");
   });
 });
@@ -93,7 +93,7 @@ describe("MentionWaker", () => {
     const db = new BoardDb(":memory:", () => t++);
     const card = db.createCard({ title: "c" });
     db.openSession({ cardId: card.id, paneId: "p1" });
-    db.recordEvent(card.id, COMMENT_EVENT, { by: "bob", as: "person", text: "@agent", mentions: ["agent"] });
+    db.recordEvent(card.id, COMMENT_EVENT, { by: "bob@x.io", as: "person", text: "@agent", mentions: ["agent"] });
     const sent: string[] = [];
     let now = 0;
     const waker = new MentionWaker(db, {} as never, "/no-state", () => (now += 10_000), async (_h, pane, text) => (sent.push(`${pane}:${text}`), true));
@@ -131,7 +131,8 @@ describe("@orchestrateur in the project thread", () => {
   const setup = () => {
     let t = 1_000;
     const db = new BoardDb(":memory:", () => t++);
-    db.recordEvent(projectThreadKey("/g/app"), PROJECT_COMMENT_EVENT, { by: "bob", as: "person", text: "@orchestrateur ?", mentions: ["orchestrateur"] });
+    db.setPeerIdentity("/g/app", "bob@x.io");
+    db.recordEvent(projectThreadKey("/g/app"), PROJECT_COMMENT_EVENT, { by: "bob@x.io", as: "person", text: "@orchestrateur ?", mentions: ["orchestrateur"] });
     const sent: string[] = [];
     let now = 0;
     const waker = new MentionWaker(db, {} as never, "/no-state", () => (now += 10_000), async (_h, pane, text) => (sent.push(`${pane}:${text}`), true));
@@ -173,15 +174,16 @@ describe("the @agent marker stays on its machine", () => {
     const local = a.createCard({ title: "local" });
     for (let i = 0; i < 50; i++) a.recordEvent(local.id, "card.note", {});
     const card = a.createCard({ title: "shared", repoPath: REPO });
-    a.recordEvent(card.id, COMMENT_EVENT, { by: "alice", as: "person", text: "@agent", mentions: ["agent"] });
+    b.setPeerIdentity(REPO, "bob@x.io");
+    a.recordEvent(card.id, COMMENT_EVENT, { by: "alice@x.io", as: "person", text: "@agent", mentions: ["agent"] });
     recordMentionTold(a, card.id, mentionOwed(a, card.id)!);
-    const outbox = a.journalOutbox(REPO, new Hlc("aaaaaaaaaaaa"), "alice");
+    const outbox = a.journalOutbox(REPO, new Hlc("aaaaaaaaaaaa"), "alice@x.io");
     expect(JSON.stringify(outbox)).not.toContain(MENTION_TOLD_EVENT);
     b.applyJournal(REPO, outbox, new Hlc("bbbbbbbbbbbb"));
     expect(mentionOwed(a, card.id)).toBeNull();
     // b runs the card: alice's @agent is still owed there, and so is bob's new one.
     expect(mentionOwed(b, card.id)?.from).toBe("alice");
-    b.recordEvent(card.id, COMMENT_EVENT, { by: "bob", as: "person", text: "@agent", mentions: ["agent"] });
+    b.recordEvent(card.id, COMMENT_EVENT, { by: "bob@x.io", as: "person", text: "@agent", mentions: ["agent"] });
     expect(mentionOwed(b, card.id)?.from).toBe("bob");
   });
 });

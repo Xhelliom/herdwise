@@ -12,7 +12,8 @@ import type { EngineSnapshot } from "./state-engine.ts";
 import { findOrchestrator } from "./orchestrator.ts";
 import { promptAndConfirm } from "./cards.ts";
 import { heldHalts } from "./run.ts";
-import { resumeAdvice } from "./orchestrator-nudge.ts";
+import { cardRef, resumeAdvice } from "./orchestrator-nudge.ts";
+import { MAX_SENTENCE, terminalLine } from "./paste.ts";
 
 /** A lot still halted is recalled at most this often. */
 export const REMIND_MS = 30 * 60_000;
@@ -25,8 +26,8 @@ const hhmm = (ts: number) => new Date(ts).toISOString().slice(11, 16);
 export function haltMessage(run: Run, held: { card: Card; reason: string; ts: number }[]): string {
   const since = Math.min(...held.map((h) => h.ts));
   return [
-    `Le lot « ${run.name ?? "sans nom"} » (${run.id}) est arrêté depuis ${hhmm(since)} UTC et personne ne l'a repris :`,
-    ...held.map((h) => `- « ${h.card.title} » (${h.card.id}) : ${h.reason}`),
+    `Le lot « ${terminalLine(run.name) || "sans nom"} » (${terminalLine(run.id)}) est arrêté depuis ${hhmm(since)} UTC et personne ne l'a repris :`,
+    ...held.map((h) => `- ${cardRef(h.card)} : ${terminalLine(h.reason, MAX_SENTENCE)}`),
     resumeAdvice(run.id),
   ].join("\n");
 }

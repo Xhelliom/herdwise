@@ -142,6 +142,8 @@ Loopback bind only · exactly one hardened front door — `tailscale serve` (nev
 conforming reverse proxy per README Variant C (`HERDWISE_SKIP_SERVE=1`) · same-origin gate · optional
 identity/device gates · strict CSP. A socket call can type into a real terminal — treat the bridge as
 remote shell access. Threat model: [`SECURITY.md`](./SECURITY.md).
+A name or sentence set inside a message typed to an agent goes through `terminalLine()` (`bridge/paste.ts`),
+and a thread's author is named from this board's own data (`authorsOf`), never from the comment.
 
 **Herdwise manages exactly one front door: `tailscale serve`** — `herdwise-ctl.sh` publishes it, records
 the mapping in `tailscale-managed-handler`, and only ever tears down a mapping matching that record.

@@ -203,7 +203,7 @@ export interface OrchestratorDeps {
   /** Where the repo's last orchestrator conversation is looked for, so a plain start resumes it (a reboot, herdr 0.9 gone). */
   transcripts?: TranscriptSource;
   /** The board, for an `@orchestrateur` owed from the project thread (mention-wake.ts) — none in tests that don't care. */
-  db?: Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities" | "getPhase" | "getPhaseChief" | "listPhaseChiefs" | "autonomyOf">;
+  db?: Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities" | "peerIdentity" | "profileOf" | "getPhase" | "getPhaseChief" | "listPhaseChiefs" | "autonomyOf">;
 }
 
 /** Starts in flight, so two taps on "Démarrer" make one agent, not a name clash. */

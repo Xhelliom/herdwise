@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { MAIN_BRANCH_CHANGED, MainBranchCheck } from "@/components/main-branch-protection";
 import { useT } from "@/i18n";
 import { Switch } from "@/components/ui/switch";
-import { boardErrorMessage, fetchMainBranch, fetchRepoShare, resendJournal, setRepoShare, type MainBranch, type RepoShare } from "@/lib/board";
+import { boardErrorMessage, fetchMainBranch, fetchRepoShare, resendJournal, setRepoShare, type HistoryChoice, type MainBranch, type RepoShare } from "@/lib/board";
 import { ApiError } from "@/lib/api";
 import { setStatus } from "@/lib/status";
 
@@ -19,6 +19,8 @@ export function ShareSettings({ repo }: { repo: string }) {
   const [asking, setAsking] = useState<"on" | "off" | null>(null);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  // Another remote than before (ADR 0092): what goes, with nothing ticked beforehand.
+  const [history, setHistory] = useState<HistoryChoice | null>(null);
   // The box shown with the activation (ADR 0083): ticked unless the operator once unticked it.
   const [main, setMain] = useState<MainBranch | null>(null);
   const [protect, setProtect] = useState<boolean | null>(null);
@@ -33,6 +35,7 @@ export function ShareSettings({ repo }: { repo: string }) {
 
   useEffect(() => {
     setAccepted(false);
+    setHistory(null);
     if (asking !== "on") return;
     const ac = new AbortController();
     setMain(null);
@@ -47,6 +50,7 @@ export function ShareSettings({ repo }: { repo: string }) {
   const shared = info.share !== null;
   const remote = info.remote;
   const isPublic = info.visibility === "public";
+  const moves = info.moves === true;
 
   async function apply() {
     setBusy(true);
@@ -57,6 +61,7 @@ export function ShareSettings({ repo }: { repo: string }) {
         asking === "on" ? remote : null,
         asking === "on" && main ? (protect ?? main.choice ?? true) : undefined,
         asking === "on" && isPublic ? accepted : undefined,
+        asking === "on" && moves ? (history ?? undefined) : undefined,
       );
       window.dispatchEvent(new Event(MAIN_BRANCH_CHANGED));
       setStatus(asking === "on" ? t("project.share.done", { remote: remote ?? "" }) : t("project.share.stopped"), "success", 2500);
@@ -142,6 +147,7 @@ export function ShareSettings({ repo }: { repo: string }) {
         {info.visibility === "unknown" && <p className="text-xs">{t("project.share.unknown", { remote: remote ?? "" })}</p>}
         {!shared && info.branch && <p className="text-xs">{t("project.share.branch", { remote: remote ?? "" })}</p>}
         {state && <p role="status" className="text-xs">{state}</p>}
+        {!!sync?.skipped && <p className="text-xs">{t("project.share.skipped", { count: sync.skipped })}</p>}
         {sync?.outdated && <p className="rounded-sm border border-status-blocked/40 bg-status-blocked/10 p-2 text-xs">{t("project.share.outdated")}</p>}
         {shared && (
           <div className="flex items-center justify-between gap-3">
@@ -163,10 +169,27 @@ export function ShareSettings({ repo }: { repo: string }) {
           <div role="alertdialog" aria-label={t("project.share.on")} className="flex flex-col gap-2 rounded-xl border border-status-blocked/40 bg-status-blocked/10 p-3 text-xs">
             {asking === "on" ? (
               <>
-                <p>{t("project.share.askWhat")}</p>
+                {!moves && <p>{t("project.share.askWhat")}</p>}
                 <p>{t("project.share.askOn")}</p>
-                {info.branch && <p>{t("project.share.askMerge")}</p>}
-                {info.wasShared && <p className="font-medium">{t("project.share.askReactivate")}</p>}
+                {info.branch && <p>{moves ? t("project.share.moveMerge", { remote: remote ?? "" }) : t("project.share.askMerge")}</p>}
+                {moves && (
+                  <fieldset disabled={busy} className="flex flex-col gap-2">
+                    <legend className="mb-2 font-medium">{t("project.share.moveAsk", { remote: remote ?? "" })}</legend>
+                    {(["now", "all"] as const).map((v) => (
+                      <label key={v} className="flex items-start gap-2">
+                        <input type="radio" name="share-history" checked={history === v} onChange={() => setHistory(v)} />
+                        <span>
+                          <span className="font-medium">{t(v === "now" ? "project.share.moveNow" : "project.share.moveAll")}</span>
+                          <br />
+                          {t(v === "now" ? "project.share.moveNowHint" : "project.share.moveAllHint")}
+                        </span>
+                      </label>
+                    ))}
+                    <p>{t("project.share.moveWhat")}</p>
+                    <p>{t("project.share.moveKept")}</p>
+                  </fieldset>
+                )}
+                {info.wasShared && (!moves || history === "all" || info.branch) && <p className="font-medium">{t("project.share.askReactivate")}</p>}
                 {main && <MainBranchCheck info={main} checked={protect ?? main.choice ?? true} disabled={busy} onChange={setProtect} />}
                 {isPublic && (
                   <label className="flex items-start gap-2 font-medium">
@@ -187,7 +210,7 @@ export function ShareSettings({ repo }: { repo: string }) {
               </button>
               <button
                 type="button"
-                disabled={busy || (asking === "on" && isPublic && !accepted)}
+                disabled={busy || (asking === "on" && ((isPublic && !accepted) || (moves && !history)))}
                 onClick={() => void apply()}
                 className="rounded-sm bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-50"
               >

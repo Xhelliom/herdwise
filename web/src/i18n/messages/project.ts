@@ -569,6 +569,32 @@ export const project = defineMessages({
     en: "Sharing again: what you edited here since sharing stopped, on what the shared board already knows, is lost — the backup keeps it.",
     fr: "Repartager : ce que tu as modifié ici depuis l'arrêt du partage, sur ce que le board partagé connaît déjà, est perdu — la sauvegarde le garde.",
   },
+  "project.share.moveAsk": {
+    en: "This board already has a shared history. What goes to {remote}?",
+    fr: "Ce board a déjà un historique partagé. Qu'est-ce qui part sur {remote} ?",
+  },
+  "project.share.moveWhat": {
+    en: "What is written from now on goes too: specs, agent reports, comments and discussion images, with names, git e-mail addresses and photos, and any local path written in that text.",
+    fr: "Ce qui s'écrit ensuite part aussi : specs, rapports d'agents, commentaires et images des discussions, avec les noms, adresses e-mail git et photos, et les chemins locaux écrits dans ces textes.",
+  },
+  "project.share.moveNow": { en: "From now on", fr: "À partir de maintenant" },
+  "project.share.moveNowHint": {
+    en: "The board as it is: cards, phases, lots and roadmap. No past discussion, image, journal or commit.",
+    fr: "Le board tel qu'il est : cartes, phases, lots et roadmap. Ni anciennes discussions, ni images, ni journal, ni commits.",
+  },
+  "project.share.moveAll": { en: "The whole history", fr: "Tout l'historique" },
+  "project.share.moveAllHint": {
+    en: "Past discussions, images, journal and commits too. This enters a permanent git history.",
+    fr: "Anciennes discussions, images, journal et commits compris. Ceci entre dans un historique git permanent.",
+  },
+  "project.share.moveKept": {
+    en: "Nothing is deleted, neither here nor on the previous remote. Past discussions stay readable on this machine.",
+    fr: "Rien n'est supprimé, ni ici ni sur l'ancien remote. Les anciennes discussions restent lisibles sur cette machine.",
+  },
+  "project.share.moveMerge": {
+    en: "{remote} already has a board: it is rebuilt here, then this repo's cards it does not know are added to it. Past discussions may stay on this machine, even with “The whole history”.",
+    fr: "{remote} porte déjà un board : il est reconstruit ici, puis les cartes de ce dépôt qu'il ne connaît pas y sont ajoutées. Les anciennes discussions peuvent rester sur cette machine, même avec « Tout l'historique ».",
+  },
   "project.share.askOff": {
     en: { one: "{count} change will not be sent.", other: "{count} changes will not be sent." },
     fr: { one: "{count} changement ne partira pas.", other: "{count} changements ne partiront pas." },
@@ -592,6 +618,16 @@ export const project = defineMessages({
   "project.share.outdated": {
     en: "Another machine must be updated: it still writes to the old collie-board branch. What it writes is read here, but it does not see what is written since.",
     fr: "Une autre machine doit être mise à jour : elle écrit encore sur l'ancienne branche collie-board. Ce qu'elle écrit est lu ici, mais elle ne voit pas les nouveautés.",
+  },
+  "project.share.skipped": {
+    en: {
+      one: "{count} line received is set aside: its date, its machine or its type is not accepted here. It stays in the shared journal.",
+      other: "{count} lines received are set aside: their date, their machine or their type is not accepted here. They stay in the shared journal.",
+    },
+    fr: {
+      one: "{count} ligne reçue est écartée : sa date, sa machine ou son type n'est pas accepté ici. Elle reste dans le journal partagé.",
+      other: "{count} lignes reçues sont écartées : leur date, leur machine ou leur type n'est pas accepté ici. Elles restent dans le journal partagé.",
+    },
   },
   "project.share.resend": { en: "Resend my journal", fr: "Renvoyer mon journal" },
   "project.share.resendHint": {

@@ -30,7 +30,7 @@ import { boardBranchPrefix } from "./config.ts";
 import { normalizePath, pathKey } from "./paths.ts";
 
 import { EVENT_WINDOW, type JournalEntry } from "./db.ts";
-import { formatEvent, parseEvent } from "./journal.ts";
+import { formatEvent, parseEvent, parseHlc } from "./journal.ts";
 import { LEGACY_BRANCH, legacyToUnite, receiveLegacy, signMessage } from "./legacy-journal.ts";
 
 /** Wall-clock cap on any git call. A pathological repo must not wedge the request. */
@@ -1688,7 +1688,7 @@ export async function failedLog(repoPath: string, detailsUrl: string, gh: GitRun
 export const JOURNAL_REF = "refs/collie-board/journal";
 /** The remote branch as last fetched or pushed. */
 export const JOURNAL_REMOTE_REF = "refs/collie-board/remote";
-const JOURNAL_BRANCH = "refs/heads/herdwise-board";
+export const JOURNAL_BRANCH = "refs/heads/herdwise-board";
 export const JOURNAL_FILE_RE = /^((?:cards|phases|runs|profiles)\/[^/]+|roadmap|project)\/([0-9a-f]{12})\.jsonl$/;
 const ENTITY_RE = /^(?:(?:cards|phases|runs|profiles)\/[A-Za-z0-9_-]+|roadmap|project)$/;
 
@@ -1711,7 +1711,7 @@ export function journalFailure(output: string): JournalFailure {
   return { ok: false, kind, error: tailOf(output) || "git failed" };
 }
 
-const okRemote = (remote: string) => /^[A-Za-z0-9._-]+$/.test(remote) && !remote.startsWith("-");
+export const okRemote = (remote: string) => /^[A-Za-z0-9._-]+$/.test(remote) && !remote.startsWith("-");
 
 export async function revOf(repoPath: string, ref: string, git: GitRunner = runGit): Promise<string | null> {
   const r = await git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], repoPath);
@@ -1735,6 +1735,10 @@ export async function isJournal(repoPath: string, rev: string, git: GitRunner = 
 export interface JournalRead {
   ok: true;
   entries: JournalEntry[];
+  /** Lines signed by another pair than the one their file is named after: not applied, only counted (ADR 0091). */
+  misfiled?: JournalEntry[];
+  /** The remote has no board branch: these lines are the last state known here. */
+  absent?: true;
   /** The remote branch does not descend from the last state known: force-pushed. */
   rewritten?: true;
   /** The board's old branch is still on the remote, and the pairs still writing there (legacy-journal.ts). */
@@ -1745,11 +1749,13 @@ export interface JournalRead {
  * Fetch the remote journal and return the lines this pair has not read yet: every journal file the
  * remote changed since {@link JOURNAL_REF}, minus the lines already there. Apply them, THEN call
  * {@link sendJournal} — which is what marks them read. A remote with no journal yet is an empty one.
+ * `whole`: every line, read or not.
  */
 export async function receiveJournal(
   repoPath: string,
   remote: string,
   git: GitRunner = runGit,
+  whole = false,
 ): Promise<JournalRead | JournalFailure> {
   if (!okRemote(remote)) return { ok: false, kind: "error", error: `not a remote name: ${remote}` };
   const before = await revOf(repoPath, JOURNAL_REMOTE_REF, git);
@@ -1771,8 +1777,9 @@ export async function receiveJournal(
     const a = await git(["merge-base", "--is-ancestor", before, theirs], repoPath);
     rewritten = !a.ok && a.stderr.trim() === "";
   }
-  const ours = await revOf(repoPath, JOURNAL_REF, git);
+  const ours = whole ? null : await revOf(repoPath, JOURNAL_REF, git);
   const entries: JournalEntry[] = [];
+  const misfiled: JournalEntry[] = [];
   const seen = new Map<string, Set<string>>();
   for (const tip of old.tip ? [theirs, old.tip] : [theirs]) {
     const changed = ours
@@ -1780,7 +1787,7 @@ export async function receiveJournal(
       : await git(["ls-tree", "-r", "-z", "--name-only", tip], repoPath);
     if (!changed.ok) return journalFailure(changed.stderr);
     for (const path of changed.stdout.split("\0")) {
-      const entity = JOURNAL_FILE_RE.exec(path)?.[1];
+      const [, entity, writer] = JOURNAL_FILE_RE.exec(path) ?? [];
       if (!entity) continue;
       const known = seen.get(path) ?? new Set(linesOf(await blobOf(repoPath, ours, path, git)));
       seen.set(path, known);
@@ -1789,11 +1796,11 @@ export async function receiveJournal(
         known.add(line);
         const p = parseEvent(line);
         // A bad line is skipped, not fatal: one broken writer must not stop everyone reading the rest.
-        if (p.ok) entries.push({ entity, event: p.event });
+        if (p.ok) (parseHlc(p.event.hlc)?.pairId === writer ? entries : misfiled).push({ entity, event: p.event });
       }
     }
   }
-  return { ok: true, entries, ...(rewritten ? { rewritten } : {}), ...(old.present ? { legacy: { outdated: old.outdated } } : {}) };
+  return { ok: true, entries, ...(misfiled.length > 0 ? { misfiled } : {}), ...(rewritten ? { rewritten } : {}), ...(f.ok || old.present ? {} : { absent: true as const }), ...(old.present ? { legacy: { outdated: old.outdated } } : {}) };
 }
 
 /**
