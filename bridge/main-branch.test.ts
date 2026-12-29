@@ -22,6 +22,10 @@ const git: JournalGit = {
   email: async () => "me@t",
   remotes: async () => ["origin"],
   forget: async () => {},
+  moves: async () => false,
+  note: async () => {},
+  setAside: async () => async () => {},
+  publish: async () => ({ ok: true }),
   own: async () => [],
   people: async () => [],
 };

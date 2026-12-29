@@ -10,7 +10,7 @@ import { isJournal, JOURNAL_FILE_RE, JOURNAL_REMOTE_REF, journalFailure, linesOf
 
 export const LEGACY_BRANCH = "refs/heads/collie-board";
 /** The old branch as last fetched; gone once it is deleted on the remote and all of it is on the new one. */
-const LEGACY_REF = "refs/collie-board/legacy";
+export const LEGACY_REF = "refs/collie-board/legacy";
 
 /** On every commit this version makes: a pair seen signing the new branch is an updated one. */
 const PAIR = "Herdwise-Pair";

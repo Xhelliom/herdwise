@@ -7,6 +7,7 @@ import type { BoardContext } from "./board-routes.ts";
 import { MAX_DELIVERABLE_BYTES, resolveDeliverable, serveDeliverable, servedAs } from "./deliverables.ts";
 import { boardRepoRoot } from "./docs.ts";
 import { blobBytes, blobOnRef, JOURNAL_REF, JOURNAL_REMOTE_REF } from "./git.ts";
+import { keptJournals } from "./journal-move.ts";
 import { repoPathOf } from "./paths.ts";
 import { imageType } from "./profile.ts";
 
@@ -65,8 +66,9 @@ async function keep(dir: string, name: string, bytes: Uint8Array): Promise<void>
  */
 export async function pullThreadImage(stateDir: string, repo: string, name: string): Promise<void> {
   if (!NAME.test(name) || threadImageFile(stateDir, repo, name)) return;
-  // This pair's own ref too: after a force-push, the remote may have lost what « Renvoyer mon journal » sends again.
-  for (const ref of [JOURNAL_REMOTE_REF, JOURNAL_REF]) {
+  // This pair's own ref too: after a force-push, the remote may have lost what « Renvoyer mon journal » sends again;
+  // and those of a remote left behind, whose discussions stay readable here (ADR 0092).
+  for (const ref of [JOURNAL_REMOTE_REF, JOURNAL_REF, ...(await keptJournals(repo))]) {
     const blob = await blobOnRef(repo, ref, `${BRANCH_FOLDER}/${name}`);
     if (!blob || blob.size > MAX_DELIVERABLE_BYTES) continue;
     const bytes = await blobBytes(repo, blob.sha);

@@ -41,6 +41,10 @@ const gitOn = (run: GitRunner): JournalGit => ({
   email: (repo) => gitUserEmail(repo),
   remotes: (repo) => gitRemotes(repo),
   forget: (repo) => forgetJournal(repo),
+  moves: async () => false,
+  note: async () => {},
+  setAside: async () => async () => {},
+  publish: async () => ({ ok: true }),
   own: (repo, pair) => ownJournal(repo, pair),
   people: async () => [],
 });
