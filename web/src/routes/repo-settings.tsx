@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/app-header";
 import { AutonomySettings } from "@/components/autonomy-settings";
 import { BoardTabs, RepoTitle } from "@/components/board-tabs";
 import { ProjectAgentsSettings } from "@/components/project-agents-settings";
+import { ProjectMembers } from "@/components/project-members";
 import { ProjectReviewSettings } from "@/components/project-review-settings";
 import { RepoOffer } from "@/components/repo-offer";
 import { calm } from "@/components/kpi";
@@ -58,6 +59,7 @@ export function RepoSettingsRoute() {
               <ProjectAgentsSettings repo={repo} />
               <Heading>{t("project.sections.team")}</Heading>
               <ShareSettings repo={repo} />
+              <ProjectMembers key={repo} repo={repo} />
               <RepoOffer repo={repo} />
             </>
           )}
