@@ -201,7 +201,7 @@ describe("re-activation keeps the history the journal does not know", () => {
     const want = history(pa.db);
     const remote = tree(other);
     clock.t += 1;
-    expect(await pa.sync.activate(a, "other", async () => "x")).toMatchObject({ ok: true, existed: true, imported: 0 });
+    expect(await pa.sync.activate(a, "other", async () => "x", undefined, "all")).toMatchObject({ ok: true, existed: true, imported: 0 });
     expect(pa.db.repoShare(a)).toBe("other");
     expect(history(pa.db)).toEqual(want);
     expect(pa.db.getCard(card.id)!.title).toBe("old");

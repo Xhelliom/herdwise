@@ -22,6 +22,7 @@ import {
   type JournalFailure,
   type JournalRead,
 } from "./git.ts";
+import { HISTORY_REFUSAL, isHistoryChoice, journalMoves, noteJournalRemote, publishJournal, setJournalAside, type HistoryChoice } from "./journal-move.ts";
 import type { Hlc } from "./journal.ts";
 import { peopleOnDefaultBranch, type Person } from "./people.ts";
 import { PUBLIC_REFUSAL, visibilityProbe } from "./remote-visibility.ts";
@@ -81,6 +82,14 @@ export interface JournalGit {
   remotes(repo: string): Promise<string[]>;
   /** Forget what was read, so the next receive is the whole journal. */
   forget(repo: string): Promise<void>;
+  /** Whether `remote` is another one than the local journal's; `share`: the remote shared on now (ADR 0092). */
+  moves(repo: string, remote: string, share: string | null): Promise<boolean>;
+  /** Note `remote` as the local journal's. */
+  note(repo: string, remote: string): Promise<void>;
+  /** Keep the old remote's history out of every send; returns how to put it back. */
+  setAside(repo: string): Promise<() => Promise<void>>;
+  /** Create the remote's branch from the last known state, commits included. */
+  publish(repo: string, remote: string): Promise<{ ok: true } | JournalFailure>;
   /** Every line this pair wrote, read back from its own journal ref. */
   own(repo: string, pairId: string): Promise<JournalEntry[]>;
   /** The repo's `.herdwise/people.toml` on its default branch (ADR 0064), empty when absent. */
@@ -93,6 +102,10 @@ export const realGit: JournalGit = {
   email: (repo) => gitUserEmail(repo),
   remotes: (repo) => gitRemotes(repo),
   forget: (repo) => forgetJournal(repo),
+  moves: (repo, remote, share) => journalMoves(repo, remote, share),
+  note: (repo, remote) => noteJournalRemote(repo, remote),
+  setAside: (repo) => setJournalAside(repo),
+  publish: (repo, remote) => publishJournal(repo, remote),
   own: (repo, pairId) => ownJournal(repo, pairId),
   people: (repo) => peopleOnDefaultBranch(repo),
 };
@@ -126,7 +139,7 @@ let live: JournalSync | null = null;
 
 export type Activation =
   | { ok: true; backup: string; existed: boolean; imported: number; pushed: boolean; error: string | null }
-  | { ok: false; error: string; kind?: "backup" };
+  | { ok: false; error: string; kind?: "backup" | "history" };
 
 /** How many pushes a claim tries while other pairs keep moving the branch under it. */
 const CLAIM_ATTEMPTS = 3;
@@ -225,14 +238,19 @@ export class JournalSync {
    * the projection is rebuilt from it — the journal wins on what it knows, edits made here while
    * unshared are lost (the backup keeps them) — then the entities it does not know are imported. The
    * events, reviews and comments it does not know stay here, and are not sent.
+   *
+   * On another remote than before, `history` must say what goes (ADR 0092): « now » starts from the board
+   * as it is, the old remote's refs set aside; « all » carries them, commits included.
    */
-  async activate(repo: string, remote: string, backup: () => Promise<string>, protectMain?: boolean): Promise<Activation> {
+  async activate(repo: string, remote: string, backup: () => Promise<string>, protectMain?: boolean, history?: HistoryChoice): Promise<Activation> {
     const s = states.get(repo) ?? fresh();
     if (s.busy) return { ok: false, error: IN_FLIGHT };
     if (!(await this.git.remotes(repo)).includes(remote)) return { ok: false, error: `no remote named ${remote} in this repo` };
     states.set(repo, s);
     s.busy = true;
     try {
+      const moves = await this.git.moves(repo, remote, this.db.repoShare(repo));
+      if (moves && !history) return { ok: false, kind: "history", error: HISTORY_REFUSAL };
       let saved: string;
       try {
         saved = await backup();
@@ -240,13 +258,21 @@ export class JournalSync {
         // The app translates this sentence on its `kind` (share-settings.tsx), keeping the reason.
         return { ok: false, kind: "backup", error: `The backup failed, nothing was shared: ${(err as Error).message}` };
       }
-      await this.git.forget(repo);
+      const restart = moves && history === "now";
+      const putBack = restart ? await this.git.setAside(repo) : null;
+      if (!restart) await this.git.forget(repo);
       const r = await this.git.receive(repo, remote);
       // Nothing is shared when the journal cannot be read: activating blind would import over it.
-      if (!r.ok) return { ok: false, error: r.error };
+      if (!r.ok) {
+        await putBack?.();
+        return { ok: false, error: r.error };
+      }
+      await this.git.note(repo, remote);
       Object.assign(s, fresh(), { busy: true, lastFetch: this.now() });
       await this.identity(repo);
       const already = !!this.db.repoShare(repo);
+      // Shared without a stop until now: the lines waiting for the old remote do not go to this one.
+      if (restart) this.db.setRepoShare(repo, null);
       this.db.setRepoShare(repo, remote);
       // ADR 0083: a new share ticks the box unless the operator said otherwise, here or before.
       if (protectMain !== undefined) this.db.setRepoProtectMain(repo, protectMain);
@@ -257,8 +283,12 @@ export class JournalSync {
       const imported = this.db.importJournal(repo);
       // « Mon profil » saved before the share: the table is not a SHARED entity, so it is queued here.
       this.db.queueOwnProfile(repo);
+      if (moves && r.absent) {
+        const p = await this.git.publish(repo, remote);
+        if (!p.ok) this.fail(s, p);
+      }
       const pushed = await this.send(repo, remote, s, `herdwise-board: import of ${imported} entities from ${this.clock.pairId}`);
-      return { ok: true, backup: saved, existed: r.entries.length > 0, imported, pushed, error: s.error };
+      return { ok: true, backup: saved, existed: r.entries.length > 0 && !r.absent, imported, pushed, error: s.error };
     } finally {
       s.busy = false;
     }
@@ -268,7 +298,8 @@ export class JournalSync {
   deactivate(repo: string): number {
     const dropped = this.db.journalUnsent(repo);
     this.db.setRepoShare(repo, null);
-    states.delete(repo);
+    // One in flight still writes the local refs: kept busy, so an activation elsewhere waits for it.
+    if (!states.get(repo)?.busy) states.delete(repo);
     return dropped;
   }
 
@@ -439,7 +470,7 @@ export async function readOnlyRefusal(pathname: string, req: Request, db: BoardD
   return null;
 }
 
-/** `/api/repos/share` — a repo's shared board (ADR 0048 §1, §6): GET its state, POST `{path, remote}` to share it, `remote: null` to stop. */
+/** `/api/repos/share` — a repo's shared board (ADR 0048 §1, §6): GET its state, POST `{path, remote, history?}` to share it (`history` on another remote than before, ADR 0092), `remote: null` to stop. */
 const SHARE_ROUTE = "/api/repos/share";
 
 /**
@@ -469,6 +500,8 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
       visibility: asked && remotes.includes(asked) ? await visibilityProbe.ask(repo, asked) : null,
       branch: asked && remotes.includes(asked) ? await journalBranchOn(repo, asked) : null,
       wasShared: await journalWasShared(repo),
+      // ADR 0092: sharing on `remote` leaves another one, so the gesture must say what goes.
+      moves: asked && remotes.includes(asked) ? await journalMoves(repo, asked, share) : false,
       identity: await gitUserEmail(repo),
       sync: journalStatus(ctx.db, repo),
     });
@@ -478,11 +511,14 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
   const denied = ctx.guard("write");
   if (denied) return denied;
   const body: unknown = await req.json().catch(() => null);
-  const { path, remote, protectMain, acceptPublic } = (body ?? {}) as { path?: unknown; remote?: unknown; protectMain?: unknown; acceptPublic?: unknown };
+  const { path, remote, protectMain, acceptPublic, history } = (body ?? {}) as { path?: unknown; remote?: unknown; protectMain?: unknown; acceptPublic?: unknown; history?: unknown };
   if (typeof path !== "string" || !isAbsolute(path) || !existsSync(join(path, ".git"))) return ctx.text("path must be the root of a repository", 400);
   if (remote !== null && typeof remote !== "string") return ctx.text("remote must be a remote name or null", 400);
+  if (history !== undefined && !isHistoryChoice(history)) return ctx.text('history must be "now" or "all"', 400);
   if (!live) return ctx.json({ ok: false, error: "the journal sync is not running", kind: "disabled" }, 503);
   if (remote === null) {
+    const share = ctx.db.repoShare(path);
+    if (share) await noteJournalRemote(path, share, true); // a share older than the note: sharing there again asks nothing
     const dropped = live.deactivate(path);
     ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote: null, dropped } });
     return ctx.json({ ok: true, dropped });
@@ -491,8 +527,8 @@ export async function handleShareRoute(pathname: string, req: Request, ctx: Boar
     return ctx.json({ ok: false, error: PUBLIC_REFUSAL, kind: "public" }, 409);
   }
   // Tables only: an activation writes the database and, at most, adds thread images; it overwrites no file.
-  const r = await live.activate(path, remote, () => writeSafetyBackup(ctx.db, ctx.cfg.stateDir, Date.now(), true), typeof protectMain === "boolean" ? protectMain : undefined);
-  ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote, ok: r.ok } });
+  const r = await live.activate(path, remote, () => writeSafetyBackup(ctx.db, ctx.cfg.stateDir, Date.now(), true), typeof protectMain === "boolean" ? protectMain : undefined, history);
+  ctx.audit.record({ action: "repo.share", session: ctx.session, device: ctx.device, detail: { path, remote, history, ok: r.ok } });
   return ctx.json(r, r.ok ? 200 : 409);
 }
 

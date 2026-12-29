@@ -1688,7 +1688,7 @@ export async function failedLog(repoPath: string, detailsUrl: string, gh: GitRun
 export const JOURNAL_REF = "refs/collie-board/journal";
 /** The remote branch as last fetched or pushed. */
 export const JOURNAL_REMOTE_REF = "refs/collie-board/remote";
-const JOURNAL_BRANCH = "refs/heads/herdwise-board";
+export const JOURNAL_BRANCH = "refs/heads/herdwise-board";
 export const JOURNAL_FILE_RE = /^((?:cards|phases|runs|profiles)\/[^/]+|roadmap|project)\/([0-9a-f]{12})\.jsonl$/;
 const ENTITY_RE = /^(?:(?:cards|phases|runs|profiles)\/[A-Za-z0-9_-]+|roadmap|project)$/;
 
@@ -1711,7 +1711,7 @@ export function journalFailure(output: string): JournalFailure {
   return { ok: false, kind, error: tailOf(output) || "git failed" };
 }
 
-const okRemote = (remote: string) => /^[A-Za-z0-9._-]+$/.test(remote) && !remote.startsWith("-");
+export const okRemote = (remote: string) => /^[A-Za-z0-9._-]+$/.test(remote) && !remote.startsWith("-");
 
 export async function revOf(repoPath: string, ref: string, git: GitRunner = runGit): Promise<string | null> {
   const r = await git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], repoPath);
@@ -1737,6 +1737,8 @@ export interface JournalRead {
   entries: JournalEntry[];
   /** Lines signed by another pair than the one their file is named after: not applied, only counted (ADR 0091). */
   misfiled?: JournalEntry[];
+  /** The remote has no board branch: these lines are the last state known here. */
+  absent?: true;
   /** The remote branch does not descend from the last state known: force-pushed. */
   rewritten?: true;
   /** The board's old branch is still on the remote, and the pairs still writing there (legacy-journal.ts). */
@@ -1798,7 +1800,7 @@ export async function receiveJournal(
       }
     }
   }
-  return { ok: true, entries, ...(misfiled.length > 0 ? { misfiled } : {}), ...(rewritten ? { rewritten } : {}), ...(old.present ? { legacy: { outdated: old.outdated } } : {}) };
+  return { ok: true, entries, ...(misfiled.length > 0 ? { misfiled } : {}), ...(rewritten ? { rewritten } : {}), ...(f.ok || old.present ? {} : { absent: true as const }), ...(old.present ? { legacy: { outdated: old.outdated } } : {}) };
 }
 
 /**

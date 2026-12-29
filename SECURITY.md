@@ -80,6 +80,17 @@ What a line received from it must be to be applied
 A line set aside stops no other, stays in git, and is counted in the project's sharing settings. This checks
 consistency, not identity: whoever can push to the branch is trusted with the board, as with the code.
 
+Sharing on another remote than before
+([ADR 0092](.adr/0092-changer-de-remote-demande-ce-qui-part.md)) requires the operator to say what goes; the
+bridge refuses it otherwise. "Another" is judged on the remote's addresses, not its name.
+
+- **From now on**: the board as it is (cards, phases, lots, roadmap, your profile), in a new history: no
+  commit, past discussion, image or journal of the previous remote. What it left here is kept in local refs,
+  `refs/collie-board/kept/*`, that no sync sends.
+- **The whole history**: all of it, commits included. This enters a permanent git history.
+
+Card texts go as they are in both cases, with whatever they contain. Nothing is deleted on the previous remote.
+
 To keep it private:
 
 - Share only to a remote whose readers may see all of the above. The project settings ask GitHub for
@@ -88,6 +99,8 @@ To keep it private:
   and a project already shared on one shows the warning. A remote that is not on `github.com`, or that
   `gh` cannot read, is said to be of unknown visibility and is not refused. A repository made public
   later is only flagged when you open the settings.
+- Turn sharing off before you change the address of the shared remote (`git remote set-url`): the choice
+  above is asked when you turn it on again.
 - Never `git push --mirror` (or push `refs/*`) from a checkout that has these refs: it publishes
   them even to a remote you did not share to.
 - Check a remote with `git ls-remote <remote> refs/heads/herdwise-board refs/heads/collie-board 'refs/collie-board/*'`.

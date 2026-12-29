@@ -159,7 +159,7 @@ describe("journal over git — a remote branch rewritten or deleted (ADR 0048 §
     await sendJournal(a, "origin", A, [ea]);
     sh(bare, "update-ref", "-d", "refs/heads/herdwise-board");
 
-    expect(await receiveJournal(a, "origin")).toEqual({ ok: true, entries: [] });
+    expect(await receiveJournal(a, "origin")).toEqual({ ok: true, entries: [], absent: true });
     const ea2 = ev("cards/c1", hlc(3, A), { title: "again" });
     expect(await sendJournal(a, "origin", A, [ea2])).toEqual({ ok: true, pushed: true });
     expect(new Set(linesOn(bare).map((l) => JSON.parse(l).hlc))).toEqual(new Set([eb, ea, ea2].map((e) => e.event.hlc)));

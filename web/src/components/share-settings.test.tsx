@@ -10,13 +10,13 @@ import { setStatus } from "@/lib/status";
 const base: RepoShare = { share: null, remotes: ["origin"], remote: "origin", branch: false, wasShared: false, identity: "me@t", sync: null };
 let answer: RepoShare = base;
 const fetchRepoShare = vi.fn(async (_r: string, _remote?: string) => answer);
-const setRepoShare = vi.fn(async (_p: string, _r: string | null, _m?: boolean, _a?: boolean) => ({ ok: true as const }));
+const setRepoShare = vi.fn(async (_p: string, _r: string | null, _m?: boolean, _a?: boolean, _h?: string) => ({ ok: true as const }));
 const resendJournal = vi.fn(async (_p: string) => ({ ok: true as const, lines: 4 }));
 
 vi.mock("@/lib/board", async (orig) => ({
   ...(await orig<typeof import("@/lib/board")>()),
   fetchRepoShare: (r: string, remote?: string) => fetchRepoShare(r, remote),
-  setRepoShare: (p: string, r: string | null, m?: boolean, a?: boolean) => setRepoShare(p, r, m, a),
+  setRepoShare: (p: string, r: string | null, m?: boolean, a?: boolean, h?: string) => setRepoShare(p, r, m, a, h),
   fetchMainBranch: async () => ({ main: "main", protect: false, choice: null, githubProtected: true, protectedBranches: [] }),
   resendJournal: (p: string) => resendJournal(p),
 }));
@@ -47,7 +47,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     expect(screen.getByText("Une sauvegarde du board est prise d'abord.")).toBeInTheDocument();
     expect(screen.getByText(/reconstruit ici/)).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Confirmer" }));
-    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, undefined);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, undefined, undefined);
   });
 
   it("says in plain words that the backup failed and nothing was shared", async () => {
@@ -73,7 +73,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     await click(sw);
     expect(screen.getByText("3 changements ne partiront pas.")).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Confirmer" }));
-    expect(setRepoShare).toHaveBeenCalledWith("/r/app", null, undefined, undefined);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", null, undefined, undefined, undefined);
   });
 
   it("shows read-only and up-to-date states", async () => {
@@ -120,7 +120,7 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     expect(confirm).toBeDisabled();
     await click(screen.getByRole("checkbox", { name: /rendre tout cela public/ }));
     await click(confirm);
-    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, true);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, true, undefined);
   });
 
   it("warns on a project already shared on a public repo, without stopping it", async () => {
@@ -134,6 +134,35 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     await show({ ...base, visibility: "unknown" });
     expect(screen.getByText(/Visibilité.*inconnue/)).toBeInTheDocument();
     expect(screen.queryByText(/Dépôt public/)).toBeNull();
+  });
+
+  it("asks what goes to another remote, with nothing ticked, and sends the choice (ADR 0092)", async () => {
+    await click(await show({ ...base, wasShared: true, moves: true }));
+    const confirm = screen.getByRole("button", { name: "Confirmer" });
+    const now = screen.getByRole("radio", { name: /À partir de maintenant/ });
+    const all = screen.getByRole("radio", { name: /Tout l'historique.*Ceci entre dans un historique git permanent/ });
+    expect(now).not.toBeChecked();
+    expect(all).not.toBeChecked();
+    expect(confirm).toBeDisabled();
+    await click(all);
+    expect(screen.getByText(/est perdu — la sauvegarde le garde/)).toBeInTheDocument();
+    await click(now);
+    expect(screen.queryByText(/est perdu — la sauvegarde le garde/)).toBeNull();
+    await click(confirm);
+    expect(setRepoShare).toHaveBeenCalledWith("/r/app", "origin", true, undefined, "now");
+  });
+
+  it("still asks the agreement for a public remote once the choice is made, and says a board is already there", async () => {
+    await click(await show({ ...base, moves: true, branch: true, visibility: "public" }));
+    expect(screen.getByText(/origin porte déjà un board/)).toBeInTheDocument();
+    await click(screen.getByRole("radio", { name: /À partir de maintenant/ }));
+    expect(screen.getByRole("button", { name: "Confirmer" })).toBeDisabled();
+  });
+
+  it("asks nothing when sharing again on the same remote", async () => {
+    await click(await show({ ...base, wasShared: true, moves: false }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirmer" })).toBeEnabled();
   });
 
   it("offers the remote choice when there are several", async () => {
