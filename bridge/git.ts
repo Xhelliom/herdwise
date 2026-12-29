@@ -112,17 +112,27 @@ export async function spawnCapped(
   capMs: number,
   network: boolean,
   options: { cwd: string; stdin?: Uint8Array | "ignore"; env: Record<string, string | undefined> },
+  signal?: AbortSignal,
 ): ReturnType<GitRunner> {
   const proc = Bun.spawn(argv, { ...options, stdout: "pipe", stderr: "pipe" });
   let timedOut = false;
+  // A child of the killed process (ssh) may keep the pipes open: they are not waited for past this.
+  let giveUp = () => {};
+  const gaveUp = new Promise<string>((done) => (giveUp = () => done("")));
+  const kill = () => {
+    proc.kill();
+    void proc.exited.then(() => setTimeout(giveUp, 1_000));
+  };
   const timer = setTimeout(() => {
     timedOut = true;
-    proc.kill();
+    kill();
   }, capMs);
+  if (signal?.aborted) kill();
+  signal?.addEventListener("abort", kill);
   try {
     const [stdout, stderr, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
+      Promise.race([new Response(proc.stdout).text(), gaveUp]),
+      Promise.race([new Response(proc.stderr).text(), gaveUp]),
       proc.exited,
     ]);
     const name = argv.slice(0, 2).join(" ");
@@ -134,6 +144,7 @@ export async function spawnCapped(
     return { ok: code === 0, stdout, stderr: why ? `${why}\n${stderr}`.trim() : stderr };
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", kill);
   }
 }
 
@@ -1974,4 +1985,93 @@ export async function journalWasShared(repoPath: string, git: GitRunner = runGit
 /** Forget what this pair has read, so the next {@link receiveJournal} returns the whole journal — an activation's rebuild. */
 export async function forgetJournal(repoPath: string, git: GitRunner = runGit): Promise<void> {
   await git(["update-ref", "-d", JOURNAL_REF], repoPath);
+}
+
+// ── joining a project (ADR 0093) ──
+//
+// The only place where git is given an address that came from someone else. It is validated by
+// project-join.ts, and git is held to the same rule here, so that a redirect or a rewrite cannot leave it.
+
+const PROBE_TIMEOUT_MS = 20_000;
+const CLONE_TIMEOUT_MS = 30 * 60_000;
+
+export type JoinFailure = { ok: false; kind: "refused" | "offline" | "host-key" | "timeout" | "error"; error: string };
+
+/** What git said, without the credentials or e-mail addresses it may repeat. */
+export const withoutSecrets = (text: string): string => text.replace(/[^\s/'"<(]+@/g, "");
+
+/** Why an address could not be read, as a sentence. Ssh ends every failure alike, so the precise causes come first. Pure. */
+export function joinFailure(output: string): JoinFailure {
+  if (/timed out after \d/.test(output)) return { ok: false, kind: "timeout", error: "it took too long and was stopped — try again" };
+  if (/host key verification failed|host identification has changed/i.test(output))
+    return { ok: false, kind: "host-key", error: "this machine does not trust that ssh server's key — connect to it once with ssh in a terminal, then try again" };
+  if (/could not resolve host|failed to connect|couldn't connect|connection (refused|timed out|reset|closed)|network is unreachable|no route to host|operation timed out/i.test(output))
+    return { ok: false, kind: "offline", error: "the server cannot be reached — check this machine's connection and the address" };
+  if (/not found|does not exist|permission denied|access denied|authentication failed|could not read (username|password)|returned error: 40[134]|does not appear to be a git repository|could not read from remote/i.test(output))
+    return { ok: false, kind: "refused", error: "access refused, or no such repository — ask whoever invited you for access, and check that this machine's git account is the right one" };
+  return { ok: false, kind: "error", error: withoutSecrets(tailOf(output, 5, 500)) || "git failed" };
+}
+
+/** Git over the network with nobody to answer it: no password prompt, no hook, no submodule. `anyTransport`: a remote the operator already had. */
+async function gitUnattended(args: string[], cwd: string, capMs: number, anyTransport: boolean, signal?: AbortSignal): ReturnType<GitRunner> {
+  const env = gitEnv();
+  const ssh = env.GIT_SSH_COMMAND || (await runGit(["config", "core.sshCommand"], cwd)).stdout.trim() || (env.GIT_SSH ? "" : "ssh");
+  return spawnCapped(
+    // A global relative `core.hooksPath` would run the clone's own files.
+    ["git", "-c", "core.hooksPath=/dev/null", "-c", "credential.interactive=false", "-c", "submodule.recurse=false", ...args],
+    capMs,
+    true,
+    {
+      cwd,
+      stdin: "ignore",
+      env: {
+        ...env,
+        GIT_ASKPASS: "",
+        SSH_ASKPASS_REQUIRE: "never",
+        ...(ssh ? { GIT_SSH_COMMAND: /plink|putty/i.test(ssh) ? ssh : `${ssh} -o BatchMode=yes -o ConnectTimeout=15` } : {}),
+        ...(anyTransport ? {} : { GIT_ALLOW_PROTOCOL: "https:ssh" }),
+      },
+    },
+    signal,
+  );
+}
+
+/** Whether this machine can read `target` (an address, or a remote of the clone `cwd`), and whether a shared board is there. Writes nothing. */
+export async function probeRemote(target: string, cwd: string, isRemote = false): Promise<{ ok: true; board: boolean } | JoinFailure> {
+  const r = await gitUnattended(["ls-remote", "--", target, "HEAD", JOURNAL_BRANCH, LEGACY_BRANCH], cwd, PROBE_TIMEOUT_MS, isRemote);
+  return r.ok ? { ok: true, board: [JOURNAL_BRANCH, LEGACY_BRANCH].some((b) => r.stdout.includes(`\t${b}\n`)) } : joinFailure(`${r.stderr}\n${r.stdout}`);
+}
+
+/** Clone `url` into `dir`, which must not exist. Git removes what it started when it fails or is stopped. */
+export async function cloneRepo(url: string, dir: string, signal?: AbortSignal, capMs = CLONE_TIMEOUT_MS): Promise<{ ok: true } | JoinFailure> {
+  const r = await gitUnattended(["clone", "--quiet", "--no-recurse-submodules", "--origin", "origin", "--", url, dir], homedir(), capMs, false, signal);
+  return r.ok ? { ok: true } : joinFailure(r.stderr);
+}
+
+/** Each remote's addresses (fetch and push) as configured, before any rewrite rule. */
+export async function remoteAddresses(repoPath: string, git: GitRunner = runGit): Promise<Map<string, string[]>> {
+  const r = await git(["config", "-z", "--get-regexp", "^remote\\..*\\.(url|pushurl)$"], repoPath);
+  const all = new Map<string, string[]>();
+  for (const line of r.ok ? r.stdout.split("\0").filter(Boolean) : []) {
+    const at = line.indexOf("\n");
+    const key = line.slice(0, at);
+    const name = key.slice("remote.".length, key.lastIndexOf("."));
+    all.set(name, [...(all.get(name) ?? []), line.slice(at + 1)]);
+  }
+  return all;
+}
+
+export async function addRemote(repoPath: string, name: string, url: string, git: GitRunner = runGit): Promise<{ ok: true } | JoinFailure> {
+  const r = await git(["remote", "add", "--", name, url], repoPath);
+  return r.ok ? { ok: true } : joinFailure(r.stderr);
+}
+
+export async function removeRemote(repoPath: string, name: string, git: GitRunner = runGit): Promise<void> {
+  await git(["remote", "remove", "--", name], repoPath);
+}
+
+/** Who git signs as in `cwd`; null for what is not set. */
+export async function gitIdentity(cwd: string, git: GitRunner = runGit): Promise<{ name: string | null; email: string | null }> {
+  const name = await git(["config", "user.name"], cwd);
+  return { name: (name.ok && name.stdout.trim()) || null, email: (await gitUserEmail(cwd, git)) || null };
 }

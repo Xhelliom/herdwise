@@ -106,3 +106,23 @@ To keep it private:
 - Check a remote with `git ls-remote <remote> refs/heads/herdwise-board refs/heads/collie-board 'refs/collie-board/*'`.
 - To withdraw it: turn sharing off in the project settings first, then
   `git push <remote> --delete herdwise-board` (and `collie-board` if it is still there). Treat anything already public as copied.
+
+## Joining a project
+
+Accepting an invitation clones a repository someone else named, with this machine's git account
+([ADR 0093](.adr/0093-rejoindre-un-projet-est-un-seul-parcours-et-l-invitation-n-a-pas-de-secret.md)). A hostile
+repository is not covered: read the address before you accept, and the code before you start an agent in it.
+
+- **The operator only**: an agent pane gets a 403 on every method, the preview included.
+- **No secret in an invitation**: access comes from the git host. Forwarding the message grants nothing.
+- **Addresses**: `https` and `ssh` only (`git@host:path` included); no credentials, no leading `-`. Git is held to
+  the same transports, redirects and rewrite rules included. Arguments are argv elements after `--`, never a shell.
+- **Nothing starts**: no agent, no dependency install, no git hook, no submodule. A Git LFS filter you configured
+  globally still runs, as in any clone.
+- **Nothing waits for an answer**: no password prompt, and an unknown ssh server key is refused, not accepted. A clone
+  stops after 30 minutes, or when you cancel it.
+- **The folder** is under a known project root, or confirmed. A folder that holds something is never written to, and a
+  failed clone is removed.
+- **Sharing** is turned on by accepting, never because a board branch exists, with the guards above: a backup first,
+  a public remote refused without agreement, and the choice of what goes when the clone was shared elsewhere.
+- **Logs** name the repository as `host/path`: no user name, credential or e-mail address.
