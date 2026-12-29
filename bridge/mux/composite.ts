@@ -239,6 +239,7 @@ export class CompositeMux implements Mux {
     return (await this.to(opts.paneId, "startAgent")).startAgent(opts);
   }
   async getAgent(target: string): Promise<WireAgent> { return (await this.to(target, "getAgent")).getAgent(target); }
+  async openCodeTooOld(paneId: string) { return (await this.to(paneId, "openCodeTooOld")).openCodeTooOld?.(paneId) ?? null; }
   async promptAgent(opts: { target: string; text: string; until?: WireAgent["agent_status"][]; timeoutMs?: number }) {
     return (await this.to(opts.target, "promptAgent")).promptAgent(opts);
   }

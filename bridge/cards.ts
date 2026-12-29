@@ -767,7 +767,11 @@ export async function launchAgent(
   if (kind === "claude" && !args.includes("--settings")) args = [...args, "--settings", CALM_SETTINGS];
   if (inMini(kind, paneId)) args = ["mini", ...args];
   await retryWhileNotReady(() => herdr.startAgent({ paneId, kind, name, ...(args.length ? { args } : {}) }), wait);
-  await waitForAgentReady(herdr, paneId, wait);
+  await waitForAgentReady(herdr, paneId, wait).catch(async (err) => {
+    // Only what the screen proves; any other failure keeps its own message.
+    const why = kind === "opencode" ? await herdr.openCodeTooOld?.(paneId).catch(() => null) : null;
+    throw why ? new Error(why) : err;
+  });
 }
 
 /**
