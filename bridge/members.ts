@@ -14,6 +14,8 @@ interface Refusal {
   ok: false;
   kind: GhApiFailure["kind"] | "other-host" | "no-remote" | "mixed" | "organization";
   error: string;
+  /** The project's page on a server that is not GitHub. */
+  page?: string;
 }
 const no = (kind: Refusal["kind"], error: string): Refusal => ({ ok: false, kind, error });
 
@@ -43,7 +45,9 @@ function targetOf(role: Role, urls: string[]): Target {
     return { role, slug, address: /^https?:/i.test(url) ? `https://github.com/${slug}.git` : `git@github.com:${slug}.git` };
   }
   const shareable = /^[^/]*\./.test(key) && !("error" in parseInvitation(url));
-  return { role, address: shareable ? url : null, slug: no("other-host", "this repository is not on GitHub: invite and remove people on its server's own page") };
+  // From the normalized key: no user or token of the remote's address goes with it.
+  const page = /^[^/]*\./.test(key) ? { page: `https://${key}` } : {};
+  return { role, address: shareable ? url : null, slug: { ...no("other-host", "this repository is not on GitHub: invite and remove people on its server's own page"), ...page } };
 }
 
 /** The code's repository, then the board's when it has its own (judged as in ADR 0094). */

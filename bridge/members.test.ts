@@ -197,7 +197,7 @@ describe("reading", () => {
     const hub = both({ code: { admin: false, push: false } });
     const away = await project(hub, { code: "git@git.example.org:team/app.git", board: null });
     const seen = (await away.call("GET", `?${away.q}`)).body;
-    expect(seen.repos).toMatchObject([{ role: "code", ok: false, kind: "other-host" }]);
+    expect(seen.repos).toMatchObject([{ role: "code", ok: false, kind: "other-host", page: "https://git.example.org/team/app" }]);
     expect(hub.calls).toEqual([]);
     expect((await away.call("POST", "/invite", { repo: away.repo, login: "ana" })).body).toMatchObject({ ok: false, kind: "other-host" });
     expect((await away.call("GET", `/remove?${away.q}&login=ana`)).body).toMatchObject({ ok: false, kind: "other-host" });

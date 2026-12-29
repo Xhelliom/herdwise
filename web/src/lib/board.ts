@@ -1926,3 +1926,51 @@ export interface ScopeCostData {
 }
 export const fetchScopeCost = (scope: { repo: string; runId?: string; phaseId?: string; period: "week" | "all" }, signal?: AbortSignal): Promise<ScopeCostData> =>
   apiRequest(`/api/cost?${new URLSearchParams(Object.entries(scope) as [string, string][])}`, { signal });
+
+// ── a project's people on GitHub (ADR 0095): the shapes of bridge/members.ts ──
+
+export type RepoRole = "code" | "board";
+export type MemberRepo =
+  | { ok: true; role: RepoRole; name: string; private: boolean; canManage: boolean; canReadOnly: boolean }
+  /** `page`: the project's own page on a server that is not GitHub. */
+  | { ok: false; role: RepoRole; name: string | null; kind: string; error: string; page?: string };
+export interface Member {
+  login: string;
+  person: { email: string; name: string } | null;
+  self: boolean;
+  owner: boolean;
+  /** GitHub's role; null: none; a repository that could not be read is absent. */
+  access: Partial<Record<RepoRole, string | null>>;
+}
+export interface Members {
+  shared: boolean;
+  separate: boolean;
+  me: string | null;
+  repos: MemberRepo[];
+  members: Member[];
+  invitations: { login: string | null; person: Member["person"]; on: RepoRole; expired: boolean }[];
+}
+export type MemberOutcome = { role: RepoRole; name: string | null } & ({ ok: true; state: string } | { ok: false; kind: string; error: string });
+export interface MemberGesture {
+  state: "done" | "partial";
+  results: MemberOutcome[];
+  /** Invitations only. Null: the repository's address means nothing on another machine. */
+  message?: string | null;
+}
+export interface MemberRemoval {
+  login: string;
+  person: Member["person"];
+  repos: ({ ok: true; role: RepoRole; name: string; canManage: boolean; state: "member" | "invited" | "absent"; privateForksDeleted: boolean; organization: boolean } | { ok: false; role: RepoRole; name: string | null; kind: string; error: string })[];
+  machines: { theirs: string[]; unknown: string[] } | null;
+  cards: { id: string; title: string; assigned: boolean; held: boolean }[] | null;
+}
+
+const members = (path: string) => `/api/projects/members${path}`;
+const postMembers = <T,>(path: string, body: unknown) => apiRequest<T>(members(path), { method: "POST", body: JSON.stringify(body) }, 60_000);
+
+export const fetchMembers = (repo: string, signal?: AbortSignal) => apiRequest<Members>(members(`?repo=${encodeURIComponent(repo)}`), { signal }, 60_000);
+export const inviteMember = (body: { repo: string; login: string; on: RepoRole[]; readOnly: boolean; lang: string }) => postMembers<MemberGesture>("/invite", body);
+export const cancelInvitation = (repo: string, login: string, on: RepoRole[]) => postMembers<MemberGesture>("/cancel", { repo, login, on });
+export const removeMember = (repo: string, login: string, on: RepoRole[]) => postMembers<MemberGesture>("/remove", { repo, login, on });
+export const checkRemoval = (repo: string, login: string) => apiRequest<MemberRemoval>(members(`/remove?${new URLSearchParams({ repo, login })}`), {}, 60_000);
+export const fetchInviteMessage = (repo: string, lang: string) => apiRequest<{ message: string }>(members(`/message?${new URLSearchParams({ repo, lang })}`)).then((r) => r.message);
