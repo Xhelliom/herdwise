@@ -8,6 +8,7 @@
 
 import { BUILTIN_ADAPTERS, type AgentAdapter } from "./adapters.ts";
 import type { AgentTemplate } from "./db.ts";
+import { ownerOf } from "./mux/composite.ts";
 
 export const TEMPLATE_BRIEF_MAX = 12_000;
 export const TEMPLATE_NAME_MAX = 80;
@@ -146,17 +147,34 @@ export function composePrompt(brief: string, cardPrompt: string): string {
   return b ? `${b}\n\n---\n\n${cardPrompt}` : cardPrompt;
 }
 
+/** `provider/model#variant`, or null when there is no model to name. Pure. */
+export function modelSpec(m: RepoModel | null | undefined): string | null {
+  if (!m || !isModel(m.model)) return null;
+  const base = m.provider && isModel(m.provider) ? `${m.provider}/${m.model}` : m.model;
+  return isVariant(m.effort) ? `${base}#${m.effort}` : base;
+}
+
+/** OpenCode opens in `opencode mini` under herdr-core; under herdr 0.9 that was never tried, so not there. */
+export const inMini = (kind: string, paneId: string | undefined): boolean => kind === "opencode" && paneId !== undefined && ownerOf(paneId) === "hc";
+
 /**
  * The CLI arguments that pick a launch's model, or none: the kind has no verified flag, no model
  * was set, or the model does not look like a model name. A template's model wins; without one the
- * repo's default applies whole (model and effort); without either, the CLI's own default. Pure.
+ * repo's default applies whole (model and effort); without either, the CLI's own default.
+ * `paneId` says the engine: OpenCode takes a model flag in {@link inMini} alone. Pure.
  */
 export function modelArgs(
   kind: string,
   model: string | null | undefined,
   adapters: Record<string, AgentAdapter> = BUILTIN_ADAPTERS,
   repo?: RepoModel | null,
+  paneId?: string,
 ): string[] {
+  if (inMini(kind, paneId)) {
+    // `mini` exits on a name without a provider (a template's `sonnet`): never passed.
+    const spec = [isModel(model) ? model : null, modelSpec(repo)].find((s) => s?.includes("/"));
+    return spec ? ["--model", spec] : [];
+  }
   const flag = adapters[kind]?.modelFlag;
   if (isModel(model)) return flag ? [flag, model] : [];
   const effortFlag = adapters[kind]?.effortFlag;

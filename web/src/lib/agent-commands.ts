@@ -191,23 +191,16 @@ const PI: readonly AgentCommand[] = [
 ];
 
 // ── opencode (opencode.ai) ───────────────────────────────────────────────────
+// Only what `opencode mini` (how the board opens it under herdr-core) runs as named, each one tried on
+// 2.6.7: `mini` runs the CLOSEST match for a name it lacks (/sessions compacts, /models starts an
+// automation) or leaves it in the box, glued to the next message (/undo, /help, /editor with no $EDITOR).
 const OPENCODE: readonly AgentCommand[] = [
   { command: "/compact", description: "Compact (summarize) the current session", takesArg: false, argHint: "", common: true, dangerous: false },
-  { command: "/new", description: "Start a new session (alias /clear)", takesArg: false, argHint: "", common: true, dangerous: true },
-  { command: "/models", description: "List and switch between available models", takesArg: false, argHint: "", common: true, dangerous: false },
-  { command: "/sessions", description: "List and switch sessions (alias /resume)", takesArg: false, argHint: "", common: true, dangerous: false },
+  { command: "/new", description: "Start a new session", takesArg: false, argHint: "", common: true, dangerous: true },
   { command: "/init", description: "Guided setup to create or update AGENTS.md", takesArg: false, argHint: "", common: true, dangerous: false },
-  { command: "/share", description: "Share the current session via a link", takesArg: false, argHint: "", common: true, dangerous: false },
-  { command: "/undo", description: "Undo the last turn and revert file changes (Git-backed)", takesArg: false, argHint: "", common: true, dangerous: true },
-  { command: "/redo", description: "Redo a previously undone turn", takesArg: false, argHint: "", common: true, dangerous: false },
-  { command: "/help", description: "Show the help dialog", takesArg: false, argHint: "", common: true, dangerous: false },
-  { command: "/export", description: "Export the conversation to Markdown", takesArg: false, argHint: "", common: true, dangerous: false },
-  { command: "/unshare", description: "Stop sharing the current session", takesArg: false, argHint: "", common: false, dangerous: false },
-  { command: "/editor", description: "Open $EDITOR to compose a message", takesArg: false, argHint: "", common: false, dangerous: false },
-  { command: "/details", description: "Toggle visibility of tool-execution details", takesArg: false, argHint: "", common: false, dangerous: false },
-  { command: "/thinking", description: "Toggle visibility of model reasoning blocks", takesArg: false, argHint: "", common: false, dangerous: false },
-  { command: "/themes", description: "Browse and switch the UI theme", takesArg: false, argHint: "", common: false, dangerous: false },
-  { command: "/connect", description: "Add a provider and configure its API key", takesArg: false, argHint: "", common: false, dangerous: false },
+  { command: "/review", description: "Review changes; uncommitted ones by default", takesArg: true, argHint: "[commit|branch|pr]", common: true, dangerous: false },
+  { command: "/goal", description: "Keep working until an objective is met", takesArg: true, argHint: "[objective|pause|resume|clear]", common: true, dangerous: false },
+  { command: "/automation", description: "Create, list, pause or delete this project's automations", takesArg: true, argHint: "[request]", common: false, dangerous: false },
   { command: "/exit", description: "Quit opencode (alias /quit, /q)", takesArg: false, argHint: "", common: false, dangerous: true },
 ];
 

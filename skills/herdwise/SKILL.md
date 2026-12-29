@@ -1148,8 +1148,8 @@ private detail in a title. In a commit message or a PR, never quote or summarise
 
 A repo may have a **default model per harness** (`claude`, `opencode`): provider (OpenCode only), model, effort
 (Claude `--effort`, OpenCode `#variant`). Claude gets `--model`/`--effort` on every launch there whose template names no
-model; OpenCode, whose TUI takes no model flag, gets an `opencode.json` written beside the repo's worktrees — so card
-launches only, never “New agent” or the orchestrator. Unset: the CLI's own default. Two slots sit beside them, same
+model; OpenCode, which opens in `opencode mini` under herdr-core, gets `--model provider/model#variant` on every launch
+too (under herdr 0.9: the full interface and an `opencode.json` beside the repo's worktrees, card launches only). Unset: the CLI's own default. Two slots sit beside them, same
 shape: `lead` (the run's lead) and `orchestrator` (model + effort of the project's orchestrator, at start and at
 resume; unset: the repo's `claude` default, which cards keep either way). The GET also lists the choices,
 read from Claude's aliases and OpenCode's own files. The user's setting alone (`POST /api/repos/model` with

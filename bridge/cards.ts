@@ -50,7 +50,7 @@ import { claimForLaunch } from "./claim.ts";
 import { gateHolder, gatesRunning, gatesWaiting } from "./gate.ts";
 import { owedStep, resolvePipeline } from "./flows.ts";
 import { awaitsReview } from "./review-gate.ts";
-import { composePrompt, modelArgs } from "./templates.ts";
+import { composePrompt, inMini, modelArgs } from "./templates.ts";
 import { stripControls, terminalLine } from "./paste.ts";
 import type { AgentStatus, AgentView } from "./types.ts";
 
@@ -765,6 +765,7 @@ export async function launchAgent(
 ): Promise<void> {
   // `leanArgs` already carries it, in its own settings file.
   if (kind === "claude" && !args.includes("--settings")) args = [...args, "--settings", CALM_SETTINGS];
+  if (inMini(kind, paneId)) args = ["mini", ...args];
   await retryWhileNotReady(() => herdr.startAgent({ paneId, kind, name, ...(args.length ? { args } : {}) }), wait);
   await waitForAgentReady(herdr, paneId, wait);
 }
@@ -1037,8 +1038,8 @@ async function startCardNow(
   try {
     const wait = opts.sleep ?? sleep;
     resumed = kind === "claude" && !step && lastAgentSession && (await new ClaudeTranscriptSource(cfg.transcriptRoot).resolve(lastAgentSession)) ? lastAgentSession : null;
-    const args = [...modelArgs(kind, template?.model, opts.adapters, db.repoModel(card.repoPath, kind)), ...(resumed ? ["--resume", resumed] : [])];
-    syncAtLaunch((opts.adapters ?? BUILTIN_ADAPTERS)[kind], worktree.checkoutPath, card.repoPath, db.repoModel(card.repoPath, kind));
+    const args = [...modelArgs(kind, template?.model, opts.adapters, db.repoModel(card.repoPath, kind), worktree.paneId), ...(resumed ? ["--resume", resumed] : [])];
+    syncAtLaunch((opts.adapters ?? BUILTIN_ADAPTERS)[kind], worktree.checkoutPath, card.repoPath, db.repoModel(card.repoPath, kind), worktree.paneId);
     if (template && !step) db.recordEvent(cardId, "card.template", { templateId: template.id, name: template.name, key: template.key, kind, ...(args.length ? { args, model: template.model } : {}) });
     // A repo never opened in Claude Code puts its trust dialog up, cursor on « No, exit ».
     if (kind === "claude") trustFolder(worktree.checkoutPath);

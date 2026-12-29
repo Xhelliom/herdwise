@@ -68,7 +68,7 @@ async function doStart(deps: HelpDeps, root: string) {
   const shell = snap.shellPanes.find((p) => spaceLabel(p) === HELP_LABEL && samePath(p.cwd, root))?.paneId;
   const paneId = shell ?? (await herdr.createWorkspace({ cwd: root, label: HELP_LABEL, show: boardTab("aide", root, "aide") })).paneId;
   const kind = cfg.boardAgentKind;
-  await launchAgent(herdr, paneId, kind, agentNameFor("aide-collie"), wait, modelArgs(kind, cfg.helpModel, deps.adapters));
+  await launchAgent(herdr, paneId, kind, agentNameFor("aide-collie"), wait, modelArgs(kind, cfg.helpModel, deps.adapters, null, paneId));
   await promptAndConfirm(herdr, paneId, helpPrompt(root, cfg.allowedOrigins?.[0] ?? null), wait, { firstAfterLaunch: true });
   console.log(`[help] agent ready in ${paneId}`);
   return { paneId, started: true };

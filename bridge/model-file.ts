@@ -4,6 +4,8 @@
 // Written BESIDE a card's worktree — in the folder holding all of that repo's worktrees — never
 // inside a checkout: nothing lands in git. So it reaches card launches only; « Nouvel agent » and the
 // orchestrator start in the main checkout, whose parent holds the operator's other repos.
+// herdr 0.9 only: under herdr-core OpenCode opens in `mini`, which takes the model as a flag (modelArgs),
+// and the file is taken away.
 // A file there the board did not write (no MARK) is the operator's: never overwritten, never removed.
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,16 +13,10 @@ import { dirname, join, resolve } from "node:path";
 
 import type { AgentAdapter } from "./adapters.ts";
 import { parseWorktreeList, runGit, type GitRunner } from "./git.ts";
-import { isModel, isVariant, type RepoModel } from "./templates.ts";
+import { ownerOf } from "./mux/composite.ts";
+import { modelSpec, type RepoModel } from "./templates.ts";
 
 export const MODEL_FILE_MARK = "Herdwise: this repo's default model (repo settings). Removed when set back to None.";
-
-/** `provider/model#variant`, or null when there is no model to name. Pure. */
-export function modelSpec(m: RepoModel | null | undefined): string | null {
-  if (!m || !isModel(m.model)) return null;
-  const base = m.provider && isModel(m.provider) ? `${m.provider}/${m.model}` : m.model;
-  return isVariant(m.effort) ? `${base}#${m.effort}` : base;
-}
 
 /** The folder the file goes in for a launch in `checkout`, or null: not a worktree beside others. Pure. */
 export function modelFileDir(checkout: string, repoPath: string): string | null {
@@ -59,11 +55,11 @@ export async function worktreeDirs(repoPath: string, git: GitRunner = runGit): P
   return [...new Set(parseWorktreeList(r.stdout).map((w) => modelFileDir(w.path, repoPath)).filter((d): d is string => d !== null))];
 }
 
-/** At a card's launch: the file follows the setting before the agent starts. Never fails the launch. */
-export function syncAtLaunch(adapter: AgentAdapter | undefined, checkout: string | null | undefined, repoPath: string | null | undefined, m: RepoModel | null): void {
+/** At a card's launch in `paneId`: the file follows the setting before the agent starts — gone under hc. Never fails the launch. */
+export function syncAtLaunch(adapter: AgentAdapter | undefined, checkout: string | null | undefined, repoPath: string | null | undefined, m: RepoModel | null, paneId: string): void {
   if (!adapter?.modelFile || !checkout || !repoPath) return;
   try {
-    syncModelFile(adapter, modelFileDir(checkout, repoPath), m);
+    syncModelFile(adapter, modelFileDir(checkout, repoPath), ownerOf(paneId) === "hc" ? null : m);
   } catch (err) {
     console.warn(`[model-file] ${checkout}: ${(err as Error).message}`);
   }
