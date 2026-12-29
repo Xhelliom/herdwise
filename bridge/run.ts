@@ -23,7 +23,7 @@ import { promptAndConfirm, runningCards, startCard } from "./cards.ts";
 import { boardBranchPrefix, type Config } from "./config.ts";
 import { isAutoHandoffPending, type AgentTemplate, type BoardDb, type BoardEvent, type Card, type CardSession, type Run } from "./db.ts";
 import { GATE_TIMEOUT_MS, gateHolder, gatePrompt, gatesWaiting, parseGate, runGate, type GateResult } from "./gate.ts";
-import { baseOf, cardDiffSummary, integrationOf, mergeModesOf, resolveBase, revOf, worktreePathFor } from "./git.ts";
+import { baseOf, cardDiffSummary, integrationOf, mergeConflicts, mergeModesOf, resolveBase, revOf, worktreePathFor } from "./git.ts";
 import { runMergePlan } from "./merge-plan.ts";
 import type { Mux } from "./mux/mux.ts";
 import { askEvery, mergeCard, mergeWhenReady, notePrOutcome, prForCard, prStatusFor, resolveConflict, type MergeGate } from "./integrate.ts";
@@ -77,6 +77,8 @@ export interface RunPorts {
   refreshPr(card: Card): Promise<void>;
   /** `resolveConflict` against origin's base, to the card's own agent — `withLot`: against the lot's local branch (ADR 0041). */
   resolveConflict(card: Card, withLot?: true): Promise<Outcome>;
+  /** The files the card's PR (its lot's, for a `lot` run) or direct merge conflicts in; empty when it cannot be told. */
+  conflictFiles?(card: Card): Promise<string[]>;
   /** `fileAsDone`: close the session, file the card, ask for the wrapup. */
   fileAsDone(card: Card): void;
   /** What the lead reads: the worker's checkout and its base. Null when there is no checkout. */
@@ -137,6 +139,9 @@ export const LEAD_SILENT_MS = 30 * 60_000;
 
 /** A gate action in flight longer than its own timeout plus this is stuck (or queued behind one that is): the lot halts. */
 export const GATE_STUCK_MS = GATE_TIMEOUT_MS + 5 * 60_000;
+
+/** Conflicts handed to the agent in a row, no PR or merge through in between, before the card halts (ADR 0089). */
+export const MAX_CONFLICTS = 3;
 
 /** The worker's pane is there, its agent is not (hc keeps a terminal across a reboot): no one reads a send-back. */
 export const AGENT_GONE_REASON = "its agent is gone from its pane (Herdwise, Herdr or the machine stopped) — the lead's send-back has no one to read it; relaunch the card";
@@ -635,9 +640,7 @@ export class RunCoordinator {
         if (r.ok) return void this.db.recordEvent(card.id, "card.lot_merged", { runId, lot: this.db.getRun(runId)?.lotBranch });
         if (r.error.kind === "busy") return;
         if (r.error.kind !== "conflict") return this.halt(run, card.id, `lot merge: ${r.error.message}`);
-        const settled = await this.ports.resolveConflict(card, true);
-        if (!settled.ok) this.halt(run, card.id, `conflict not handed over: ${settled.error.message}`);
-        return;
+        return this.handConflict(run, card, r.error.message, true);
       }
       case "pr": {
         if (await this.moved(run, card)) return;
@@ -653,9 +656,7 @@ export class RunCoordinator {
         const r = await this.ports.openPr(card, this.mergeGate(run, card));
         if (r.ok) return this.landed(run, card, session);
         if (r.error.kind !== "conflict") return this.halt(run, card.id, `PR: ${r.error.message}`);
-        const settled = await this.ports.resolveConflict(card);
-        if (!settled.ok) this.halt(run, card.id, `conflict not handed over: ${settled.error.message}`);
-        return;
+        return this.handConflict(run, card, r.error.message);
       }
       case "predecessor":
         return this.awaitPredecessor(run, card);
@@ -723,8 +724,43 @@ export class RunCoordinator {
     if (r.ok) return this.ports.fileAsDone(this.db.getCard(card.id)!);
     if (r.error.kind === "busy") return;
     if (r.error.kind !== "conflict") return this.halt(run, card.id, `merge direct: ${r.error.message}`);
-    const settled = await this.ports.resolveConflict(card);
+    return this.handConflict(run, card, r.error.message);
+  }
+
+  /**
+   * Every conflict goes to the card's agent through here. The fourth in a row — no PR or merge went through
+   * in between — halts instead (ADR 0089): an agent that settles it each time and a board that finds it
+   * again would go on all night.
+   */
+  private async handConflict(run: Run, card: Card, message: string, withLot?: true): Promise<void> {
+    if (this.conflictsInARow(run, card.id) >= MAX_CONFLICTS) {
+      // Against its lot, the fold's own message names the files.
+      const files = withLot ? [] : ((await this.ports.conflictFiles?.(card).catch(() => [])) ?? []);
+      // `conflicts in a row`: what resume.ts reads as the operator's decision.
+      return this.halt(run, card.id, `${MAX_CONFLICTS} conflicts in a row handed to the agent, yet no PR or merge went through — ${files.length ? `still conflicting in ${files.join(", ")}` : message}`);
+    }
+    const settled = await this.ports.resolveConflict(card, withLot);
     if (!settled.ok) this.halt(run, card.id, `conflict not handed over: ${settled.error.message}`);
+  }
+
+  /**
+   * Conflicts handed over on this run since the last PR or merge that went through, or the last resume.
+   * By type, not a window. A PR GitHub then finds conflicting did not go through; nor does a fold into the
+   * lot count as one — the loop this bounds folded fine at each turn.
+   */
+  private conflictsInARow(run: Run, cardId: string): number {
+    const events = this.db.listEventsOf(cardId, ["card.resolve_requested", "card.pr_opened", "card.pr_updated", "card.pr_merged", "card.merged", "run.merge", "run.decision", "run.resumed"]);
+    let count = 0;
+    let through = false;
+    for (const e of events.slice(events.findIndex((e) => isRun(e, run.id)))) {
+      if (e.type === "card.resolve_requested") {
+        count = through ? 1 : count + 1;
+        through = false;
+      } else if (e.type === "run.resumed") count = 0;
+      else if (e.type === "run.merge") through &&= !(e.payload as { conflict?: boolean }).conflict;
+      else if (e.type !== "run.decision") through = true;
+    }
+    return through ? 0 : count;
   }
 
   /**
@@ -777,11 +813,7 @@ export class RunCoordinator {
       this.db.recordRunEvent(card.id, "run.decision", { runId: run.id, decision: "prompt", prompt, ci: p.ci.name, reason: `the check ${p.ci.name} failed on GitHub` });
       return;
     }
-    if (p.conflict) {
-      const settled = await this.ports.resolveConflict(card);
-      if (!settled.ok) this.halt(run, card.id, `conflict not handed over: ${settled.error.message}`);
-      return;
-    }
+    if (p.conflict) return this.handConflict(run, card, p.reason ?? "the PR has a conflict");
     this.halt(run, card.id, `PR not merged: ${p.reason ?? "no reason given"}`);
   }
 
@@ -977,7 +1009,7 @@ export function runHook(
         run = db.getRun(run.id) ?? run;
       }
       if (card.baseRef !== run.lotBranch) db.patchCard(card.id, { baseRef: run.lotBranch }, "folded into the lot");
-      const r = await foldIntoLot(card.repoPath!, run.lotBranch!, card.branch!, card);
+      const r = await foldIntoLot(card.repoPath!, run.lotBranch!, card.branch!, card, run.lotBase);
       return r.ok ? { ok: true } : { ok: false, error: { kind: r.kind, message: r.error } };
     },
     openPr: async (card, gate) => {
@@ -1012,6 +1044,13 @@ export function runHook(
       if (card.repoPath && direct(card.repoPath)) return resolveConflict(db, herdr, card, "merge");
       if (run?.integration !== "lot" || !run.lotBranch) return resolveConflict(db, herdr, card, "pr");
       return withLot ? resolveConflict(db, herdr, { ...card, baseRef: run.lotBranch }, "merge") : resolveConflict(db, herdr, { ...card, baseRef: run.lotBase }, "pr");
+    },
+    conflictFiles: async (card) => {
+      const view = direct(card.repoPath!) ? card : prView(card);
+      const base = await baseOf(view);
+      if (!base || !view.branch) return [];
+      const r = await mergeConflicts(card.repoPath!, direct(card.repoPath!) ? base : `origin/${base}`, view.branch);
+      return r.ok ? r.files : [];
     },
     fileAsDone: (card) => fileAsDone(db, herdr, card),
     brief: async (card) => {

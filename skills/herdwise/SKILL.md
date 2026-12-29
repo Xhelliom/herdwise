@@ -942,7 +942,7 @@ code.
   once, no round spent). That last one is the user's to fix: tell them the reason and what to do,
   and resume only once they say it is dealt with. Fix the cause first if it is yours to fix, then send the same POST with your
   `x-herdwise-pane`. At most **3** such resumes per lot; past it, or for a decision halt (the lead's
-  rounds ran out, finished with no commit, a verdict), or another pair's lot, it is `403` — tell the user.
+  rounds ran out, `3 conflicts in a row …`, finished with no commit, a verdict), or another pair's lot, it is `403` — tell the user.
   A card halts after **`maxRounds`** send-backs by the lead with no finish (the repo's « Rounds before
   calling me », 1–15, default 5): read it in `maxRounds` of `GET /api/orchestrator/autonomy?repo=`.
   It is the user's — the write refuses your pane header. When cards keep hitting it just short of the

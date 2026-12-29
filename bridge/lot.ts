@@ -67,12 +67,17 @@ export const LOT_CARD_TRAILER = "Lot-Card";
  * Sans lien de parenté avec la carte, la base de la fusion est retrouvée par la ligne `Lot-Card:` des
  * commits du lot que la carte n'a pas : le plus récent qu'elle contient (une carte forkée d'une autre
  * déjà posée, ou la même carte reposée après de nouveaux commits) sert de base — sinon le fork.
+ *
+ * Exception (ADR 0089) : la carte apporte des commits de la vraie base du lot (`lotBase`, sur origin) que
+ * le lot n'a pas — elle a réglé le conflit de sa PR. Le commit de la base devient second parent, même si
+ * la carte est déjà posée ou l'arbre identique : sans cette parenté, la PR reste en conflit pour toujours.
  */
 export async function foldIntoLot(
   repoPath: string,
   lot: string,
   branch: string,
   card: Pick<Card, "title" | "spec" | "category"> = { title: branch, spec: null, category: null },
+  lotBase: string | null = null,
   git: GitRunner = runGit,
 ): Promise<FoldResult> {
   const fail = (kind: "busy" | "other", r: { stderr: string; stdout: string }): FoldResult => ({ ok: false, kind, error: (r.stderr || r.stdout).trim().split("\n")[0] ?? "git failed" });
@@ -85,11 +90,26 @@ export async function foldIntoLot(
   // Un lot d'avant l'ADR 0075 (merge --no-ff) : la carte y est déjà si elle en est un ancêtre.
   if (await isAncestor(repoPath, cardSha, lotSha, git)) return { ok: true, merged: false };
 
+  const lotTree = await git(["rev-parse", `${lotSha}^{tree}`], repoPath);
+  if (!lotTree.ok) return fail("other", lotTree);
+  const shared = lotBase ? await git(["merge-base", "--", cardSha, `refs/remotes/origin/${lotBase}`], repoPath) : null;
+  const brought = shared?.ok && !(await isAncestor(repoPath, shared.stdout.trim(), lotSha, git)) ? shared.stdout.trim() : null;
+  const lay = async (treeSha: string): Promise<FoldResult> => {
+    if (!brought && treeSha === lotTree.stdout.trim()) return { ok: true, merged: false };
+    const { subject, body } = humanMessage(card);
+    const message = [subject, ...(body ? ["", body] : []), "", `${LOT_CARD_TRAILER}: ${cardSha}`].join("\n");
+    const commit = await git(["commit-tree", treeSha, "-p", lotSha, ...(brought ? ["-p", brought] : []), "-m", message], repoPath);
+    if (!commit.ok) return fail("other", commit);
+    // Gardé par l'ancien sha : si le lot a bougé entre-temps, rien n'est écrit et on redemande.
+    const moved = await git(["update-ref", `refs/heads/${lot}`, commit.stdout.trim(), lotSha], repoPath);
+    return moved.ok ? { ok: true, merged: true } : fail("busy", moved);
+  };
+
   const log = await git(["log", `--format=%(trailers:key=${LOT_CARD_TRAILER},valueonly,separator=%x20)`, lotSha, "--not", cardSha], repoPath);
   if (!log.ok) return fail("other", log);
   let base: string | null = null;
   for (const posed of log.stdout.split(/\s+/).filter((s) => /^[0-9a-f]{7,64}$/.test(s))) {
-    if (await isAncestor(repoPath, cardSha, posed, git)) return { ok: true, merged: false };
+    if (await isAncestor(repoPath, cardSha, posed, git)) return lay(lotTree.stdout.trim());
     if (!base && (await isAncestor(repoPath, posed, cardSha, git))) base = posed;
   }
 
@@ -97,17 +117,7 @@ export async function foldIntoLot(
   const files = parseMergeTree(tree.ok, tree.stdout);
   if (!files) return fail("other", tree);
   if (files.length) return { ok: false, kind: "conflict", files, error: `${branch} conflicts with ${lot} in ${files.join(", ")}` };
-  const treeSha = tree.stdout.trim().split("\n")[0]!;
-  const lotTree = await git(["rev-parse", `${lotSha}^{tree}`], repoPath);
-  if (lotTree.ok && lotTree.stdout.trim() === treeSha) return { ok: true, merged: false };
-
-  const { subject, body } = humanMessage(card);
-  const message = [subject, ...(body ? ["", body] : []), "", `${LOT_CARD_TRAILER}: ${cardSha}`].join("\n");
-  const commit = await git(["commit-tree", treeSha, "-p", lotSha, "-m", message], repoPath);
-  if (!commit.ok) return fail("other", commit);
-  // Gardé par l'ancien sha : si le lot a bougé entre-temps, rien n'est écrit et on redemande.
-  const moved = await git(["update-ref", `refs/heads/${lot}`, commit.stdout.trim(), lotSha], repoPath);
-  return moved.ok ? { ok: true, merged: true } : fail("busy", moved);
+  return lay(tree.stdout.trim().split("\n")[0]!);
 }
 
 /**

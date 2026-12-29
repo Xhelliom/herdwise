@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { gitFreeEnv } from "../scripts/test-env.ts";
 
 import { BoardDb, doneOutsideLot } from "./db.ts";
-import { baseOf } from "./git.ts";
+import { baseOf, isAncestor, mergeConflicts } from "./git.ts";
 import { ensureLotBranch, foldIntoLot, landedBase, lotBranchOf, lotPrCard, lotView, prepareLot } from "./lot.ts";
 
 const sh = (cwd: string, ...args: string[]) => {
@@ -121,6 +121,64 @@ describe("a lot's branch (ADR 0041)", () => {
   it("the lot branch is created from the base, and refused when the base is unknown", async () => {
     const dir = repo();
     expect(await ensureLotBranch(dir, "board/lot-y", "nope")).toMatchObject({ ok: false });
+  });
+});
+
+describe("a card that settled the lot's conflict with its base (ADR 0089)", () => {
+  const lot = "board/lot-x";
+  /** Two cards in the lot, origin/main moved on c2's line, and c2's agent merged it in and settled. */
+  const settled = async () => {
+    const dir = repo();
+    const origin = `${dir}-origin.git`;
+    sh(dir, "init", "-q", "--bare", origin);
+    sh(dir, "remote", "add", "origin", origin);
+    sh(dir, "push", "-q", "origin", "main");
+    await ensureLotBranch(dir, lot, "main");
+    card(dir, "board/c1", lot, "one.txt");
+    await foldIntoLot(dir, lot, "board/c1", undefined, "main");
+    const wt = card(dir, "board/c2", lot, "base.txt", "from the card");
+    await foldIntoLot(dir, lot, "board/c2", undefined, "main");
+    expect(parents(dir)).toHaveLength(1); // nothing of the base brought: one parent
+    writeFileSync(join(dir, "base.txt"), "from main\n");
+    sh(dir, "commit", "-qam", "main moves"), sh(dir, "push", "-q", "origin", "main");
+    expect(await mergeConflicts(dir, "origin/main", lot)).toEqual({ ok: true, files: ["base.txt"] });
+    Bun.spawnSync(["git", "merge", "origin/main"], { cwd: wt, env: gitFreeEnv }); // conflicts
+    writeFileSync(join(wt, "base.txt"), "both\n");
+    sh(wt, "commit", "-qam", "settled");
+    return { dir, wt };
+  };
+  const parents = (dir: string) => sh(dir, "log", "-1", "--format=%P", lot).split(" ");
+  const landsClean = async (dir: string) => {
+    expect(parents(dir)[1]).toBe(sh(dir, "rev-parse", "origin/main")); // the base's commit, never the card's
+    expect(await isAncestor(dir, "origin/main", lot)).toBe(true);
+    expect(await mergeConflicts(dir, "origin/main", lot)).toEqual({ ok: true, files: [] });
+    expect(sh(dir, "show", `${lot}:base.txt`)).toBe("both");
+    expect(sh(dir, "show", `${lot}:one.txt`)).toBe("one.txt"); // the other card's work
+    const before = sh(dir, "rev-parse", lot);
+    expect(await foldIntoLot(dir, lot, "board/c2", undefined, "main")).toEqual({ ok: true, merged: false });
+    expect(sh(dir, "rev-parse", lot)).toBe(before);
+  };
+
+  it("folds with the base as second parent: the lot merges clean", async () => {
+    const { dir } = await settled();
+    expect(await foldIntoLot(dir, lot, "board/c2", undefined, "main")).toEqual({ ok: true, merged: true });
+    await landsClean(dir);
+  });
+
+  it("a card already laid without the base's parentage is given it", async () => {
+    const { dir } = await settled();
+    await foldIntoLot(dir, lot, "board/c2"); // what the board did before: one parent
+    expect(await mergeConflicts(dir, "origin/main", lot)).toEqual({ ok: true, files: ["base.txt"] });
+    expect(await foldIntoLot(dir, lot, "board/c2", undefined, "main")).toEqual({ ok: true, merged: true });
+    await landsClean(dir);
+  });
+
+  it("so is a card whose new commits leave the lot's tree identical", async () => {
+    const { dir, wt } = await settled();
+    await foldIntoLot(dir, lot, "board/c2");
+    sh(wt, "commit", "-q", "--allow-empty", "-m", "nothing new");
+    expect(await foldIntoLot(dir, lot, "board/c2", undefined, "main")).toEqual({ ok: true, merged: true });
+    await landsClean(dir);
   });
 });
 
