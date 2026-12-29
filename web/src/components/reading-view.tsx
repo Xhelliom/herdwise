@@ -178,7 +178,8 @@ export function ReadingView({
         held.current = next;
         setEntries(next);
         setQueued(res.queued);
-        setNote(next.length === 0 ? unavailableCopy("empty") : null);
+        // OpenCode's empty page is a conversation not started yet (bridge/opencode-transcript.ts).
+        setNote(next.length === 0 ? (agent === "opencode" ? t("pane.reading.new") : unavailableCopy("empty")) : null);
       };
     } catch (e) {
       // Keep whatever is on screen — a poll that failed is not a conversation that vanished.
@@ -191,7 +192,7 @@ export function ReadingView({
     } finally {
       busy.current = false;
     }
-  }, [paneId, session, onUnavailable, t]);
+  }, [paneId, session, agent, onUnavailable, t]);
   const pull = useCallback(async () => (await load())?.(), [load]);
 
   // One pull per poll tick, fetched before the tick revalidates and shown in its commit. A revalidation

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { Database } from "bun:sqlite";
 
 import {
+  messageRows,
   OPENCODE_LIVE_MS,
   openOpenCodeStore,
   resolveOpenCodeSession,
@@ -376,6 +377,15 @@ describe("pageOpenCodeHistory", () => {
     expect(older.hasMore).toBe(true);
   });
 
+  it("serves an empty page for a live pane with no session yet", async () => {
+    const page = await pageOpenCodeHistory(db(), { cwd: "/elsewhere", limit: 10, now, startedAt: NOW });
+    expect(page).toMatchObject({ entries: [], total: 0 });
+  });
+
+  it("stays unavailable when sessions exist but none can be told apart", async () => {
+    expect(await pageOpenCodeHistory(db(), { cwd: "/repo", limit: 10, now, startedAt: null })).toBeNull();
+  });
+
   it("honours a reported session id directly", async () => {
     const path = db();
     const page = (await pageOpenCodeHistory(path, {
@@ -396,9 +406,69 @@ describe("pageOpenCodeHistory", () => {
       { s1: [msg("u1", "user", 1, userData("hi"))] },
     );
     expect(await pageOpenCodeHistory(ambiguous, { cwd: "/repo", limit: 10, now, startedAt: 0 })).toBeNull();
-    expect(await pageOpenCodeHistory(db(), { cwd: "/elsewhere", limit: 10, now, startedAt: 0 })).toBeNull();
     expect(
       await pageOpenCodeHistory("/nonexistent/opencode.db", { cwd: "/repo", limit: 10, now, startedAt: 0 }),
     ).toBeNull();
+  });
+});
+
+describe("2.x stores with and without session_part", () => {
+  const blocks = [
+    { type: "reasoning", text: "thinking it over" },
+    textBlock("new answer"),
+    toolBlock("read", { path: "a.ts" }, "const x = 1;"),
+  ];
+
+  /** One old (inline) turn then one 2.6.7 turn (`content: []` + parts), and the closing `idle` row. */
+  function mixed(): string {
+    const path = fixture([{ id: "s", directory: "/repo", updatedAgoMs: 0 }], {
+      s: [
+        msg("u1", "user", 1, userData("old question")),
+        msg("a1", "assistant", 2, assistantData([textBlock("old answer")])),
+        msg("u2", "user", 3, userData("new question")),
+        msg("a2", "assistant", 4, assistantData([])),
+        msg("i", "idle", 5, JSON.stringify({ outcome: "succeeded" })),
+      ],
+    });
+    const db = new Database(path);
+    db.exec(
+      `CREATE TABLE session_part (message_id TEXT NOT NULL, session_id TEXT NOT NULL,
+        ordinal INTEGER NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL,
+        PRIMARY KEY (message_id, ordinal))`,
+    );
+    const add = db.prepare(`INSERT INTO session_part VALUES ('a2', 's', ?, ?, ?)`);
+    // Inserted backwards: only `ordinal` gives the order.
+    for (let i = blocks.length - 1; i >= 0; i--) add.run(i, blocks[i]!.type, JSON.stringify(blocks[i]));
+    db.close();
+    return path;
+  }
+
+  const read = async (path: string) =>
+    (await pageOpenCodeHistory(path, { sessionId: "s", cwd: "/repo", limit: 50 }))!.entries;
+
+  it("reads a conversation mixing both shapes in full, in order", async () => {
+    const entries = await read(mixed());
+    expect(entries.map((e) => e.uuid)).toEqual(["u1", "a1", "u2", "a2"]);
+    expect(entries[1]!.parts).toEqual([{ kind: "text", text: "old answer" }]);
+    expect(entries[3]!.parts).toEqual([
+      { kind: "thinking", text: "thinking it over" },
+      { kind: "text", text: "new answer" },
+      { kind: "tool", name: "read", summary: "a.ts", result: { text: "const x = 1;" } },
+    ]);
+  });
+
+  it("feeds the parts to the screen match and keeps the gauge's tokens", async () => {
+    const path = mixed();
+    const store = openOpenCodeStore(path)!;
+    const [last] = messageRows(store, "s", { tail: 1, assistant: true });
+    store.db.close();
+    expect(JSON.parse(last!.data)).toMatchObject({ content: blocks, tokens: { input: 10 } });
+  });
+
+  it("reads a store without the table as before", async () => {
+    const path = fixture([{ id: "s", directory: "/repo", updatedAgoMs: 0 }], {
+      s: [msg("a1", "assistant", 1, assistantData([textBlock("inline")]))],
+    });
+    expect((await read(path))[0]!.parts).toEqual([{ kind: "text", text: "inline" }]);
   });
 });

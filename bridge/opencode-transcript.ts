@@ -9,7 +9,7 @@
 // directly into the same `TranscriptEntry[]` shape, so the phone renders one
 // conversation either way.
 //
-// SHAPE OF THE SOURCE (2.x, verified 2026-09-22 and 2026-11-02 on opencode v2.0.12):
+// SHAPE OF THE SOURCE (2.x, verified on opencode v2.0.12 — 2026-09-22 and 11-02 — and 2.6.7 — 12-29):
 //   session_v2:    id, directory, time_created, time_updated (ms epoch), model (JSON)
 //   session_message: id, session_id, type ('user'|'assistant'), seq, time_created,
 //     data (JSON):
@@ -18,8 +18,10 @@
 //       finish, tokens}. A `tool` block carries its call AND its result together:
 //       state: {status, input, content: [{type:'text', text}]}, so unlike the Claude
 //       log there is nothing to fold across rows.
-// A `reasoning` block's `text` is empty in practice (encrypted payload kept server-
-// side), exactly like Claude's empty `thinking` blocks — skipped unless non-blank.
+//   2.6.7 writes `content: []` and puts the same blocks in `session_part` rows; opencode-store.ts
+//   puts them back, so this file only ever sees the shape above. `idle` rows are skipped.
+// A `reasoning` block's `text` is empty when the provider keeps it encrypted (like Claude's empty
+// `thinking` blocks) and filled when it does not — shown as thinking unless blank.
 //
 // 1.x stores (session/message/part) are rebuilt into this same shape by opencode-store.ts,
 // which also owns the pane → session link (reported id, then directory with the start and
@@ -32,6 +34,7 @@ import { IMAGE_TYPES } from "./gallery.ts";
 import {
   messageRows,
   openOpenCodeStore,
+  paneCandidates,
   resolveOpenCodeSession,
   toolResultText,
   type MessageRow,
@@ -124,7 +127,7 @@ export function parseOpenCodeMessages(rows: MessageRow[]): TranscriptEntry[] {
         if (block.text.trim() !== "")
           parts.push({ kind: "text", ...clamp(stripAnsi(block.text), MAX_TEXT_CHARS) });
       } else if (block.type === "reasoning" && typeof block.text === "string") {
-        // Empty in practice (encrypted payload stays server-side) — kept for the day it isn't.
+        // Blank when the provider keeps it server-side.
         if (block.text.trim() !== "")
           parts.push({ kind: "thinking", ...clamp(stripAnsi(block.text), MAX_TEXT_CHARS) });
       } else if (block.type === "tool") {
@@ -160,7 +163,10 @@ export function parseOpenCodeMessages(rows: MessageRow[]): TranscriptEntry[] {
 /**
  * Page an opencode pane's conversation — the opencode half of the history route. The session is
  * opencode-store.ts's pane → session link (a reported id first, then the directory with the start
- * and mirror rules). Null when there is no safe answer or no renderable turn yet.
+ * and mirror rules). Null when there is no safe answer; an empty page when the pane's agent is
+ * running and has no conversation yet.
+ * shortcut: a session resumed from before the process started, with no reported id, also reads as
+ * new — install the opencode integration (it reports the id) if that bites.
  * `queued` is always empty — OpenCode has no pending-input state this reader knows.
  */
 export async function pageOpenCodeHistory(
@@ -177,9 +183,10 @@ export async function pageOpenCodeHistory(
   if (!store) return null;
   try {
     const sessionId = await resolveOpenCodeSession(store, opts);
-    if (!sessionId) return null;
-    const entries = parseOpenCodeMessages(messageRows(store, sessionId));
-    if (entries.length === 0) return null;
+    const startedAt = opts.startedAt ?? null;
+    const unstarted = !sessionId && startedAt !== null && !!opts.cwd && paneCandidates(store, opts.cwd, startedAt).length === 0;
+    if (!sessionId && !unstarted) return null;
+    const entries = sessionId ? parseOpenCodeMessages(messageRows(store, sessionId)) : [];
     const { window, hasMore } = pageEntries(entries, {
       limit: opts.limit,
       ...(opts.after !== undefined ? { after: opts.after } : {}),

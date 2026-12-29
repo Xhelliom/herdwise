@@ -4,7 +4,10 @@
 //
 // TWO SCHEMAS (both verified on real databases, 2026-11-02):
 //   - 2.x (opencode v2.0.12, `opencode.db`): `session_v2` + `session_message` (one row per turn,
-//     `type` user|assistant, ordered by `seq`, `data.content` holds the blocks).
+//     `type` user|assistant, ordered by `seq`, `data.content` holds the blocks). Since 2.6.7 an
+//     assistant row has `content: []` and its blocks are rows of `session_part` (`message_id`,
+//     `ordinal`, `data` = the same block shape). One database MIXES both (older turns are not
+//     migrated), and a 2.0.12 one has no `session_part` table.
 //   - 1.x (opencode 1.15.10, `opencode-stable.db` — the file is named after the release channel):
 //     drizzle's `session` + `message` (`data.role`, `data.tokens`) + `part` (one row per block:
 //     text | reasoning | tool | step-start | step-finish | patch …, ordered by id).
@@ -50,6 +53,8 @@ export interface MessageRow {
 export interface OpenCodeStore {
   db: InstanceType<typeof Database>;
   version: 1 | 2;
+  /** 2.6.7+: a 2.x store whose assistant blocks may sit in `session_part`. */
+  parted?: boolean;
 }
 
 /**
@@ -85,7 +90,7 @@ export function openOpenCodeStore(path: string): OpenCodeStore | null {
     db = new Database(file, { readonly: true });
     const has = (t: string) =>
       db!.query(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(t) !== null;
-    if (has("session_v2")) return { db, version: 2 };
+    if (has("session_v2")) return { db, version: 2, parted: has("session_part") };
     if (has("session") && has("message") && has("part")) return { db, version: 1 };
     db.close();
     return null;
@@ -134,7 +139,7 @@ export function messageRows(
 ): MessageRow[] {
   const limit = opts.tail ?? -1; // sqlite: a negative LIMIT is no limit
   if (s.version === 2) {
-    return s.db
+    const rows = s.db
       .query<MessageRow, [string, number]>(
         `SELECT id, type, time_created, data FROM session_message
          WHERE session_id = ? ${opts.assistant ? "AND type = 'assistant'" : ""}
@@ -142,6 +147,9 @@ export function messageRows(
       )
       .all(sessionId, limit)
       .reverse();
+    if (!s.parted) return rows;
+    const parts = partsByMessage(s, "session_part", "ordinal", sessionId, tailIds(rows, opts.tail));
+    return rows.map((r) => withParts(r, parts.get(r.id)));
   }
   const messages = s.db
     .query<{ id: string; time_created: number; data: string }, [string, number]>(
@@ -152,16 +160,31 @@ export function messageRows(
     .all(sessionId, limit)
     .reverse();
   if (messages.length === 0) return [];
+  const parts = partsByMessage(s, "part", "id", sessionId, tailIds(messages, opts.tail));
+  return messages.map((m) => v1Row(m, parts.get(m.id) ?? []));
+}
+
+/** The ids to narrow a parts read to — a whole-session read takes every part instead. */
+const tailIds = (rows: { id: string }[], tail?: number) =>
+  tail === undefined ? null : rows.map((r) => r.id);
+
+/** A session's parsed parts, grouped by message, each list in `order`. */
+function partsByMessage(
+  s: OpenCodeStore,
+  table: "part" | "session_part",
+  order: "id" | "ordinal",
+  sessionId: string,
+  ids: string[] | null,
+): Map<string, unknown[]> {
   const parts = new Map<string, unknown[]>();
-  const ids = messages.map((m) => m.id);
-  const partRows = s.db
+  const rows = s.db
     .query<{ message_id: string; data: string }, string[]>(
-      `SELECT message_id, data FROM part WHERE session_id = ?
-       ${opts.tail !== undefined ? `AND message_id IN (${ids.map(() => "?").join(",")})` : ""}
-       ORDER BY message_id, id`,
+      `SELECT message_id, data FROM ${table} WHERE session_id = ?
+       ${ids ? `AND message_id IN (${ids.map(() => "?").join(",")})` : ""}
+       ORDER BY message_id, ${order}`,
     )
-    .all(sessionId, ...(opts.tail !== undefined ? ids : []));
-  for (const p of partRows) {
+    .all(sessionId, ...(ids ?? []));
+  for (const p of rows) {
     try {
       const list = parts.get(p.message_id) ?? [];
       list.push(JSON.parse(p.data));
@@ -170,7 +193,17 @@ export function messageRows(
       // corrupt part — the rest of the turn still reads
     }
   }
-  return messages.map((m) => v1Row(m, parts.get(m.id) ?? []));
+  return parts;
+}
+
+/** A 2.x row with its `session_part` blocks put back in `data.content`; untouched when it has none. */
+function withParts(row: MessageRow, content: unknown[] | undefined): MessageRow {
+  if (!content) return row;
+  try {
+    return { ...row, data: JSON.stringify({ ...(JSON.parse(row.data) as object), content }) };
+  } catch {
+    return { ...row, data: JSON.stringify({ content }) };
+  }
 }
 
 /** One 1.x message + its parts, as a 2.x `session_message` row. Pure — exported for the tests. */
@@ -233,6 +266,11 @@ export interface ResolveOpts {
   mirror?: string | null | (() => Promise<string | null>);
 }
 
+/** The sessions this pane's agent could have opened: its directory, not older than its process. */
+export function paneCandidates(s: OpenCodeStore, cwd: string, startedAt: number | null) {
+  return rootSessions(s, cwd).filter((c) => startedAt === null || c.time_created >= startedAt - START_SLACK_MS);
+}
+
 /** The session backing a pane, or null when there is no safe answer. See the header. */
 export async function resolveOpenCodeSession(
   s: OpenCodeStore,
@@ -241,9 +279,7 @@ export async function resolveOpenCodeSession(
   if (opts.sessionId && getSession(s, opts.sessionId)) return opts.sessionId;
   if (!opts.cwd) return null;
   const startedAt = opts.startedAt ?? null;
-  const candidates = rootSessions(s, opts.cwd).filter(
-    (c) => startedAt === null || c.time_created >= startedAt - START_SLACK_MS,
-  );
+  const candidates = paneCandidates(s, opts.cwd, startedAt);
   if (candidates.length === 0) return null;
   const at = (opts.now ?? Date.now)();
   const live = candidates.filter((c) => at - c.time_updated < OPENCODE_LIVE_MS).length;

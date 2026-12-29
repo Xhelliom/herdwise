@@ -1045,3 +1045,51 @@ On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et 
   - [ ] Les notes de relecture d’une carte précédente apparaissent citées, attribuées et bornées dans la consigne suivante
   - [ ] Un renvoi après démarrage raté n’utilise jamais une consigne venue d’une autre machine
   - [ ] Des tests couvrent les deux cas
+
+## Phase 77 — Mieux prendre en charge OpenCode
+
+Un agent OpenCode se lit et se pilote dans Herdwise aussi bien qu'un agent Claude, dès son lancement.
+
+### Lot — OpenCode : lisible dès l'ouverture (launched, 3 at a time)
+
+- **OpenCode : lancer les agents dans l'interface « mini » ?** — done
+
+  Question : les agents OpenCode lancés PAR Herdwise doivent-ils utiliser `opencode mini` ? Vu le 29/12 en 2.6.7 : pas de fenêtre centrée ni d'onglets, l'état (au travail, au repos) est bien suivi sous herdr-core, et `--model` y est accepté (l'interface complète le refuse, d'où l'`opencode.json` écrit par `bridge/model-file.ts`).
+  
+  À vérifier, dans un OpenCode isolé (`XDG_*` temporaires et port à part) : une demande d'autorisation et une question sont-elles vues comme « attend quelqu'un », et répond-on depuis Herdwise ? Reprise d'une conversation, consigne longue au lancement, commandes `/`, versions qui n'ont pas `mini`. Dire aussi comment Herdwise pourrait prévenir quand deux OpenCode de versions différentes sont installés : ils se disputent le même service d'arrière-plan, et l'un coupe l'autre.
+  
+  Livrable : une recommandation courte (oui, non, ou au choix dans les réglages), ce que ça simplifie, ce qu'on perd. Pas de code.
+
+  - [x] Chaque point est essayé en vrai ou marqué non vérifié
+  - [x] Une recommandation nette, avec le découpage si c'est oui
+- **OpenCode : un écran centré se voit dès l'ouverture** — done
+
+  Constat du 29/12 : l'accueil d'OpenCode est centré dans un terminal de 200 colonnes sur 120 lignes. La vue terminal s'ouvre en bas de l'écran, sur du vide ; il faut remonter, et défiler sur le côté sur un téléphone. En mode lecture, une session toute neuve dit seulement qu'aucun fichier de transcription n'existe.
+  
+  À faire :
+  - Vue terminal (`web/src/components/agent-chat.tsx`, `web/src/components/ansi-output.tsx`) : pour un écran plein cadre dont le contenu est entouré de vide, retirer à l'affichage les lignes vides du haut et du bas et la marge gauche commune, pour que le contenu utile soit visible à l'ouverture. Règle sur la forme de l'écran, pas sur les mots d'OpenCode. Ne rien changer pour Claude ni pour un shell ; ne jamais masquer un caractère visible. La saisie et l'envoi ne changent pas.
+  - Mode lecture (`web/src/components/reading-view.tsx`, textes dans `web/src/i18n/messages/pane.ts`) : pour un OpenCode vivant sans message, un état vide clair (« Nouvelle conversation, écris ton premier message ») avec la zone de saisie, au lieu de la phrase sur le fichier. Un agent dont l'historique est vraiment introuvable garde le message actuel.
+  
+  Pour essayer un vrai OpenCode, l'isoler : `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` dans un dossier temporaire, puis `opencode service set port <port libre>` dans ce même environnement. Ne jamais toucher au service partagé de la machine.
+
+  - [x] À l'ouverture d'un OpenCode neuf, sa zone de saisie est visible sans défiler, sur téléphone et sur ordinateur
+  - [x] Un OpenCode neuf en mode lecture invite à écrire le premier message
+  - [x] L'affichage de Claude et d'un shell est inchangé, tests à l'appui
+  - [x] Captures avant et après, publiées sur la carte
+- **OpenCode : le mode lecture montre de nouveau les réponses** — done
+
+  Bug mesuré le 29/12 sur OpenCode 2.6.7. Le mode lecture n'affiche que les questions : toutes les réponses manquent.
+  
+  Cause : `session_message.data.content` est maintenant `[]` pour un message `assistant`. Ses blocs sont dans une table `session_part` (`message_id`, `session_id`, `ordinal`, `type`, `call_id`, `time_created`, `time_updated`, `data`), à lire dans l'ordre de `ordinal`. `data` a la même forme qu'avant : `{type:"reasoning",text}`, `{type:"text",text}`, `{type:"tool",id,name,state:{status,input,content:[{type:"text",text}]}}`.
+  
+  Une même base MÉLANGE les deux : les messages écrits avant la mise à jour gardent leur contenu dans `data.content`, les nouveaux non. Une même conversation peut donc contenir les deux formes. Une base restée en 2.0.12 n'a pas la table.
+  
+  À corriger une seule fois dans `messageRows` (`bridge/opencode-store.ts`), pour que l'historique (`bridge/opencode-transcript.ts`), la jauge (`bridge/opencode-usage.ts`) et le choix de conversation d'après l'écran en profitent. Un raisonnement n'est plus vide sur certains fournisseurs : vérifier qu'il s'affiche comme celui de Claude. Des lignes `type:"idle"` existent aussi : elles restent ignorées. Les images d'un outil peuvent être rangées ailleurs (`blob`, `blob_ref`) : regarder, et le dire si ce n'est pas traité.
+  
+  ATTENTION : n'utilise jamais la vraie base ni le vrai service de la machine pour essayer. Deux versions d'OpenCode s'arrêtent l'une l'autre et couperaient une conversation en cours. Lance-le avec `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME` et `XDG_CACHE_HOME` dans un dossier temporaire, puis `opencode service set port <port libre>` dans ce même environnement. Mettre à jour les commentaires de forme (`opencode-store.ts`, `opencode-transcript.ts`, `adapters/agents.toml`).
+
+  - [x] Une conversation 2.6.7 montre questions, réponses, outils et leurs résultats, dans l'ordre
+  - [x] Une conversation qui mélange messages anciens et nouveaux est complète
+  - [x] Une base 2.0.12 sans la table et une base 1.x se lisent comme avant
+  - [x] La jauge de contexte reste juste
+  - [x] Des tests couvrent les trois formes de base
