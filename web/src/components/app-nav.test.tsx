@@ -1,8 +1,13 @@
-import { act, cleanup, render, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import { http, HttpResponse } from "msw";
+
 import { AppNav } from "./app-nav";
+import { UsageRings } from "./home-dashboard";
+import { runTick } from "@/lib/tick";
+import { server } from "@/test/setup";
 import { CONNECTION_LOST_MS, TROUBLE_MS } from "@/hooks/use-connection-lost";
 import { __resetConnectionHealth } from "@/lib/connection-health";
 import { fixtureAgents, fixtureSessions } from "@/test/handlers";
@@ -201,5 +206,73 @@ describe("AppNav — the herd tab is the kelpie, drawn like its neighbours", () 
     const { tabBar } = renderAt("/", baseData({ error: true }));
     act(() => vi.advanceTimersByTime(CONNECTION_LOST_MS));
     expect(kelpie(tabBar!)?.getAttribute("class")).toMatch(/opacity-40/);
+  });
+});
+
+describe("AppNav — the Claude quota above Settings", () => {
+  let calls = 0;
+  const reading = (limits: object[]) => [{ id: "claude", label: "Claude Code", checkedAt: Date.now(), limits }];
+  const week = { label: "Current week (all models)", percent: 15, resetsAt: "Aug 24" };
+  const session = (percent: number) => ({ label: "Current session", percent, resetsAt: null });
+  const serve = (limits: object[]) =>
+    server.use(http.get("*/api/board/usage", () => (calls++, HttpResponse.json({ usage: null, providers: reading(limits) }))));
+  beforeEach(() => {
+    calls = 0;
+    __resetConnectionHealth();
+  });
+  const row = (nav: HTMLElement) => within(nav).findByRole("button", { name: /used/ });
+
+  it("shows the week, just above Settings, the others in its tooltip and name, and leads home", async () => {
+    serve([session(53), week]);
+    const { sidebar, router, tabBar } = renderAt("/settings");
+    const quota = await row(sidebar);
+    expect(quota).toHaveTextContent("Claude Code15%");
+    expect(quota.nextElementSibling).toBe(within(sidebar).getByRole("button", { name: "Settings" }));
+    expect(quota).toHaveAccessibleName(/Current session|session: 53%/);
+    expect(quota.title).toContain("resets Aug 24");
+    expect(within(tabBar!).queryByRole("button", { name: /used/ })).toBeNull();
+    await userEvent.click(quota);
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("hands the place to another limit at 85% or more and higher, named", async () => {
+    serve([session(90), week]);
+    expect(await row(renderAt("/").sidebar)).toHaveTextContent("session90%");
+  });
+
+  it("shares one request with the home, and a refresh there updates the menu", async () => {
+    serve([week]);
+    const { sidebar } = renderAt("/");
+    render(<UsageRings />);
+    await row(sidebar);
+    expect(calls).toBe(1);
+    serve([{ ...week, percent: 42 }]);
+    await userEvent.click(screen.getByRole("button", { name: "Refresh the quota" }));
+    await within(sidebar).findByText("42%");
+  });
+
+  it("still rereads on the tick after the home is gone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    serve([week]);
+    const { sidebar } = renderAt("/");
+    const home = render(<UsageRings />);
+    await row(sidebar);
+    home.unmount();
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    await runTick(() => {}, () => true);
+    await waitFor(() => expect(calls).toBe(2));
+    vi.useRealTimers();
+  });
+
+  it("rereads on the tick only past 15 minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    serve([week]);
+    await row(renderAt("/").sidebar);
+    await runTick(() => {}, () => true);
+    expect(calls).toBe(1);
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    await runTick(() => {}, () => true);
+    await waitFor(() => expect(calls).toBe(2));
+    vi.useRealTimers();
   });
 });
