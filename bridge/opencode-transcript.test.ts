@@ -377,6 +377,15 @@ describe("pageOpenCodeHistory", () => {
     expect(older.hasMore).toBe(true);
   });
 
+  it("serves an empty page for a live pane with no session yet", async () => {
+    const page = await pageOpenCodeHistory(db(), { cwd: "/elsewhere", limit: 10, now, startedAt: NOW });
+    expect(page).toMatchObject({ entries: [], total: 0 });
+  });
+
+  it("stays unavailable when sessions exist but none can be told apart", async () => {
+    expect(await pageOpenCodeHistory(db(), { cwd: "/repo", limit: 10, now, startedAt: null })).toBeNull();
+  });
+
   it("honours a reported session id directly", async () => {
     const path = db();
     const page = (await pageOpenCodeHistory(path, {
@@ -397,7 +406,6 @@ describe("pageOpenCodeHistory", () => {
       { s1: [msg("u1", "user", 1, userData("hi"))] },
     );
     expect(await pageOpenCodeHistory(ambiguous, { cwd: "/repo", limit: 10, now, startedAt: 0 })).toBeNull();
-    expect(await pageOpenCodeHistory(db(), { cwd: "/elsewhere", limit: 10, now, startedAt: 0 })).toBeNull();
     expect(
       await pageOpenCodeHistory("/nonexistent/opencode.db", { cwd: "/repo", limit: 10, now, startedAt: 0 }),
     ).toBeNull();

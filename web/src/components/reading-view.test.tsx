@@ -176,6 +176,16 @@ describe("ReadingView", () => {
     expect(await screen.findByText(/No transcript file was found/i)).toBeInTheDocument();
   });
 
+  it("invites a first message on an OpenCode that has none yet", async () => {
+    server.use(
+      http.get(/\/api\/pane\/[^/]+\/history/, () =>
+        HttpResponse.json({ paneId: "w1:p1", available: true, entries: [], hasMore: false, total: 0, fileTruncated: false, queued: [] }),
+      ),
+    );
+    render(<ReadingView {...props} agent="opencode" />);
+    expect(await screen.findByText(/New conversation/i)).toBeInTheDocument();
+  });
+
   // Without this, an agent could sit blocked behind a question the reader never sees — the one way
   // this mode could be worse than not having it. It's the SAME native card the mirror renders (this
   // is just the wiring; WizardBlock's own presentation is covered in wizard-block.test.tsx).

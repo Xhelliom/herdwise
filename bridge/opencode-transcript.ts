@@ -34,6 +34,7 @@ import { IMAGE_TYPES } from "./gallery.ts";
 import {
   messageRows,
   openOpenCodeStore,
+  paneCandidates,
   resolveOpenCodeSession,
   toolResultText,
   type MessageRow,
@@ -162,7 +163,10 @@ export function parseOpenCodeMessages(rows: MessageRow[]): TranscriptEntry[] {
 /**
  * Page an opencode pane's conversation — the opencode half of the history route. The session is
  * opencode-store.ts's pane → session link (a reported id first, then the directory with the start
- * and mirror rules). Null when there is no safe answer or no renderable turn yet.
+ * and mirror rules). Null when there is no safe answer; an empty page when the pane's agent is
+ * running and has no conversation yet.
+ * shortcut: a session resumed from before the process started, with no reported id, also reads as
+ * new — install the opencode integration (it reports the id) if that bites.
  * `queued` is always empty — OpenCode has no pending-input state this reader knows.
  */
 export async function pageOpenCodeHistory(
@@ -179,9 +183,10 @@ export async function pageOpenCodeHistory(
   if (!store) return null;
   try {
     const sessionId = await resolveOpenCodeSession(store, opts);
-    if (!sessionId) return null;
-    const entries = parseOpenCodeMessages(messageRows(store, sessionId));
-    if (entries.length === 0) return null;
+    const startedAt = opts.startedAt ?? null;
+    const unstarted = !sessionId && startedAt !== null && !!opts.cwd && paneCandidates(store, opts.cwd, startedAt).length === 0;
+    if (!sessionId && !unstarted) return null;
+    const entries = sessionId ? parseOpenCodeMessages(messageRows(store, sessionId)) : [];
     const { window, hasMore } = pageEntries(entries, {
       limit: opts.limit,
       ...(opts.after !== undefined ? { after: opts.after } : {}),
