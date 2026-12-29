@@ -459,3 +459,37 @@ describe("hc conversation ids (Claude Code's per-process session files)", () => 
     expect((await hc.sessionSnapshot()).panes[0]!.agent_session?.value).toBe(b);
   });
 });
+
+describe("a forced reply never answers an authorisation", () => {
+  const blocked = (kind: string, app = "opencode"): HcTerminal => ({ ...claudeIdle, status: { app, state: "blocked", kind } });
+  const forced = async (t: HcTerminal, screen: string) => {
+    const { dial, written } = fakeDial((req) => {
+      if (req.method === "terminal.get") return reply(t);
+      if (req.method === "terminal.read") return reply({ text: screen, complete: true });
+      return reply({});
+    });
+    const error = await new Hc("/unused", "auto", dial).sendPaneLine("t5", "non", true).then(() => null, (e: Error) => e.message);
+    return { error, sent: written.filter((w) => w.method === "terminal.send") };
+  };
+  const ASKING = "△ Permission required\n$ touch ran.txt\n Allow once   Always allow   Reject";
+
+  it("refuses and types nothing, whatever the screen quotes", async () => {
+    for (const screen of [ASKING, `$ echo '△ Reject permission'\n${ASKING}`]) {
+      const { error, sent } = await forced(blocked("permission"), screen);
+      expect(error).toContain("waiting for a permission");
+      expect(sent).toEqual([]);
+    }
+  });
+
+  it("a question still takes a free answer, Claude's and OpenCode's", async () => {
+    for (const app of ["claude-code", "opencode"]) {
+      expect((await forced(blocked("question", app), "")).sent).toHaveLength(1);
+    }
+  });
+
+  it("the reason asked after a refusal (OpenCode mini, still `permission`) goes through", async () => {
+    const { error, sent } = await forced(blocked("permission"), "△ Reject permission\n Tell OpenCode what to do differently");
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+});
