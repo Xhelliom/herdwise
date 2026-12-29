@@ -24,6 +24,7 @@
 // cannot be reached for to make a refusal go away. It is the only place in this bridge that destroys
 // work knowingly, so it says what it is about to lose and takes two taps to confirm.
 
+import { outwardCard } from "./board-apart.ts";
 import { guardedBranches } from "./main-branch.ts";
 import { protectedRefusal } from "./merge-policy.ts";
 import { isAgentGone, lastSessionOf, promptAndConfirm, startCard } from "./cards.ts";
@@ -332,13 +333,15 @@ async function mergeOpenPr(
  * Push the branch and open a pull request.
  *
  * The body is the card: its spec and acceptance criteria are what the PR is FOR, and re-deriving
- * them from the diff is exactly the work the board exists to avoid.
+ * them from the diff is exactly the work the board exists to avoid. A board kept out of the code's
+ * repository gives its reference instead (ADR 0094).
  */
 export async function prForCard(
   db: BoardDb,
   card: Card,
   /** A run sets it (ADR 0017): GitHub merges on green. Off, this is the "Open a PR & done" tap. */
   opts: { autoMerge?: boolean; gate?: MergeGate } = {},
+  gh: GitRunner = runGh,
 ): Promise<Result<{ url: string | null }>> {
   const checked = await gate(card, "pr");
   if (!checked.ok) return checked;
@@ -381,9 +384,10 @@ export async function prForCard(
     return { ok: false, error: { kind: "git", message: pushed.error } };
   }
 
+  const shown = await outwardCard(db, card);
   const body = [
-    card.spec?.trim() || card.title.trim(),
-    ...(card.acceptance.length ? ["", "## Acceptance criteria", ...card.acceptance.map((a) => `- [ ] ${a}`)] : []),
+    shown.spec?.trim() || shown.title.trim(),
+    ...(shown.acceptance.length ? ["", "## Acceptance criteria", ...shown.acceptance.map((a) => `- [ ] ${a}`)] : []),
   ].join("\n");
 
   const pr = await createPr(card.repoPath!, {
@@ -391,7 +395,7 @@ export async function prForCard(
     base: state.base,
     title: card.title,
     body,
-  });
+  }, gh);
   if (!pr.ok) {
     db.recordEvent(card.id, "card.pr_failed", { stage: "create", error: pr.error });
     return { ok: false, error: { kind: "git", message: pr.error } };
@@ -405,7 +409,7 @@ export async function prForCard(
     base: state.base,
     url: pr.url,
   });
-  if (opts.autoMerge) await landPr(db, card.id, card.repoPath!, state.branch, opts.gate);
+  if (opts.autoMerge) await landPr(db, card.id, card.repoPath!, state.branch, opts.gate, gh);
   return { ok: true, value: { url: pr.url } };
 }
 

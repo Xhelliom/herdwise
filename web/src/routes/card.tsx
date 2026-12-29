@@ -82,6 +82,7 @@ import { HeldControl } from "@/components/held";
 import { ContextGauge } from "@/components/context-gauge";
 import { CtxBar } from "@/components/ctx-bar";
 import { TagChip } from "@/components/tag-chip";
+import { TitleVisibleNote } from "@/components/title-visible-note";
 import { Switch } from "@/components/ui/switch";
 import { copyUnavailableTitle, useCopy } from "@/hooks/use-copy";
 import { useIsDesktop } from "@/hooks/use-media-query";
@@ -2944,36 +2945,39 @@ function SubtaskList({
             area (redesign §4b). */}
         <div className="flex flex-wrap items-center gap-2 border-t border-border/60 p-2.5">
           {adding ? (
-            <form
-              className="flex w-full items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submitNew();
-              }}
-            >
-              <input
-                autoFocus
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={t("card.sub.titlePh")}
-                className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              />
-              <Button type="submit" size="sm" className="h-10" disabled={!title.trim()}>
-                {t("card.sub.add")}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-10"
-                onClick={() => {
-                  setAdding(false);
-                  setTitle("");
+            <div className="flex flex-1 flex-col gap-1">
+              <form
+                className="flex w-full items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitNew();
                 }}
               >
-                {t("board.cancel")}
-              </Button>
-            </form>
+                <input
+                  autoFocus
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t("card.sub.titlePh")}
+                  className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                />
+                <Button type="submit" size="sm" className="h-10" disabled={!title.trim()}>
+                  {t("card.sub.add")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-10"
+                  onClick={() => {
+                    setAdding(false);
+                    setTitle("");
+                  }}
+                >
+                  {t("board.cancel")}
+                </Button>
+              </form>
+              <TitleVisibleNote repo={container.repoPath} />
+            </div>
           ) : (
             <>
               <button

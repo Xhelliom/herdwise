@@ -107,6 +107,20 @@ To keep it private:
 - To withdraw it: turn sharing off in the project settings first, then
   `git push <remote> --delete herdwise-board` (and `collie-board` if it is still there). Treat anything already public as copied.
 
+## A board kept out of the code's repository
+
+A board shared on another repository than the code's has other readers. The board then publishes less in the
+code's repository ([ADR 0094](.adr/0094-un-board-hors-du-depot-du-code-n-y-ecrit-que-des-titres.md)). "Another" is judged on the addresses of the
+two remotes; when they cannot be read or compared, it counts as another.
+
+- **Plan PR** (roadmap, decisions, reports): off, unless the operator chose otherwise. Turning it on asks for a
+  confirmation when GitHub says the code is public, or cannot say. A choice made earlier is kept as it is.
+- **PRs and commits the board writes**: the card's title and its short number, never the request or the criteria.
+  The release PR lists titles, without phase names.
+- **Still visible there**: card titles, lot names and branch names.
+- **Agents** are told not to quote a discussion in a commit or a PR. This is an instruction, **not a barrier**.
+- **Not undone**: what was pushed before, and the text of a PR already open.
+
 ## Joining a project
 
 Accepting an invitation clones a repository someone else named, with this machine's git account

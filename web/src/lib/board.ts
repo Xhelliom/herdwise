@@ -1116,11 +1116,11 @@ export const fetchRepoIntegration = (repo: string, signal?: AbortSignal): Promis
 export const setRepoIntegration = (path: string, integration: RepoIntegration): Promise<{ ok: true; integration: RepoIntegration }> =>
   apiRequest("/api/repos/integration", { method: "POST", body: JSON.stringify({ path, integration }) });
 
-/** Whether a lot's end opens the « docs(plan) » PR for this repo. On by default. */
-export const fetchPlanExport = (repo: string, signal?: AbortSignal): Promise<{ enabled: boolean }> =>
+/** Whether a lot's end opens the « docs(plan) » PR for this repo; `apart`: its board is shared on another repository than the code's (ADR 0094). */
+export const fetchPlanExport = (repo: string, signal?: AbortSignal): Promise<{ enabled: boolean; apart?: boolean }> =>
   apiRequest(`/api/repos/plan-export?repo=${encodeURIComponent(repo)}`, { signal });
-export const setPlanExport = (path: string, enabled: boolean): Promise<{ ok: true; enabled: boolean }> =>
-  apiRequest("/api/repos/plan-export", { method: "POST", body: JSON.stringify({ path, enabled }) });
+export const setPlanExport = (path: string, enabled: boolean, acceptPublic?: boolean): Promise<{ ok: true; enabled: boolean }> =>
+  apiRequest("/api/repos/plan-export", { method: "POST", body: JSON.stringify({ path, enabled, acceptPublic }) });
 
 /** The MCP servers / plugins a board agent of this repo keeps beside herdwise; `available` = the names it could keep. */
 export interface KeptMcp {

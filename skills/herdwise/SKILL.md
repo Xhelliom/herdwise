@@ -1140,6 +1140,12 @@ the base. The user merges it; the board never pushes the base. Do not open that 
 in a card's work. The export is on by default and the user's switch alone (`POST /api/repos/plan-export` with
 `{path, enabled}` is refused from a pane). A lot another pair launched is exported by that pair, not here.
 
+**Board shared on another repository than the code's** (`"apart": true` in the GET below, ADR 0094): the code's
+repository has other readers. The plan export is then off unless the user chose it (turning it on over a public or
+unknown repository answers 409 `kind: "public"|"unknown"` until `acceptPublic: true`), and the PRs and commits the
+board writes carry the card's title and “Carte Herdwise <short id>” only. The **title and branch name stay visible**: write no
+private detail in a title. In a commit message or a PR, never quote or summarise a discussion, the request or the criteria.
+
 A repo may have a **default model per harness** (`claude`, `opencode`): provider (OpenCode only), model, effort
 (Claude `--effort`, OpenCode `#variant`). Claude gets `--model`/`--effort` on every launch there whose template names no
 model; OpenCode, whose TUI takes no model flag, gets an `opencode.json` written beside the repo's worktrees — so card
@@ -1158,7 +1164,7 @@ setting alone (`POST /api/repos/kept-mcp` with `{path, kept: [names]}` is refuse
 curl -s "$B/api/repos/kept-mcp?repo=/abs/repo"             # {"kept":[…], "available":{"mcp":[…],"plugins":[…]}}
 curl -s "$B/api/repos" | jq '.repos[] | {path, gate}'        # gate = the command, or absent
 curl -s "$B/api/repos/integration?repo=/abs/repo"           # {"integration":"pr"|"direct"}
-curl -s "$B/api/repos/plan-export?repo=/abs/repo"           # {"enabled":true|false} — the end-of-lot plan PR
+curl -s "$B/api/repos/plan-export?repo=/abs/repo"           # {"enabled":true|false, "apart":true|false} — the end-of-lot plan PR; apart: the board is not in the code's repository
 curl -s "$B/api/repos/merge-policy?repo=/abs/repo"          # {"protectedBranches":[…], "workBranch":name|null, "mergeMode":"auto"|"review"} — protected: never merged into by the board
 curl -s "$B/api/repos/promote?repo=/abs/repo"               # {"workBranch":name|null, "targets":[…]} — targets empty: no promotion PR here
 curl -s "$B/api/repos/main-branch?repo=/abs/repo"           # {"main":name|null,"protect":bool,"githubProtected":bool|null,…}

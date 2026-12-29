@@ -136,6 +136,7 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "journal.aSubtask": { en: "a sub-task", fr: "une sous-tâche" },
   // new card sheet (components/new-card-sheet.tsx)
   "newcard.derivedTitle": { en: "Derived title:", fr: "Titre déduit :" },
+  "newcard.titleVisible": { en: "This title will be visible in the repository.", fr: "Ce titre sera visible dans le dépôt." },
   "newcard.add": { en: "Add to backlog", fr: "Ajouter au backlog" },
   "newcard.failed": { en: "Card not created: {error}", fr: "Carte non créée : {error}" },
   "newcard.what": { en: "What needs doing (dictate away)", fr: "Ce qu'il y a à faire (dicte librement)" },

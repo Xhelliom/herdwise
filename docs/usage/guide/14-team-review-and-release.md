@@ -77,6 +77,8 @@ it does not know are added to it.
 **Traps**
 - **Public repository**: anyone can read all of it. **Confirm** stays off until you tick **I agree to make
   all of this public**. Otherwise, share to a private remote.
+- **Shared on another repository than the code's**: the plan PR is off unless you turn it on (**Settings** →
+  **Export the plan at the end of each lot**), and PRs carry the card's title and number only. Titles stay visible there.
 - “Visibility of {remote} unknown” (not on GitHub, or GitHub did not answer): nothing blocks you — check
   who can read it first.
 - To change the address of the shared remote (`git remote set-url`), turn sharing off first.
