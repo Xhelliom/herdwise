@@ -642,7 +642,21 @@ export class Hc implements Mux {
 
   /** The paste hc does have. Unforced, hc itself refuses a `blocked` program. */
   async sendPaneLine(paneId: string, text: string, force: boolean): Promise<void> {
+    if (force) await this.refuseOnPermission(paneId);
     await this.request("terminal.send", { terminal: paneId, text, force }, SEND_TIMEOUT_MS);
+  }
+
+  /**
+   * On a permission dialog the text is ignored and its Enter accepts (OpenCode: « Allow once »). The
+   * one screen under that status that takes text is OpenCode's reason for a refusal, read on screen:
+   * hc reports it `permission` too.
+   */
+  private async refuseOnPermission(paneId: string): Promise<void> {
+    const { status } = await this.request<HcTerminal>("terminal.get", { terminal: paneId });
+    if (status?.state !== "blocked" || status.kind !== "permission") return;
+    const screen = (await this.terminalRead(paneId, 0)).text;
+    if (screen.includes("△ Reject permission") && !screen.includes("Allow once")) return;
+    throw new Error("Not typed: the agent is waiting for a permission, and Enter would grant it. Answer with its buttons or keys.");
   }
 
   async sendPaneKeys(paneId: string, keys: string[]): Promise<void> {
