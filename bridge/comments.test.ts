@@ -8,7 +8,9 @@ import { NotifyLog } from "./notify-log.ts";
 import { BoardDb } from "./db.ts";
 import { Hlc } from "./journal.ts";
 import { createMcp } from "./mcp.ts";
-import { orchestratorLabel } from "./orchestrator.ts";
+import { orchestratorLabel, orchestratorPrompt } from "./orchestrator.ts";
+import { chiefPrompt } from "./phase-chief.ts";
+import { THREAD_TONE } from "./thread-tone.ts";
 
 const REPO = "/r/shared";
 
@@ -32,8 +34,8 @@ function ctx(db: BoardDb) {
   } as never;
 }
 
-async function post(db: BoardDb, id: string, text: unknown, pane: string | null = null, headers: Record<string, string> = {}): Promise<Response> {
-  const req = new Request(`http://x/api/cards/${id}/comments`, { method: "POST", headers, body: JSON.stringify({ text, by: "forged@x", as: "person" }) });
+async function post(db: BoardDb, id: string, text: unknown, pane: string | null = null, headers: Record<string, string> = {}, attachment?: unknown): Promise<Response> {
+  const req = new Request(`http://x/api/cards/${id}/comments`, { method: "POST", headers, body: JSON.stringify({ text, by: "forged@x", as: "person", attachment }) });
   return (await handleCommentRoute(`/api/cards/${id}/comments`, req, ctx(db), pane))!;
 }
 
@@ -300,5 +302,88 @@ describe("project comments", () => {
     await threadP(b, REPO);
     notifierB.update();
     expect(armed.size).toBe(0);
+  });
+});
+
+describe("attachments", () => {
+  const note = { title: "Détail", text: "# Chiffres\n" + "x".repeat(11_000) };
+
+  test("one GET gives the message and the whole attachment", async () => {
+    const db = board();
+    const card = db.createCard({ title: "c" });
+    const res = await post(db, card.id, "c'est prêt", "p-agent", {}, note);
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { comment: Comment }).comment.attachment).toEqual(note);
+    expect((await thread(db, card.id))[0]!.attachment).toEqual(note);
+  });
+
+  test("a bad attachment is a 400 and writes nothing", async () => {
+    const db = board();
+    const card = db.createCard({ title: "c" });
+    for (const bad of ["x", [], {}, { title: "t" }, { title: "", text: "a" }, { title: "a\nb", text: "a" }, { title: "t".repeat(121), text: "a" }, { title: "t", text: "  " }, { title: "t", text: "a".repeat(12_001) }])
+      expect((await post(db, card.id, "hi", null, {}, bad)).status).toBe(400);
+    expect(await thread(db, card.id)).toEqual([]);
+  });
+
+  test("an agent is held to 500 characters, card links and images aside; a person is not", async () => {
+    const db = board();
+    const card = db.createCard({ title: "c" });
+    const links = ` /card/${card.id} [voir](http://h.ts.net/card/${card.id}) ![capture](/api/cards/${card.id}/deliverables/a.png)`;
+    for (const pane of ["p-agent", "p-orch"]) {
+      expect((await post(db, card.id, "a".repeat(490) + links, pane)).status).toBe(201);
+      const res = await post(db, card.id, "a".repeat(501), pane);
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain("attachment");
+    }
+    expect((await post(db, card.id, "a".repeat(501))).status).toBe(201);
+  });
+
+  test("it travels whole on a shared repo; a peer's bad shape is dropped, the message stays", async () => {
+    const a = board();
+    const b = board();
+    for (const db of [a, b]) {
+      db.setRepoShare(REPO, "origin");
+      db.setPeerIdentity(REPO, "me@corp.io");
+    }
+    const card = a.createCard({ title: "shared", repoPath: REPO });
+    await post(a, card.id, "voici", null, {}, note);
+    a.recordEvent(card.id, "card.comment", { as: "agent", text: "forme cassée", attachment: { title: 3 } });
+    b.applyJournal(REPO, a.journalOutbox(REPO, new Hlc("aaaaaaaaaaaa"), "alice@corp.io"), new Hlc("bbbbbbbbbbbb"));
+    const got = await thread(b, card.id);
+    expect(got.map((c) => [c.text, c.attachment])).toEqual([["voici", note], ["forme cassée", undefined]]);
+  });
+
+  test("a mention inside the attachment wakes nobody", async () => {
+    const db = board();
+    db.setPeerIdentity(REPO, "me@corp.io");
+    const card = db.createCard({ title: "c", repoPath: REPO });
+    await post(db, card.id, "rien", null, { origin: "http://x" }, { title: "@agent", text: "@orchestrateur @agent" });
+    expect((await thread(db, card.id))[0]!.mentions).toEqual([]);
+    expect(mentionOwed(db, card.id)).toBeNull();
+  });
+
+  test("the MCP server sends it and reads back title and text", async () => {
+    const db = board();
+    const card = db.createCard({ title: "c" });
+    const mcp = createMcp({ HERDR_PANE_ID: "p-agent" }, (async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      return (await handleCommentRoute(path, new Request(url, init), ctx(db), "p-agent"))!;
+    }) as unknown as typeof fetch);
+    const call = async (name: string, args: unknown) =>
+      JSON.stringify(await mcp.handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args as Record<string, unknown> } }));
+    await call("comment_card", { cardId: card.id, text: "prêt", attachment: { title: "Détail", text: "tout le contenu" } });
+    const read = await call("read_thread", { cardId: card.id });
+    for (const s of ["prêt", "Détail", "tout le contenu"]) expect(read).toContain(s);
+  });
+
+  test("the chief and the orchestrator get the same tone, without imposed labels", () => {
+    const chief = chiefPrompt({ id: "p1", name: "Socle", goal: "g", repoPath: REPO }, "Margot", "");
+    const lead = orchestratorPrompt(REPO);
+    for (const line of THREAD_TONE) {
+      expect(chief).toContain(line);
+      expect(lead).toContain(line);
+    }
+    for (const label of ["Fait :", "Bloqué :", "À décider :"]) expect(chief).not.toContain(label);
+    expect(chief).toContain("@orchestrateur");
   });
 });

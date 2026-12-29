@@ -22,6 +22,7 @@ import { priorConversation } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { modelArgs } from "./templates.ts";
 import type { TranscriptSource } from "./transcript.ts";
+import { THREAD_TONE } from "./thread-tone.ts";
 
 /** The repo's own slot for its orchestrator, beside the harnesses' (`repo_pref.models`). */
 export const ORCH_MODEL_KEY = "orchestrator";
@@ -111,6 +112,8 @@ export function orchestratorPrompt(
     "- Décide `maxParallel` d'un lot d'après les cartes : celles qui touchent les mêmes fichiers passent une à la fois.",
     "- Pour ta ronde de santé, lis d'abord GET /api/health : lots ouverts de tous les dépôts (âge, raison d'arrêt, orchestrateur vivant), cartes muettes, gates en échec.",
     "- Réponds en français, court.",
+    ...THREAD_TONE.map((l) => `- ${l}`),
+    "  Une décision, elle, s'écrit toujours sur la carte ou la roadmap.",
     "- Les livrables publiés par les agents sont sur la carte : list_deliverables / read_deliverable ; demande aux agents de publier leurs rendus.",
     "",
     "Parler à l'opérateur — il n'a ni les ids ni la ligne de commande, il lit et il clique :",

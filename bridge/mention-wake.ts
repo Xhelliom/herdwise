@@ -103,7 +103,7 @@ const imagesNote = (files: string[]) => (files.length ? ` · images jointes, à 
 
 export function mentionNotice(cardId: string, from: string, files: string[] = []): string {
   // The header is what marks the answer `agent` — without it the loop guard would read a person.
-  return `[fil] ${from} t'a mentionné — lis le fil : GET /api/cards/${cardId}/comments · réponds-y : POST /api/cards/${cardId}/comments -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…"}${imagesNote(files)}`;
+  return `[fil] ${from} t'a mentionné — lis le fil : GET /api/cards/${cardId}/comments · réponds-y : POST /api/cards/${cardId}/comments -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…","attachment":{"title":"…","text":"…"}} (attachment facultatif : le détail)${imagesNote(files)}`;
 }
 
 type Db = Pick<BoardDb, "listEventsOf" | "recordEvent" | "getCard" | "identities">;
@@ -122,7 +122,7 @@ export function recordMentionTold(db: Db, cardId: string, due: MentionDue): void
 
 export function projectMentionNotice(repoPath: string, from: string, files: string[] = []): string {
   const url = `/api/project/comments?repo=${encodeURIComponent(repoPath)}`;
-  return `[fil projet] ${from} t'a mentionné — lis le fil : GET ${url} · réponds-y : POST ${url} -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…"}${imagesNote(files)}`;
+  return `[fil projet] ${from} t'a mentionné — lis le fil : GET ${url} · réponds-y : POST ${url} -H "x-herdwise-pane: \${HERDR_PANE_ID:-\$HC_TERMINAL_ID}" {"text":"…","attachment":{"title":"…","text":"…"}} (attachment facultatif : le détail)${imagesNote(files)}`;
 }
 
 /** `@orchestrateur` owed in the repo's project thread, out of the journal. `snap` says which phase chiefs live: they may call again (ADR 0087). */
