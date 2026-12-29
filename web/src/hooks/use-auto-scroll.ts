@@ -55,6 +55,12 @@ export function useAutoScroll<T extends HTMLElement = HTMLDivElement>(
     onAtBottomChange?.(bottom);
   }, [atBottom, onAtBottomChange, pinToBottom]);
 
+  // The reader is about to resize the content themselves: don't follow it, then see where that left them.
+  const hold = useCallback(() => {
+    autoScroll.current = false;
+    requestAnimationFrame(onScroll);
+  }, [onScroll]);
+
   // Re-pin before paint when new content arrives — opening a pane / switching tabs must land on
   // the live tail without a flash of the oldest scrollback. Yields if the user has scrolled away.
   useLayoutEffect(() => {
@@ -98,5 +104,5 @@ export function useAutoScroll<T extends HTMLElement = HTMLDivElement>(
     };
   }, [pinToBottom]);
 
-  return { scrollRef, isAtBottom, scrollToBottom, onScroll };
+  return { scrollRef, isAtBottom, scrollToBottom, onScroll, hold };
 }

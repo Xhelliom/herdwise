@@ -826,6 +826,8 @@ export interface CardComment {
   as: "person" | "agent" | "orchestrator";
   text: string;
   mentions: string[];
+  /** A longer document the message carries, `text` in Markdown: opened on demand. */
+  attachment?: { title: string; text: string };
   /** An `agent` line by a phase's chief (ADR 0087): its first name and its phase's, as they were when it wrote. */
   chiefName?: string;
   chiefPhase?: string;
