@@ -62,7 +62,7 @@ const byPerson = (c: Comment) => c.as === "person" && !c.scripted;
 
 /** Who wrote it, as the notice says: a person by profile name, else the orchestrator or the card's agent. */
 export function authorLabel(c: Comment, names: Record<string, PersonName> = {}): string {
-  if (c.as === "orchestrator") return "l'orchestrateur";
+  if (c.as === "orchestrator") return c.otherRepo ? "l'orchestrateur d'un autre projet" : "l'orchestrateur";
   if (c.chiefName) return `${c.chiefName}, chef de la phase « ${c.chiefPhase} »`;
   if (c.as === "agent") return c.agentTitle ? `l'agent de « ${c.agentTitle} »` : "un agent";
   return c.by ? (names[c.by]?.name ?? c.by) : "quelqu'un";
@@ -72,12 +72,12 @@ export function authorLabel(c: Comment, names: Record<string, PersonName> = {}):
  * The notice owed, or null. Anti-loop: an agent wakes an agent only by an explicit `@agent`, and two
  * agent-only notices in a row on one card need a person's comment between them — so two agents
  * mentioning each other stop after one round trip. Its own author is never woken: the orchestrator
- * by its `@orchestrateur`, the card's agent (`self`) by its `@agent`. `again`: a call that needs no
+ * by its `@orchestrateur` (another repo's is not it), the card's agent (`self`) by its `@agent`. `again`: a call that needs no
  * person in between — a live phase chief's, bounded by its caller. Pure.
  */
 export function mentionDue(comments: Comment[], told: MentionTold | null, handle = "agent", names: Record<string, PersonName> = {}, self?: string, again: (c: Comment) => boolean = () => false): MentionDue | null {
   const fresh = comments.filter((c) => c.id > (told?.upTo ?? 0));
-  const ownAuthor = (c: Comment) => (handle === "orchestrateur" ? c.as === "orchestrator" : !!self && c.as === "agent" && c.agentCard === self);
+  const ownAuthor = (c: Comment) => (handle === "orchestrateur" ? c.as === "orchestrator" && !c.otherRepo : !!self && c.as === "agent" && c.agentCard === self);
   const calls = fresh.filter((c) => !ownAuthor(c) && c.mentions.some((m) => m.toLowerCase() === handle));
   if (!calls.length) return null;
   const agentOnly = calls.every((c) => !byPerson(c));
