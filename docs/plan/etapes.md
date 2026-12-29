@@ -1038,7 +1038,7 @@ On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et 
 
 ### Lot — Membres et invitation GitHub (launched, 2 at a time)
 
-- **Créer un dépôt privé à part pour le board** — working
+- **Créer un dépôt privé à part pour le board** — done
   - after: Écran « Membres » : voir, inviter, retirer
 
   Étude à lire d'abord : `GET /api/cards/685a1763-97cd-4fc7-bade-d5723e7f1b87/deliverables/etude-inviter-sur-un-projet.md` (sections 2 et 6). Les choix y sont validés.
@@ -1056,10 +1056,10 @@ On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et 
   
   **Interdit pendant le travail** : inviter ou retirer une vraie personne, créer un vrai dépôt, changer un réglage GitHub. `gh` est simulé dans les tests ; dire dans le bilan ce qui n'a pas été essayé en vrai.
 
-  - [ ] Code public : le dépôt privé à part est le premier choix proposé
-  - [ ] La création est refusée à un agent et demande une confirmation qui montre compte, nom et visibilité
-  - [ ] Dépôt créé mais non privé : rien n'est poussé
-  - [ ] Un échec après la création se reprend sans créer un second dépôt
+  - [x] Code public : le dépôt privé à part est le premier choix proposé
+  - [x] La création est refusée à un agent et demande une confirmation qui montre compte, nom et visibilité
+  - [x] Dépôt créé mais non privé : rien n'est poussé
+  - [x] Un échec après la création se reprend sans créer un second dépôt
 - **Écran « Membres » : voir, inviter, retirer** — done
   - after: Membres d'un projet : voir, inviter et retirer par GitHub (côté serveur)
 

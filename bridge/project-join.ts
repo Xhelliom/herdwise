@@ -33,7 +33,7 @@ const HOST = /^(?:[a-z0-9][a-z0-9.-]*|\[[0-9a-f:.]+\])$/i;
 const USER = /^[a-z0-9_][a-z0-9_.-]*$/i;
 
 /** One address for the same repository whatever its protocol; `host:/path` too, which `normalizeRemote` leaves out. */
-const keyOf = (url: string): string | null => normalizeRemote(url.replace(/^([^/:]+@[^/:]+):\/+/, "$1:"));
+export const keyOf = (url: string): string | null => normalizeRemote(url.replace(/^([^/:]+@[^/:]+):\/+/, "$1:"));
 
 /** Why an address is refused, or null. The sentence never repeats it: it may hold a password. */
 function addressRefusal(url: string): string | null {
@@ -107,12 +107,12 @@ async function findClone(ctx: BoardContext, url: string, asked?: string): Promis
 }
 
 /** The clone's remote that reads from AND pushes to `url` only. */
-async function remoteFor(repo: string, url: string): Promise<string | null> {
+export async function remoteFor(repo: string, url: string): Promise<string | null> {
   const all = [...(await remoteAddresses(repo))].filter(([, urls]) => urls.every((u) => keyOf(u) === keyOf(url)));
   return (all.find(([name]) => name === "origin") ?? all[0])?.[0] ?? null;
 }
 
-async function freeRemoteName(repo: string): Promise<string> {
+export async function freeRemoteName(repo: string): Promise<string> {
   const taken = await remoteAddresses(repo);
   for (let n = 1; ; n++) if (!taken.has(n === 1 ? "board" : `board-${n}`)) return n === 1 ? "board" : `board-${n}`;
 }

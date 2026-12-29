@@ -101,6 +101,7 @@ import { handleQuickRoute } from "./project-quick.ts";
 import { handleMcpSetupRoute } from "./mcp-setup.ts";
 import { handleProjectJoinRoute } from "./project-join.ts";
 import { handleMembersRoute } from "./members.ts";
+import { handleBoardRepoRoute } from "./board-repo.ts";
 import { handleProjectRoute } from "./project-routes.ts";
 import { GOAL_JOURNAL, goalView, handleGoalRoute, recordStartGauge, weekPercent } from "./goal-routes.ts";
 import { isOrchestratorAgent } from "./orchestrator.ts";
@@ -558,6 +559,8 @@ async function route(
   if (joined) return joined;
   const members = await handleMembersRoute(pathname, req, ctx);
   if (members) return members;
+  const boardRepo = await handleBoardRepoRoute(pathname, req, ctx);
+  if (boardRepo) return boardRepo;
   const share = await handleShareRoute(pathname, req, ctx);
   if (share) return share;
   const mainBranch = await handleMainBranchRoute(pathname, req, ctx);
