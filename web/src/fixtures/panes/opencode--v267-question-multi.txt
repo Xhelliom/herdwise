@@ -1,0 +1,24 @@
+
+▪ oc mini v2.6.7 · ~/demo
+
+› MULTI
+
+Tool said: User has answered your questions: "Which toppings do you want?"="Cheese". You can now continue with the user's answers in mind.
+
+› MULTI
+
+
+  ◆ Questions 1/1
+
+  Which toppings do you want? (select all that apply)
+
+  1. [x] Cheese About cheese, one line
+  2. [ ] Olives About olives, one line
+  3. [ ] Ham About ham, one line
+  4. Type your own answer
+
+
+
+
+
+  ↑↓ select   enter choose   tab next   esc dismiss

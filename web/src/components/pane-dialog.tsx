@@ -52,7 +52,8 @@ export function DialogCard({
     <div className="pt-2">
       {block.kind === "prompt-select" ? (
         <>
-          <QuestionHeading>{block.prompt.question}</QuestionHeading>
+          {/* A `subject` already says what is asked, inside the block. */}
+          {block.prompt.subject ? null : <QuestionHeading>{block.prompt.question}</QuestionHeading>}
           <PromptSelectBlock
             prompt={block.prompt}
             disabled={disabled}

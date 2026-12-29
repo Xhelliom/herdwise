@@ -4,14 +4,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { claudeAdapter } from "./claude";
+import { openCodeAdapter } from "./opencode";
 import { describeAdapterConformance, isValidHerdrKey } from "./conformance";
 
 // The Claude adapter is the reference implementation the conformance suite gates. The fixture
 // cohorts are derived from the byte-faithful corpus (web/src/fixtures/panes/claude--*.txt) by
 // GLOBBING it, so a newly-captured dialog is covered the moment it lands — including the multiSelect
 // captures whose block may still be wiring up (a not-yet-detecting own fixture is tolerated by the
-// suite, see conformance.ts). Foreign = [] until a second adapter exists; the harness handles the
-// empty cohort cleanly.
+// suite, see conformance.ts). Each adapter's fixtures are the other's foreign cohort.
 
 const PANES_DIR = join(import.meta.dirname, "..", "..", "fixtures", "panes");
 
@@ -46,10 +46,15 @@ const allClaudeFixtures = readdirSync(PANES_DIR)
 const ownFixtures = allClaudeFixtures.filter((f) => !NEUTRAL.includes(f));
 const neutralFixtures = allClaudeFixtures.filter((f) => NEUTRAL.includes(f));
 
-describeAdapterConformance(claudeAdapter, {
-  ownFixtures,
-  foreignFixtures: [], // no second adapter yet — the suite tolerates an empty foreign cohort
-  neutralFixtures,
+// OpenCode mini: at rest, and the two screens that take a text (nothing to tap there).
+const OPENCODE_NEUTRAL = ["idle", "permission-reject", "question-freetext"].map((n) => `opencode--v267-${n}.txt`);
+const openCodeFixtures = readdirSync(PANES_DIR).filter((f) => f.startsWith("opencode--")).sort();
+
+describeAdapterConformance(claudeAdapter, { ownFixtures, foreignFixtures: openCodeFixtures, neutralFixtures });
+describeAdapterConformance(openCodeAdapter, {
+  ownFixtures: openCodeFixtures.filter((f) => !OPENCODE_NEUTRAL.includes(f)),
+  foreignFixtures: allClaudeFixtures,
+  neutralFixtures: OPENCODE_NEUTRAL,
 });
 
 // A focused unit test of the grammar validator itself — the load-bearing helper the suite leans on.

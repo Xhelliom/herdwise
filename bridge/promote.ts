@@ -2,6 +2,7 @@
 // dont le corps liste les cartes fusionnées depuis la dernière. Le board ne la fusionne jamais (ADR 0077 :
 // sa base est protégée) et l'app ne montre pas de Merge (`isPromotionPr`). Aucun modèle.
 
+import { boardApart } from "./board-apart.ts";
 import { PANE_HEADER, type BoardContext } from "./board-routes.ts";
 import type { BoardDb, BoardEvent, Card } from "./db.ts";
 import { createPr, editPrTitle, fetchBase, runGh, runGit, type GitRunner } from "./git.ts";
@@ -45,15 +46,15 @@ export function promotedCards(db: BoardDb, repo: string, work: string, since: nu
 // GitHub refuses a body over 65 536 characters: the first promotion lists the whole history.
 const MAX_LINES = 300;
 
-/** The PR's body: one line per card, grouped by phase. Pure. */
-export function promotionBody(work: string, target: string, cards: Card[], phases: { id: string; name: string }[]): string {
-  const known = new Set(phases.map((p) => p.id));
-  const groups = [...phases.map((p) => ({ name: p.name, of: cards.filter((c) => c.phaseId === p.id) })), { name: "Hors phase", of: cards.filter((c) => !c.phaseId || !known.has(c.phaseId)) }];
+/** The PR's body: one line per card, grouped by phase; `phases` null (a board kept apart, ADR 0094): titles only. Pure. */
+export function promotionBody(work: string, target: string, cards: Card[], phases: { id: string; name: string }[] | null): string {
+  const known = new Set(phases?.map((p) => p.id));
+  const groups = !phases ? [{ name: null, of: cards }] : [...phases.map((p) => ({ name: p.name, of: cards.filter((c) => c.phaseId === p.id) })), { name: "Hors phase", of: cards.filter((c) => !c.phaseId || !known.has(c.phaseId)) }];
   const lines: string[] = [];
   let left = MAX_LINES;
   for (const g of groups) {
     const shown = g.of.slice(0, left);
-    if (shown.length) lines.push("", `### ${g.name}`, ...shown.map((c) => `- ${c.title.replace(/\s+/g, " ")}`));
+    if (shown.length) lines.push("", ...(g.name === null ? [] : [`### ${g.name}`]), ...shown.map((c) => `- ${c.title.replace(/\s+/g, " ")}`));
     left -= shown.length;
   }
   if (cards.length > MAX_LINES) lines.push("", `… et ${cards.length - MAX_LINES} autres cartes.`);
@@ -110,7 +111,7 @@ export async function promote(db: BoardDb, repo: string, asked: string | undefin
   if (!merged || !open) return fail(502, "cannot read this repo's PRs on GitHub");
   const since = Date.parse(merged[0]?.mergedAt ?? "") || 0;
   const title = `Mise en prod : ${work} → ${target}`;
-  const body = promotionBody(work, target, promotedCards(db, repo, work, since), db.listPhases(repo));
+  const body = promotionBody(work, target, promotedCards(db, repo, work, since), (await boardApart(db, repo, git)) ? null : db.listPhases(repo));
   if (open[0]) {
     const edit = await editPrTitle(repo, open[0].number, title, gh, body);
     return edit.ok ? { ok: true, state: "updated", url: open[0].url, number: open[0].number } : fail(502, edit.error);

@@ -48,6 +48,9 @@ import type {
   TinyTodo,
 } from "./db.ts";
 import { CARD_CATEGORIES, DECLARABLE_CATEGORIES, isCardStatus, isIntegration, isLiveStatus, isMaxParallel, MAX_AGENTS_CAP, REPORT_TYPES, type DeclarableCategory, type Integration } from "./db.ts";
+import { boardApart } from "./board-apart.ts";
+import { planExportOn } from "./plan-export.ts";
+import { PLAN_PUBLIC_REFUSAL, visibilityProbe } from "./remote-visibility.ts";
 import { lotPrCard, lotView } from "./lot.ts";
 import { lotOverlaps, overlapWarning, phaseStrayWarning } from "./lot-overlap.ts";
 import {
@@ -97,6 +100,7 @@ import { handleFactsRoute } from "./project-facts.ts";
 import { handleQuickRoute } from "./project-quick.ts";
 import { handleMcpSetupRoute } from "./mcp-setup.ts";
 import { handleProjectJoinRoute } from "./project-join.ts";
+import { handleMembersRoute } from "./members.ts";
 import { handleProjectRoute } from "./project-routes.ts";
 import { GOAL_JOURNAL, goalView, handleGoalRoute, recordStartGauge, weekPercent } from "./goal-routes.ts";
 import { isOrchestratorAgent } from "./orchestrator.ts";
@@ -138,7 +142,7 @@ import { liveMigrateBlock, migrationIdentity, migrateToHc } from "./migrate-hc.t
 import { handleMigrateHcRoute } from "./migrate-hc-routes.ts";
 import { ClaudeTranscriptSource } from "./transcript.ts";
 import type { StateEngine } from "./state-engine.ts";
-import type { OutboundPeer } from "./pairing.ts";
+import type { OutboundPeer, PeersView } from "./pairing.ts";
 import { detachOnPeer, diffOnPeer, endOnPeer, environmentChangeRefusal, environmentsForRepo, parseCardEnvironment, promptOnPeer, remoteSessionFor, remoteStateOf, startOnPeer, type RemoteDeps } from "./remote-launch.ts";
 import { assignedElsewhere } from "./claim.ts";
 
@@ -266,7 +270,7 @@ export interface BoardContext {
   /** Lift the idle timeout from this request: a backup of gigabytes answers after minutes of silence. */
   holdOpen?: () => void;
   /** The machines this one drives (`peers.toml`), for a card that runs in a peer's environment. Absent: none. */
-  peers?: { outbound(): readonly OutboundPeer[] };
+  peers?: { outbound(): readonly OutboundPeer[]; view?(): PeersView };
   fetch?: typeof fetch;
   /** The hc core beside the bridge's own engine, for « Migrer vers herdr-core ». Absent: the default socket. */
   hc?: Mux;
@@ -552,6 +556,8 @@ async function route(
   if (deliverables) return deliverables;
   const joined = await handleProjectJoinRoute(pathname, req, ctx);
   if (joined) return joined;
+  const members = await handleMembersRoute(pathname, req, ctx);
+  if (members) return members;
   const share = await handleShareRoute(pathname, req, ctx);
   if (share) return share;
   const mainBranch = await handleMainBranchRoute(pathname, req, ctx);
@@ -762,7 +768,8 @@ async function route(
     return ctx.json({ ok: true, ...saved, ...armedUnderReview(ctx.db, repo) });
   }
 
-  // Whether a lot's end opens the « docs(plan) » PR (plan-export.ts). On by default; the operator's
+  // Whether a lot's end opens the « docs(plan) » PR (plan-export.ts). On by default, off for a
+  // board kept out of the code's repository (`apart`, ADR 0094); the operator's
   // switch, like the integration mode — an agent pane may read it, never set it.
   if (pathname === REPOS_PLAN_EXPORT_ROUTE) {
     if (req.method === "GET") {
@@ -770,7 +777,7 @@ async function route(
       if (denied) return denied;
       const repo = new URL(req.url).searchParams.get("repo");
       if (!repo) return ctx.text("repo required", 400);
-      return ctx.json({ enabled: ctx.db.planExportOf(repo) });
+      return ctx.json({ enabled: await planExportOn(ctx.db, repo), apart: await boardApart(ctx.db, repo) });
     }
     if (req.method !== "POST") return ctx.text("method not allowed", 405);
     if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the plan export is the operator's setting — an agent pane may not change it", 403);
@@ -782,9 +789,13 @@ async function route(
     } catch {
       return ctx.text("bad body", 400);
     }
-    const { path, enabled } = (body ?? {}) as { path?: unknown; enabled?: unknown };
+    const { path, enabled, acceptPublic } = (body ?? {}) as { path?: unknown; enabled?: unknown; acceptPublic?: unknown };
     if (typeof path !== "string" || path.trim() === "") return ctx.text("path required", 400);
     if (typeof enabled !== "boolean") return ctx.text("enabled must be a boolean", 400);
+    if (enabled && acceptPublic !== true && (await boardApart(ctx.db, path.trim()))) {
+      const seen = await visibilityProbe.ask(path.trim(), "origin");
+      if (seen !== "private") return ctx.json({ ok: false, error: PLAN_PUBLIC_REFUSAL, kind: seen }, 409);
+    }
     ctx.db.setPlanExport(path.trim(), enabled);
     ctx.audit.record({ action: "repo.plan_export", session: ctx.session, device: ctx.device, detail: { path: path.trim(), enabled } });
     return ctx.json({ ok: true, enabled });
@@ -882,8 +893,9 @@ async function route(
     const repo = path.trim();
     const value = { provider, model, effort } as RepoModel;
     ctx.db.setRepoModel(repo, adapter.kind, value);
-    // The file beside the repo's worktrees follows the setting at once, « None » included.
-    if (adapter.modelFile) for (const dir of await worktreeDirs(repo)) syncModelFile(adapter, dir, ctx.db.repoModel(repo, adapter.kind));
+    // The file beside the repo's worktrees follows the setting at once, « None » included; none while launches go to hc.
+    const hc = ctx.herdr instanceof CompositeMux && ctx.herdr.launchEngine().engine === "hc";
+    if (adapter.modelFile) for (const dir of await worktreeDirs(repo)) syncModelFile(adapter, dir, hc ? null : ctx.db.repoModel(repo, adapter.kind));
     ctx.audit.record({ action: "repo.model", session: ctx.session, device: ctx.device, detail: { path: repo, kind: adapter.kind, provider, model, effort } });
     return ctx.json({ kind: adapter.kind, value: ctx.db.repoModel(repo, adapter.kind) });
   }

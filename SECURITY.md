@@ -107,6 +107,20 @@ To keep it private:
 - To withdraw it: turn sharing off in the project settings first, then
   `git push <remote> --delete herdwise-board` (and `collie-board` if it is still there). Treat anything already public as copied.
 
+## A board kept out of the code's repository
+
+A board shared on another repository than the code's has other readers. The board then publishes less in the
+code's repository ([ADR 0094](.adr/0094-un-board-hors-du-depot-du-code-n-y-ecrit-que-des-titres.md)). "Another" is judged on the addresses of the
+two remotes; when they cannot be read or compared, it counts as another.
+
+- **Plan PR** (roadmap, decisions, reports): off, unless the operator chose otherwise. Turning it on asks for a
+  confirmation when GitHub says the code is public, or cannot say. A choice made earlier is kept as it is.
+- **PRs and commits the board writes**: the card's title and its short number, never the request or the criteria.
+  The release PR lists titles, without phase names.
+- **Still visible there**: card titles, lot names and branch names.
+- **Agents** are told not to quote a discussion in a commit or a PR. This is an instruction, **not a barrier**.
+- **Not undone**: what was pushed before, and the text of a PR already open.
+
 ## Joining a project
 
 Accepting an invitation clones a repository someone else named, with this machine's git account
@@ -126,3 +140,20 @@ repository is not covered: read the address before you accept, and the code befo
 - **Sharing** is turned on by accepting, never because a board branch exists, with the guards above: a backup first,
   a public remote refused without agreement, and the choice of what goes when the clone was shared elsewhere.
 - **Logs** name the repository as `host/path`: no user name, credential or e-mail address.
+
+## The people of a project
+
+Herdwise can invite and remove people on a project's GitHub repositories, with this machine's `gh` account
+([ADR 0095](.adr/0095-les-membres-d-un-projet-sont-ceux-de-github.md)). GitHub holds the access; the board keeps no list of its own.
+
+- **The operator only**: an agent pane gets a 403 on every write, and may read the list. As everywhere, an agent
+  that runs `gh` itself in its terminal is not stopped by this.
+- **The repository comes from the project's remotes**, never from the request. A request that names one is refused.
+- **Never the owner, never yourself**, and nothing at all when GitHub cannot say who you are.
+- **An invitation gives write access** on a personal repository: GitHub has no read-only right there. On the code's
+  repository, that is the right to push code.
+- **Removing does not take back** what was downloaded, nor the pairing of that person's machine: revoke it in
+  Settings → Peers, or it can still start agents where you allowed it. The preview lists the machines, and says which it
+  cannot attribute to anyone.
+- **A person is matched to the board only on a proof**, never on a likeness of names. A git address is declared by its
+  author: the match informs, it grants nothing.

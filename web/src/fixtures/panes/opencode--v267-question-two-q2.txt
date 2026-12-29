@@ -1,0 +1,20 @@
+
+▪ oc mini v2.6.7 · ~/demo
+
+› TWO
+
+
+  ◆ Questions 2/2
+
+  Which size?
+
+  1. Small About small, one line
+  2. Large About large, one line
+  3. Type your own answer
+
+
+
+
+
+
+  ↑↓ select   enter choose   tab next   esc dismiss

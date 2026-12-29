@@ -134,3 +134,20 @@ tail** — the invariant T2's detector leans on.
 - **Menus are heterogeneous**: pointer rows (`❯ N.`), plain numbered rows, description sub-lines,
   and free-text escape rows ("Type something.", "Tell Claude what to change") all occur; footers
   are the most stable discriminator ("Enter to select/confirm", "Esc to cancel").
+
+## `opencode mini` 2.6.7 (captured 2026-12-29, isolated sandbox on the hc engine, fake model — plain text, no SGR; only the working directory was rewritten to `~/demo`)
+
+hc gives no colours, so the highlighted answer is not in the text. All `blocked` but `idle`.
+
+| Fixture | State / what's in it |
+|---|---|
+| `opencode--v267-idle.txt` | Fresh session, empty input |
+| `opencode--v267-permission.txt` · `-edit.txt` | « Permission required » for a command, and for a file (its diff), three answers |
+| `opencode--v267-permission-no-always.txt` | Same with only « Allow once » and « Reject » |
+| `opencode--v267-permission-cropped.txt` · `-w80.txt` | A command longer than the panel (short scrollbar), at 200 and 80 columns |
+| `opencode--v267-permission-always.txt` | After « Always allow »: the patterns, `Confirm` / `Cancel` |
+| `opencode--v267-permission-reject.txt` | After « Reject » or Escape: the empty reason field |
+| `opencode--v267-question.txt` · `-long.txt` | One question; one that wraps |
+| `opencode--v267-question-freetext.txt` | `-long` after « Type your own answer »: the empty field |
+| `opencode--v267-question-multi.txt` · `-review-multi.txt` | Several choices, one ticked; its review |
+| `opencode--v267-question-two.txt` · `-two-q2.txt` · `-review.txt` | Two questions in one go, then their review |

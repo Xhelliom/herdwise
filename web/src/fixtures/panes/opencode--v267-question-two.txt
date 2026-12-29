@@ -1,0 +1,20 @@
+
+▪ oc mini v2.6.7 · ~/demo
+
+› TWO
+
+
+  ◆ Questions 1/2
+
+  Which color theme?
+
+  1. Dark About dark, one line
+  2. Light About light, one line
+  3. Type your own answer
+
+
+
+
+
+
+  ↑↓ select   enter choose   tab next   esc dismiss

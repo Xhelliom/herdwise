@@ -6,6 +6,7 @@ import { agentNameFor, launchAgent, promptAndConfirm, RESUME_PROMPT, trustFolder
 import { defaultBranchOf, diffFile, diffStat, normalizeRemote, originUrl } from "./git.ts";
 import { boardTab, type Mux } from "./mux/mux.ts";
 import { redactDeep } from "./redact.ts";
+import { inMini, modelArgs, type RepoModel } from "./templates.ts";
 
 // The peer surface (ADR 0046 §2 and §4, as revised by decision bed340b1: no central). Every machine
 // is a full Collie with its board on; `/api/node/*` is one more surface the OTHER peers
@@ -393,6 +394,8 @@ export function liveNodeActions(
   reply: (h: Mux, ...a: Parameters<NodeActions["reply"]>) => ReturnType<NodeActions["reply"]>,
   /** The Claude conversation last held in a checkout, to `--resume` rather than restart (resume-lost.ts's rule). */
   lastConversation: (checkoutPath: string) => Promise<string | null> = async () => null,
+  /** The repo's default model: passed to OpenCode in `mini` only — a peer's Claude keeps its own default. */
+  repoModel: (repoPath: string, kind: string) => RepoModel | null = () => null,
 ): NodeActions {
   // Panes whose agent is still being started: a retry meanwhile must not launch a second one.
   const starting = new Set<string>();
@@ -430,7 +433,7 @@ export function liveNodeActions(
       const resumed = env.agent === "claude" ? await lastConversation(wt.checkoutPath).catch(() => null) : null;
       void (async () => {
         try {
-          await launchAgent(c, wt.paneId, env.agent, agentNameFor(branch), undefined, resumed ? ["--resume", resumed] : undefined);
+          await launchAgent(c, wt.paneId, env.agent, agentNameFor(branch), undefined, resumed ? ["--resume", resumed] : inMini(env.agent, wt.paneId) ? modelArgs(env.agent, null, undefined, repoModel(env.repoPath, env.agent), wt.paneId) : undefined);
           await promptAndConfirm(c, wt.paneId, resumed ? RESUME_PROMPT : prompt, undefined, { firstAfterLaunch: true });
         } catch (err) {
           // A pane with no agent would sit on the owner's machine: close it, keep the checkout — the

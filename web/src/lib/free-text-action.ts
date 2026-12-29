@@ -7,6 +7,7 @@ import { sendKeys, sendReply } from "./api";
 import { detectPromptSelect, type PromptModel } from "./harness/claude/prompt-select";
 import { detectWizard, type WizardModel } from "./harness/claude/wizard";
 import { entryGuard, pollUntil, sanitizeTypedText, type ActionResult, type Sleep } from "./harness/guard";
+import { submitOpenCodeText } from "./opencode-action";
 import type { StyledLine } from "./blocks";
 
 export const FREE_TEXT_MAX_LENGTH = 1000;
@@ -34,6 +35,7 @@ export async function submitFreeText(args: {
   const row = rowOf(args.model);
   const text = sanitizeTypedText(args.text, FREE_TEXT_MAX_LENGTH);
   if (!row || !text) return { status: "changed" };
+  if ("harness" in args.model) return submitOpenCodeText({ ...args, prompt: args.model, text });
 
   const guarded = await entryGuard(args, args.model, detect, (a, b) => a.signature === b.signature);
   if (guarded) return guarded;

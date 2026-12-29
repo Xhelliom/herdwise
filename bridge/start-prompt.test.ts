@@ -3,9 +3,11 @@ import { describe, expect, it } from "bun:test";
 import { startCard } from "./cards.ts";
 import type { Config } from "./config.ts";
 import { BoardDb } from "./db.ts";
+import { owedStep } from "./flows.ts";
+import { Hlc } from "./journal.ts";
 import type { Mux } from "./mux/mux.ts";
 import { resumeRun, RunCoordinator, runState, type RunPorts } from "./run.ts";
-import { owedPrompt, resendPrompt } from "./start-prompt.ts";
+import { owedPrompt, recordPromptFailed, resendPrompt } from "./start-prompt.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
 const TIMED_OUT = "hc terminal.send: timed out after 20000ms";
@@ -155,16 +157,56 @@ describe("a first prompt that never went out (send expired), then the lot resume
 });
 
 describe("owedPrompt", () => {
-  const failed = { id: 5, type: "card.start_failed", payload: { stage: "agent.prompt", prompt: "P", turn: 2 } };
+  const kept = { id: 5, type: "card.prompt_kept", payload: { prompt: "P", turn: 2 } };
   it("is the last failed first prompt, until one went out, a session opened or the card landed", () => {
-    expect(owedPrompt([failed])).toEqual({ id: 5, prompt: "P", turn: 2 });
-    expect(owedPrompt([{ id: 6, type: "card.status", payload: { to: "working" } }, failed])).not.toBeNull();
+    expect(owedPrompt([kept])).toEqual({ id: 5, prompt: "P", turn: 2 });
+    expect(owedPrompt([{ id: 6, type: "card.status", payload: { to: "working" } }, kept])).not.toBeNull();
     for (const e of [
       { id: 6, type: "card.prompted", payload: {} },
       { id: 6, type: "session.opened", payload: {} },
       { id: 6, type: "card.status", payload: { to: "review" } },
     ])
-      expect(owedPrompt([e, failed])).toBeNull();
-    expect(owedPrompt([{ ...failed, payload: { stage: "agent.start" } }])).toBeNull();
+      expect(owedPrompt([e, kept])).toBeNull();
+    // A pipeline step's prompt is `startCard`'s to resume, not this agent's.
+    expect(owedPrompt([{ ...kept, payload: { prompt: "P", step: 1 } }])).toBeNull();
+  });
+});
+
+describe("a prompt from another machine", () => {
+  const REPO = "/r/shared";
+  const board = () => {
+    const db = new BoardDb(":memory:");
+    db.setRepoShare(REPO, "origin");
+    return db;
+  };
+  const [ca, cb] = [new Hlc("aaaaaaaaaaaa"), new Hlc("bbbbbbbbbbbb")];
+
+  it("is never resent: not from the failure a peer shares, nor from a forged kept prompt", () => {
+    const [a, b] = [board(), board()];
+    const card = a.createCard({ title: "c", repoPath: REPO });
+    // What an older version shared, and what a forged journal could say.
+    a.recordEvent(card.id, "card.start_failed", { stage: "agent.prompt", error: "x", prompt: "THEIRS", turn: 1 });
+    const lines = a.journalOutbox(REPO, ca, "alice@x.io");
+    const failed = lines.find((l) => l.event.fields.type === "card.start_failed")!;
+    const forged = { ...failed, event: { ...failed.event, hlc: ca.next(), fields: { ...failed.event.fields, type: "card.prompt_kept", payload: { prompt: "THEIRS", turn: 1 } } } };
+    b.applyJournal(REPO, [...lines, forged], cb);
+    expect(b.listEvents(card.id).some((e) => e.type === "card.start_failed")).toBe(true);
+    expect(owedPrompt(b.listEvents(card.id))).toBeNull();
+  });
+
+  it("a pipeline step a peer failed is resumed without their prompt", () => {
+    const [a, b] = [board(), board()];
+    const card = a.createCard({ title: "c", repoPath: REPO });
+    a.recordEvent(card.id, "card.start_failed", { stage: "pipeline", step: 1, role: "r", prompt: "THEIRS", error: "x" });
+    b.applyJournal(REPO, a.journalOutbox(REPO, ca, "alice@x.io"), cb);
+    expect(owedStep(b.listEvents(card.id))).toEqual({ index: 1, prompt: null });
+  });
+
+  it("the prompt kept here is not shared, and stays owed here", () => {
+    const db = board();
+    const card = db.createCard({ title: "c", repoPath: REPO });
+    recordPromptFailed(db, card.id, Object.assign(new Error("x"), { turnBefore: 4 }), "MINE");
+    expect(owedPrompt(db.listEvents(card.id))).toMatchObject({ prompt: "MINE", turn: 4 });
+    expect(JSON.stringify(db.journalOutbox(REPO, ca, "a@x"))).not.toContain("MINE");
   });
 });

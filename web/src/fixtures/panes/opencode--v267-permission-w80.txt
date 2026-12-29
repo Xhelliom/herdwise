@@ -1,0 +1,53 @@
+
+▪ oc mini v2.6.7 · ~/demo
+
+› ASK
+
+Tool said: User has answered your questions: "Which color theme?"="Light".
+You can now continue with the user's answers in mind.
+
+› PERM CMD:python - <<EOF
+print(1)
+print(2)
+print(3)
+print(4)
+print(5)
+print(6)
+print(7)
+print(8)
+print(9)
+print(10)
+print(11)
+print(12)
+EOF
+
+Step interrupted
+
+› PERM CMD:for i in 1 2 3; do echo first line of a rather long command that goes
+on and on past the edge of an eighty column terminal; done
+echo line 1
+echo line 2
+echo line 3
+echo line 4
+echo line 5
+echo line 6
+echo line 7
+echo line 8
+echo line 9
+echo line 10
+echo line 11
+echo line 12
+
+
+  △ Permission required
+
+   # Shell command                                                          █
+                                                                            █
+  $ for i in 1 2 3; do echo first line of a rather long command that goes   █
+  on and on past the edge of an eighty column terminal; done
+  echo line 1
+  echo line 2
+  echo line 3
+
+
+   Allow once   Always allow   Reject     ⇆ select  enter confirm  esc reject

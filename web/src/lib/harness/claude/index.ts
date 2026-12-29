@@ -4,7 +4,7 @@
 // wires them into the two HarnessAdapter surfaces: the block pipeline (claudeBuildBlocks) and the
 // chrome re-surfacing probes (extractStatusLines / extractInputDraft, re-exported from ./chrome).
 //
-// Every OTHER agent (codex, opencode, pi, a bare shell, or an unknown/absent agent) has an unverified
+// OpenCode has its own adapter (../opencode.ts). Every OTHER agent (codex, pi, a bare shell, or an unknown/absent agent) has an unverified
 // TUI shape, so it has no adapter and keeps the plain raw terminal mirror — running Claude's matchers
 // on it could mis-lift a menu, strip real output as "chrome", or paint a bogus status strip.
 
@@ -80,8 +80,5 @@ export { extractStatusLines, extractInputDraft, isCollapsedDraft };
 export const claudeAdapter: HarnessAdapter = {
   agent: "claude",
   buildBlocks: claudeBuildBlocks,
-  extractStatusLines,
-  extractInputDraft,
-  isCollapsedDraft,
-  hasInputBox,
+  inputBox: { extractStatusLines, extractInputDraft, isCollapsedDraft, hasInputBox },
 };

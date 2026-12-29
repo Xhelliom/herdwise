@@ -24,6 +24,7 @@ import { boardBranchPrefix, type Config } from "./config.ts";
 import { isAutoHandoffPending, type AgentTemplate, type BoardDb, type BoardEvent, type Card, type CardSession, type Run } from "./db.ts";
 import { GATE_TIMEOUT_MS, gateHolder, gatePrompt, gatesWaiting, parseGate, runGate, type GateResult } from "./gate.ts";
 import { baseOf, cardDiffSummary, integrationOf, mergeConflicts, mergeModesOf, resolveBase, revOf, worktreePathFor } from "./git.ts";
+import { outwardCard } from "./board-apart.ts";
 import { runMergePlan } from "./merge-plan.ts";
 import type { Mux } from "./mux/mux.ts";
 import { askEvery, mergeCard, mergeWhenReady, notePrOutcome, prForCard, prStatusFor, resolveConflict, type MergeGate } from "./integrate.ts";
@@ -1009,7 +1010,7 @@ export function runHook(
         run = db.getRun(run.id) ?? run;
       }
       if (card.baseRef !== run.lotBranch) db.patchCard(card.id, { baseRef: run.lotBranch }, "folded into the lot");
-      const r = await foldIntoLot(card.repoPath!, run.lotBranch!, card.branch!, card, run.lotBase);
+      const r = await foldIntoLot(card.repoPath!, run.lotBranch!, card.branch!, await outwardCard(db, card), run.lotBase);
       return r.ok ? { ok: true } : { ok: false, error: { kind: r.kind, message: r.error } };
     },
     openPr: async (card, gate) => {

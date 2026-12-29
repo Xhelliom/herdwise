@@ -2,6 +2,7 @@
 // when the PR merges. This follows those PRs on `engine.onUpdate` — no timer — reading everything from
 // the journal, so a bridge restart picks every follow up again on its first tick.
 
+import { outwardCard } from "./board-apart.ts";
 import type { BoardDb, Card } from "./db.ts";
 import { parseGate, runGate, type GateResult } from "./gate.ts";
 import { worktreePathFor, type PrStatus } from "./git.ts";
@@ -130,7 +131,7 @@ export function prFollowHook(db: BoardDb, herdr: Mux): (snap: EngineSnapshot) =>
       }
       return { runId, ok, why: ok ? "gate green" : "the gate is red — not merging" };
     },
-    land: async (card, gate) => ((await exclusive(integrating, card.id, () => mergeWhenReady(db, card.id, card.repoPath!, card.branch!, { ...gate, merge: { mode: "squash", ...humanMessage(card) } }))).busy ? "busy" : undefined),
+    land: async (card, gate) => ((await exclusive(integrating, card.id, async () => mergeWhenReady(db, card.id, card.repoPath!, card.branch!, { ...gate, merge: { mode: "squash", ...humanMessage(await outwardCard(db, card)) } }))).busy ? "busy" : undefined),
     fileAsDone: (card) => fileAsDone(db, herdr, card),
     held: (card) => integrating.has(card.id),
   });

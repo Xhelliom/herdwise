@@ -16,6 +16,7 @@
 // The threshold nudges; the tap decides. The NOTE may be asked for on its own — auto-handoff.ts does,
 // just before an idle session's prompt cache expires — but replacing the agent is still a tap.
 
+import { apartRule } from "./board-apart.ts";
 import { whileLaunching } from "./mention-wake.ts";
 import { leanArgs } from "./lean-launch.ts";
 import { join } from "node:path";
@@ -285,10 +286,10 @@ async function swapToFreshSessionNow(
   // The model the card's role was launched with (its journal says), else the repo's default.
   // shortcut: the shipped adapter table, not agents.toml — thread `adapters` here if a kind's flag is ever overridden.
   const role = db.listEvents(card.id, 200).find((e) => e.type === "card.template" || e.type === "card.pipeline_step");
-  const args = modelArgs(kind, (role?.payload as { model?: string } | undefined)?.model, undefined, db.repoModel(card.repoPath, kind));
-  syncAtLaunch(BUILTIN_ADAPTERS[kind], cwd, card.repoPath, db.repoModel(card.repoPath, kind));
+  const args = modelArgs(kind, (role?.payload as { model?: string } | undefined)?.model, undefined, db.repoModel(card.repoPath, kind), created.paneId);
+  syncAtLaunch(BUILTIN_ADAPTERS[kind], cwd, card.repoPath, db.repoModel(card.repoPath, kind), created.paneId);
   await launchAgent(herdr, created.paneId, kind, agentNameFor(card.branch ?? card.title), undefined, [...args, ...leanArgs(kind, cfg, card.repoPath, db.repoKeptMcp(card.repoPath), cwd, card.spec)]);
-  await promptAndConfirm(herdr, created.paneId, continuationPrompt(card), undefined, {
+  await promptAndConfirm(herdr, created.paneId, continuationPrompt(card) + (await apartRule(db, card.repoPath)), undefined, {
     firstAfterLaunch: true,
   });
   db.setStatus(card.id, "working", "handed off to a fresh session");

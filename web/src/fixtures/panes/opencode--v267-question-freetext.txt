@@ -1,0 +1,20 @@
+
+▪ oc mini v2.6.7 · ~/demo
+
+› LONG
+
+
+  ◆ Questions
+
+  The migration touches the billing tables, the notification queue and the public API at the same time, and a rollback after the first write is expensive. Considering that the staging run finished
+  with two flaky tests and that the on-call engineer is only available until 18:00, which rollout strategy do you want me to follow for tonight's release?
+
+  Type your answer
+
+
+
+
+
+
+
+  enter save   esc dismiss

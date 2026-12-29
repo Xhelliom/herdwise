@@ -19,7 +19,8 @@
 import { sendKeys } from "./api";
 import { type PromptModel, type PromptOption } from "./blocks";
 import { detectPromptSelect } from "./harness/claude/prompt-select";
-import { entryGuard, type ActionResult } from "./harness/guard";
+import { entryGuard, type ActionResult, type Sleep } from "./harness/guard";
+import { submitOpenCodeOption } from "./opencode-action";
 
 /**
  * Whether two detected dialogs are the SAME on-screen prompt — not merely the same shape. `signature`
@@ -60,7 +61,10 @@ export async function submitPromptOption(args: {
   option: PromptOption;
   /** The session the pane lives in (undefined = primary) — scopes the read + keystroke. */
   session?: string;
+  /** Test seam for the poll pacing. */
+  sleep?: Sleep;
 }): Promise<PromptActionResult> {
+  if (args.prompt.harness === "opencode") return submitOpenCodeOption(args);
   const { paneId, prompt, option, session } = args;
 
   const guarded = await entryGuard(args, prompt, detectPromptSelect, promptsEqual);

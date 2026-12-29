@@ -40,6 +40,8 @@ export interface RepoSync {
   refetch: boolean;
   /** The remote was unreachable: nothing is sent until a fetch gets through again. */
   offline: boolean;
+  /** The remote answered that this pair has no access any more, or that the repository is gone. Waits like `offline`. */
+  gone: boolean;
   /** The remote refused this pair's push (rights): the repo's entity writes are refused, with this reason. */
   readOnly: string | null;
   /**
@@ -59,7 +61,7 @@ export interface RepoSync {
   syncedAt: number | null;
 }
 
-const fresh = (): RepoSync => ({ busy: false, lastFetch: -Infinity, lastSend: -Infinity, refetch: false, offline: false, readOnly: null, rewritten: false, foreign: false, legacy: true, outdated: [], error: null, syncedAt: null });
+const fresh = (): RepoSync => ({ busy: false, lastFetch: -Infinity, lastSend: -Infinity, refetch: false, offline: false, gone: false, readOnly: null, rewritten: false, foreign: false, legacy: true, outdated: [], error: null, syncedAt: null });
 
 /**
  * What a repo's tick does: nothing, a send, or a fetch then a send. Pure, so the throttle is tested
@@ -69,7 +71,7 @@ const fresh = (): RepoSync => ({ busy: false, lastFetch: -Infinity, lastSend: -I
 export function plan(s: RepoSync, now: number, unsent: number): { fetch: boolean } | null {
   if (s.busy) return null;
   if (s.refetch || now - s.lastFetch >= FETCH_EVERY_MS) return { fetch: true };
-  if (unsent > 0 && !s.offline && !s.readOnly && !s.rewritten && !s.foreign && now - s.lastSend >= SEND_EVERY_MS) return { fetch: false };
+  if (unsent > 0 && !s.offline && !s.gone && !s.readOnly && !s.rewritten && !s.foreign && now - s.lastSend >= SEND_EVERY_MS) return { fetch: false };
   return null;
 }
 
@@ -117,10 +119,10 @@ const states = new Map<string, RepoSync>();
 export function journalStatus(
   db: BoardDb,
   path: string,
-): { unsent: number; skipped: number; readOnly: string | null; offline: boolean; rewritten: boolean; foreign: boolean; outdated: boolean; error: string | null } | null {
+): { unsent: number; skipped: number; readOnly: string | null; offline: boolean; gone: boolean; rewritten: boolean; foreign: boolean; outdated: boolean; error: string | null } | null {
   if (!db.repoShare(path)) return null;
   const s = states.get(path) ?? fresh();
-  return { unsent: db.journalUnsent(path), skipped: db.journalSkipped(path), readOnly: s.readOnly, offline: s.offline, rewritten: s.rewritten, foreign: s.foreign, outdated: s.outdated.length > 0, error: s.error };
+  return { unsent: db.journalUnsent(path), skipped: db.journalSkipped(path), readOnly: s.readOnly, offline: s.offline, gone: s.gone, rewritten: s.rewritten, foreign: s.foreign, outdated: s.outdated.length > 0, error: s.error };
 }
 
 /**
@@ -353,7 +355,7 @@ export class JournalSync {
       s.refetch = false;
       const r = await this.git.receive(repo, remote);
       if (!r.ok) return this.fail(s, r);
-      s.offline = false;
+      s.offline = s.gone = false;
       s.syncedAt = this.now();
       // Unshared while the fetch was out: what it brought is no longer this repo's to apply.
       if (this.db.repoShare(repo) !== remote) return;
@@ -372,6 +374,7 @@ export class JournalSync {
    */
   private async received(repo: string, remote: string, s: RepoSync, r: JournalRead): Promise<JournalFailure | null> {
     if (r.rewritten) s.rewritten = true;
+    s.gone = false;
     s.foreign = false;
     s.legacy = !!r.legacy;
     s.outdated = (r.legacy?.outdated ?? []).filter((p) => p !== this.clock.pairId);
@@ -426,7 +429,7 @@ export class JournalSync {
     }
     if (outbox.length > 0) this.db.dropJournalOutbox(repo, outbox.at(-1)!.seq);
     s.syncedAt = this.now();
-    s.offline = false;
+    s.offline = s.gone = false;
     s.readOnly = null;
     if (own) s.rewritten = false;
     s.error = null;
@@ -437,7 +440,8 @@ export class JournalSync {
     s.error = f.error;
     // No retry loop: each case waits for a later tick, which plan() paces.
     if (f.kind === "rejected") s.refetch = true;
-    else if (f.kind === "unreachable") s.offline = true;
+    else if (f.kind === "unreachable") Object.assign(s, { offline: true, gone: false });
+    else if (f.kind === "gone") Object.assign(s, { gone: true, offline: false });
     else if (f.kind === "foreign") s.foreign = true;
     else if (f.kind === "denied") s.readOnly = `read-only: the remote refused this pair's push — ${f.error}`;
   }

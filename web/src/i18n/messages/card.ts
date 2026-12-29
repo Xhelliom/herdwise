@@ -83,6 +83,7 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "held.chip": { en: "In hand", fr: "En main" },
   "held.take": { en: "I'll take it", fr: "Je le prends" },
   "held.release": { en: "Give back to the lead", fr: "Rendre au lead" },
+  "journal.promptKept": { en: "Prompt kept on this machine for the retry", fr: "Consigne gardée sur cette machine pour le renvoi" },
   "journal.startFailed": { en: "Start failed at {stage}: {error}", fr: "Échec du démarrage à l'étape {stage} : {error}" },
   "journal.remoteLaunched": { en: "Launched on {peer} ({environment}), branch {branch}", fr: "Lancée sur {peer} ({environment}), branche {branch}" },
   "card.detach.label": { en: "Detach the agent", fr: "Détacher l'agent" },
@@ -136,6 +137,7 @@ export const card = defineMessages({  // the card's journal (components/card-jou
   "journal.aSubtask": { en: "a sub-task", fr: "une sous-tâche" },
   // new card sheet (components/new-card-sheet.tsx)
   "newcard.derivedTitle": { en: "Derived title:", fr: "Titre déduit :" },
+  "newcard.titleVisible": { en: "This title will be visible in the repository.", fr: "Ce titre sera visible dans le dépôt." },
   "newcard.add": { en: "Add to backlog", fr: "Ajouter au backlog" },
   "newcard.failed": { en: "Card not created: {error}", fr: "Carte non créée : {error}" },
   "newcard.what": { en: "What needs doing (dictate away)", fr: "Ce qu'il y a à faire (dicte librement)" },

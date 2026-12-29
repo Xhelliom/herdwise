@@ -84,6 +84,8 @@ session_id = false
 # session of the directory created after the pane's agent started; any ambiguity needs the mirror,
 # and no proof means no gauge — a gauge that might be wrong is worse than no gauge.
 opencode_db = true
+# Under herdr-core OpenCode opens in `opencode mini`, which takes `--model provider/model#variant`
+# (measured on 2.6.7; `inMini` and `modelArgs`, bridge/templates.ts). What follows is herdr 0.9 only.
 # No `model_flag`: the TUI herdr starts (opencode v2.2.6) answers « Unrecognized flag: --model »
 # (`run`/`mini` have one, the TUI not), and herdr passes no environment. What it does read is a
 # `model = "provider/model#variant"` in an opencode.json found walking up from its directory —

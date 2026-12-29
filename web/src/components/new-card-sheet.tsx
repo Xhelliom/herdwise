@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { useHoldReload } from "@/lib/reload-guard";
 import { cn } from "@/lib/utils";
 import { boardErrorMessage, fetchRepos, normalizeTag, setRepoHidden, type CardInput, type RepoChoice } from "@/lib/board";
+import { TitleVisibleNote } from "@/components/title-visible-note";
 import { TagField } from "@/components/tag-field";
 import { AgentKindPicker } from "@/components/agent-kind-picker";
 import { FlowPicker } from "@/components/flow-picker";
@@ -215,6 +216,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
               {t("newcard.derivedTitle")} <span className="text-foreground">{title}</span>
             </p>
           )}
+          <TitleVisibleNote repo={open && repoPath ? repoPath : null} />
           <Button
             variant="brand"
             onClick={create}

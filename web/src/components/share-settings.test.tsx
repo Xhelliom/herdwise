@@ -81,6 +81,12 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Lecture seule : protected branch");
   });
 
+  it("tells an access withdrawn from a network failure", async () => {
+    await show({ ...base, share: "origin", sync: { unsent: 1, readOnly: null, offline: false, gone: true, rewritten: false, error: "x" } });
+    expect(screen.getByRole("status")).toHaveTextContent("Tu n'as plus accès, ou le dépôt a disparu");
+    expect(screen.queryByText(/Hors ligne/)).toBeNull();
+  });
+
   it("signals a rewritten remote and resends this pair's journal on the gesture", async () => {
     await show({ ...base, share: "origin", sync: { unsent: 2, readOnly: null, offline: false, rewritten: true, error: null } });
     expect(screen.getByRole("status")).toHaveTextContent("Historique réécrit sur le remote");

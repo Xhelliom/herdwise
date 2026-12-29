@@ -1,0 +1,25 @@
+
+▪ oc mini v2.6.7 · ~/demo
+
+› LONG
+
+Tool said: User has answered your questions: "The migration touches the billing tables, the notification queue and the public API at the same time, and a rollback after the first write is
+expensive. Considering that the staging run finished with two flaky tests and that the on-call engineer is only available u
+
+Build · Fake · 1m 51s
+
+› PERM
+
+
+  △ Reject permission
+
+  Tell OpenCode what to do differently
+
+
+
+
+
+
+
+
+  Tell OpenCode what to do differently                                                                                                                                      enter confirm  esc cancel

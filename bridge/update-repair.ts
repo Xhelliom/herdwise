@@ -6,6 +6,7 @@
 import { PANE_HEADER, type BoardContext } from "./board-routes.ts";
 import { agentNameFor, launchAgent, promptAndConfirm, trustFolder } from "./cards.ts";
 import { boardTab } from "./mux/mux.ts";
+import { inMini, modelArgs } from "./templates.ts";
 import { lastUpdateFailure, PLUGIN_CHECKOUT, type UpdateFailure } from "./rollback.ts";
 
 export const UPDATE_REPAIR_ROUTE = "/api/update/repair";
@@ -44,7 +45,7 @@ export async function handleUpdateRepairRoute(
     const created = await ctx.herdr.createWorkspace({ cwd: deps.checkout, label: "update-repair", show: boardTab(`update-repair-${id}`, deps.checkout, kind) });
     ctx.audit.record({ action: "update.repair", paneId: created.paneId, session: ctx.session, device: ctx.device, detail: { checkout: deps.checkout, command: failure.command } });
     if (kind === "claude") trustFolder(deps.checkout);
-    await launchAgent(ctx.herdr, created.paneId, kind, agentNameFor(`${kind}-update-repair-${id}`));
+    await launchAgent(ctx.herdr, created.paneId, kind, agentNameFor(`${kind}-update-repair-${id}`), undefined, inMini(kind, created.paneId) ? modelArgs(kind, null, ctx.adapters, ctx.db.repoModel(deps.checkout, kind), created.paneId) : []);
     await promptAndConfirm(ctx.herdr, created.paneId, repairBrief(failure, deps.checkout), undefined, { firstAfterLaunch: true });
     return ctx.json({ ok: true, pane: { paneId: created.paneId } });
   } catch (err) {

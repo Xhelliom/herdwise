@@ -36,3 +36,17 @@
 - **Discussion** and `@name` ([08](./08-discussion-mentions.md)). Sync ~1 min.
 - A lot is launched only by its creator.
 - Reviews, protected branches, releases, sharing the board: [14](./14-team-review-and-release.md).
+
+## Invite someone to a project (GitHub)
+1. The project's **Settings** tab → **Members**: one line per person, with access to the code and the board.
+2. **Invite** → their GitHub login. Read what will happen → **Send the invitation**.
+3. **Send them this**: **Copy** or **Share** the message. Herdwise sends no e-mail. They paste it in **Join a project**.
+4. **Remove** on their line: read what gets cut and what stays open → **Confirm the removal**.
+
+**What you should see**: the person under **Pending invitations** until they accept (**Cancel the invitation** withdraws it).
+
+**Traps**
+- People with the code see what agents publish there (commits, pull requests).
+- Removing does not revoke their machines (**Settings → Peers**) or take back what they downloaded.
+- “gh is not signed in”: run `gh auth login` on this machine, then **Try again**.
+- Only a repository administrator invites or removes. Another host than GitHub: use its own page.

@@ -68,6 +68,13 @@ export const about = defineMessages({
     fr: "Ouvrez herdr-app, ou ajoutez <c>hc server start</c> au démarrage de votre bureau — jamais depuis le pane d'un agent. Voir le README, « herdr-core ».",
   },
 
+  "about.opencode": { en: "OpenCode", fr: "OpenCode" },
+  "about.opencode.conflict": {
+    en: "Versions {versions} both ran in the last hour. They share one background service and cut each other off. Found: <c>{paths}</c>",
+    fr: "Les versions {versions} ont tourné dans la dernière heure. Elles partagent un seul service d'arrière-plan et se coupent l'une l'autre. Trouvés : <c>{paths}</c>",
+  },
+  "about.opencode.conflict.fix": { en: "Keep only one.", fr: "Gardez-en une seule." },
+
   "about.service": { en: "Service", fr: "Service" },
   "about.service.ok": { en: "Run by systemd --user, started at boot, lingering on: it survives your logout.", fr: "Lancé par systemd --user, activé au boot, lingering actif : il survit à votre déconnexion." },
   "about.service.manual": { en: "Not run by systemd: it stops with the terminal that started it.", fr: "Pas lancé par systemd : il s'arrête avec le terminal qui l'a démarré." },

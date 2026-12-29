@@ -51,7 +51,7 @@ export interface LegacyRead {
  */
 export async function receiveLegacy(repo: string, remote: string, before: string | null, absent: boolean, git: GitRunner): Promise<LegacyRead | JournalFailure> {
   const f = await git(["fetch", "--no-tags", "--no-write-fetch-head", remote, `+${LEGACY_BRANCH}:${LEGACY_REF}`], repo);
-  if (!f.ok && !/couldn't find remote ref/i.test(f.stderr)) return journalFailure(f.stderr || f.stdout);
+  if (!f.ok && !/couldn't find remote ref/i.test(f.stderr)) return journalFailure(f.stderr || f.stdout, true);
   const out: LegacyRead = { ok: true, present: false, tip: null, rewritten: false, covers: false, outdated: [] };
   const tip = await revOf(repo, LEGACY_REF, git);
   if (!tip) return out;

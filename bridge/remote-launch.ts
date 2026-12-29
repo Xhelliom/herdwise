@@ -1,3 +1,4 @@
+import { apartRule } from "./board-apart.ts";
 import { branchFromTitle, initialPrompt } from "./cards.ts";
 import { mentionNotice, mentionOwed, recordMentionTold } from "./mention-wake.ts";
 import { claimForLaunch } from "./claim.ts";
@@ -182,7 +183,7 @@ export async function startOnPeer(d: RemoteDeps, card: Card): Promise<{ ok: true
   // No local pane for the waker: an `@agent` owed rides the launch prompt, and nothing after it (mention-wake.ts).
   // No image path in its notice either: the files are on this machine, the agent is not.
   const mention = mentionOwed(d.db, card.id);
-  const prompt = `${initialPrompt(card)}\n\n${DELIVER_PROMPT}${mention ? `\n\n${mentionNotice(card.id, mention.from)}` : ""}`;
+  const prompt = `${initialPrompt(card)}${await apartRule(d.db, card.repoPath)}\n\n${DELIVER_PROMPT}${mention ? `\n\n${mentionNotice(card.id, mention.from)}` : ""}`;
   const r = await call(d, peer, "/api/node/launch", { body: { environment, prompt, branch }, timeoutMs: LAUNCH_TIMEOUT_MS });
   if (!ok(r) || typeof r.body.paneId !== "string") return failed(peerRefusal(peer.name, environment, r), "peer", peer.name);
   const session = { peer: peer.name, environment, paneId: r.body.paneId, branch: typeof r.body.branch === "string" ? r.body.branch : branch };
