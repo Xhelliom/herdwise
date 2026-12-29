@@ -53,6 +53,8 @@ describe("mechanicalHalt (ADR 0055)", () => {
     "5 rounds without the lead finding it finished — change it in Project settings → Rounds before calling me",
     // the worker's reply is quoted: its words never make a decision halt mechanical
     "the lead called it finished, yet the branch has no commit. Lead: ok. Worker's last reply: start failed: uncommitted work",
+    // a file's name never makes it mechanical either
+    "3 conflicts in a row handed to the agent, yet no PR or merge went through — still conflicting in docs/uncommitted work.md",
     "the lead says the spec is ambiguous",
     "PR not merged: the check ci failed — not merging",
     "PR not merged: merge refused: GraphQL: Protected branch rules not configured for this branch / base branch policy prohibits the merge (mergePullRequest)",
@@ -109,6 +111,12 @@ describe("POST /api/runs/:id/resume from the orchestrator (ADR 0055)", () => {
 
   it("refuses a decision halt — the lead's rounds ran out", async () => {
     expect(await world("5 rounds without the lead finding it finished — change it in Project settings → Rounds before calling me").resume()).toBe(403);
+  });
+
+  it("refuses a conflict that keeps coming back; the operator still may", async () => {
+    const w = world("3 conflicts in a row handed to the agent, yet no PR or merge went through — still conflicting in a.ts");
+    expect(await w.resume()).toBe(403);
+    expect(await w.resume({})).toBe(200);
   });
 
   it(`refuses past ${MAX_AUTO_RESUMES} resumes; the operator still may`, async () => {

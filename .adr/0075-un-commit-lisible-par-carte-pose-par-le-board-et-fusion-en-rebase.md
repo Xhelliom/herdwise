@@ -1,6 +1,7 @@
 # 0075 — Un commit lisible par carte, posé par le board, et la PR d'un lot fusionnée en rebase
 
 Statut : Accepté. Amende [0041](./0041-a-lot-can-open-one-pr-for-all-its-cards.md) (la fusion `--no-ff` dans la branche de lot).
+Amendé par [0089](./0089-la-carte-qui-apporte-la-base-la-donne-pour-second-parent.md) (second parent quand la carte apporte la base).
 
 ## Context
 
