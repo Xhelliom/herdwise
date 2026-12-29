@@ -5,13 +5,14 @@ import { join } from "node:path";
 
 import { gitFreeEnv } from "./test-env.ts";
 
-// Audit P6: the gate skips the suites only on the very commit the pre-push ran them green on.
+// Audit P6: the gate skips the suites only on the very commit a run noted them green on.
 const script = join(import.meta.dir, "tests-passed.sh");
 let repo = "";
 afterEach(() => repo && rmSync(repo, { recursive: true, force: true }));
 
 const git = (...a: string[]) => Bun.spawnSync(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { env: gitFreeEnv });
 const run = (...a: string[]) => Bun.spawnSync(["bash", script, ...a], { cwd: repo, env: gitFreeEnv }).exitCode;
+const record = () => run("record", git("rev-parse", "HEAD").stdout.toString().trim());
 const commit = (file: string) => (writeFileSync(join(repo, file), file), git("add", "-A"), git("commit", "-q", "-m", file));
 
 describe.skipIf(process.platform === "win32" || !Bun.which("bash"))("tests-passed.sh", () => {
@@ -20,7 +21,7 @@ describe.skipIf(process.platform === "win32" || !Bun.which("bash"))("tests-passe
     git("init", "-q");
     commit("a");
     expect(run()).toBe(1); // no note: run
-    run("record");
+    record();
     expect(run()).toBe(0); // same commit: skip
     writeFileSync(join(repo, "a"), "changed");
     expect(run()).toBe(1); // same commit, edited tree: run
@@ -37,9 +38,9 @@ describe.skipIf(process.platform === "win32" || !Bun.which("bash"))("tests-passe
     repo = mkdtempSync(join(tmpdir(), "tests-passed-"));
     git("init", "-q");
     commit("a");
-    run("record");
+    record();
     writeFileSync(join(repo, "a"), "changed");
-    run("record");
+    record();
     git("checkout", "-q", "--", "a");
     expect(run()).toBe(1);
   });
