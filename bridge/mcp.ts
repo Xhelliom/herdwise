@@ -34,7 +34,8 @@ const TEXT_EXT = new Set([".md", ".markdown", ".txt", ".csv", ".tsv", ".json", "
 const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 /** Past this an image comes back as metadata: a client refuses a picture this big anyway. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const threadText = (comments: Json[]) => comments.map((c) => `[${new Date(c.ts).toISOString()}] ${c.by ?? "?"} (${c.chiefName ? `${c.chiefName}, chief of phase « ${c.chiefPhase} »` : c.as}) : ${c.text}`).join("\n");
+const threadText = (comments: Json[]) => comments.map((c) => `[${new Date(c.ts).toISOString()}] ${c.by ?? "?"} (${c.chiefName ? `${c.chiefName}, chief of phase « ${c.chiefPhase} »` : c.as}) : ${c.text}${c.attachment ? `\n--- pièce jointe : ${c.attachment.title} ---\n${c.attachment.text}\n--- fin de la pièce jointe ---` : ""}`).join("\n");
+const ATTACHMENT_PROP = { type: "object", description: "Pièce jointe : le contenu complet derrière un message court (titre d'une ligne, 120 caractères au plus ; texte Markdown, 12000 au plus). Les mentions n'y sont pas lues.", properties: { title: { type: "string" }, text: { type: "string" } }, required: ["title", "text"] };
 
 export function createMcp(env: McpEnv, fetchFn: typeof fetch = fetch) {
   const base = (env.HERDWISE_URL || `http://127.0.0.1:${env.HERDWISE_PORT || 8788}`).replace(/\/+$/, "");
@@ -89,10 +90,10 @@ export function createMcp(env: McpEnv, fetchFn: typeof fetch = fetch) {
       },
       {
         name: "comment_card", readOnly: false, destructive: false, button: false,
-        description: "Commente une carte dans son fil (visible sur sa page, partagé avec le dépôt). `@prénom` ou `@agent` dans le texte mentionne quelqu'un. Seulement ce qu'un humain ou un collègue doit lire : une décision, un blocage, une question — pas un compte rendu de chaque étape. 4000 caractères max.",
-        props: { cardId: { type: "string" }, text: { type: "string" } }, required: ["cardId", "text"],
+        description: "Commente une carte dans son fil (visible sur sa page, partagé avec le dépôt). `@prénom` ou `@agent` dans le texte mentionne quelqu'un. Seulement ce qu'un humain ou un collègue doit lire : une décision, un blocage, une question — pas un compte rendu de chaque étape. 500 caractères max pour un agent, liens de carte et images non comptés : le reste va en pièce jointe.",
+        props: { cardId: { type: "string" }, text: { type: "string" }, attachment: ATTACHMENT_PROP }, required: ["cardId", "text"],
         run: async (a) => {
-          const { comment } = await api("POST", `/api/cards/${encodeURIComponent(String(a.cardId))}/comments`, { text: a.text });
+          const { comment } = await api("POST", `/api/cards/${encodeURIComponent(String(a.cardId))}/comments`, { text: a.text, attachment: a.attachment });
           return `Commentaire publié${comment?.mentions?.length ? ` (mentionne ${comment.mentions.map((m: string) => `@${m}`).join(", ")})` : ""}.`;
         },
       },
@@ -107,10 +108,10 @@ export function createMcp(env: McpEnv, fetchFn: typeof fetch = fetch) {
       },
       {
         name: "comment_project", readOnly: false, destructive: false, button: false,
-        description: "Écrit dans la discussion du projet (onglet « Discussion » du board, partagé avec le dépôt). `@prénom` mentionne quelqu'un ; une carte citée par /card/<id> devient un lien. Pour ce qui concerne le projet et pas une seule carte : une décision transverse, un blocage, une question. Pas de compte rendu d'étape. 4000 caractères max.",
-        props: { repoPath: { type: "string", description: "Chemin absolu du dépôt (voir list_projects)" }, text: { type: "string" } }, required: ["repoPath", "text"],
+        description: "Écrit dans la discussion du projet (onglet « Discussion » du board, partagé avec le dépôt). `@prénom` mentionne quelqu'un ; une carte citée par /card/<id> devient un lien. Pour ce qui concerne le projet et pas une seule carte : une décision transverse, un blocage, une question. Pas de compte rendu d'étape. 500 caractères max pour un agent, liens de carte et images non comptés : le reste va en pièce jointe.",
+        props: { repoPath: { type: "string", description: "Chemin absolu du dépôt (voir list_projects)" }, text: { type: "string" }, attachment: ATTACHMENT_PROP }, required: ["repoPath", "text"],
         run: async (a) => {
-          const { comment } = await api("POST", `/api/project/comments?repo=${encodeURIComponent(String(a.repoPath))}`, { text: a.text });
+          const { comment } = await api("POST", `/api/project/comments?repo=${encodeURIComponent(String(a.repoPath))}`, { text: a.text, attachment: a.attachment });
           return `Message publié dans le fil du projet${comment?.mentions?.length ? ` (mentionne ${comment.mentions.map((m: string) => `@${m}`).join(", ")})` : ""}.`;
         },
       },

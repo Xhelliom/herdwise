@@ -12,9 +12,12 @@ import { localPart, type PersonName } from "./people.ts";
 import { PROJECT_COMMENT_EVENT, projectThreadKey } from "./db.ts";
 import { repoPathOf, samePath } from "./paths.ts";
 import { threadSync } from "./journal-sync.ts";
+import { MAX_AGENT_COMMENT_CHARS } from "./thread-tone.ts";
 
 export const COMMENT_EVENT = "card.comment";
 export const MAX_COMMENT_CHARS = 4000;
+export const MAX_ATTACHMENT_TITLE_CHARS = 120;
+export const MAX_ATTACHMENT_CHARS = 12_000;
 const ROUTE = /^\/api\/cards\/([^/]+)\/comments$/;
 const PROJECT_ROUTE = "/api/project/comments";
 
@@ -26,6 +29,8 @@ export interface Comment {
   as: CommentAuthor;
   text: string;
   mentions: string[];
+  /** The full content behind a short message (ADR 0090), `text` in Markdown. Never read for mentions. */
+  attachment?: Attachment;
   /** A `person` comment with no `Origin`: curl or a script, maybe an agent without its header — not a person for the `@agent` loop guard (mention-wake.ts). */
   scripted?: true;
   /** An `agent` comment: the card whose agent wrote it, by id and title — a card's own `@agent` never wakes itself (mention-wake.ts). */
@@ -37,6 +42,27 @@ export interface Comment {
   /** An `orchestrator` comment by ANOTHER repo's: it may wake this one (mention-wake.ts). A bare boolean — the journal may be public. */
   otherRepo?: true;
 }
+
+export interface Attachment {
+  title: string;
+  text: string;
+}
+
+/** The attachment if its shape is right, else null — from a body as from a peer's journal line. Pure. */
+export function attachmentOf(raw: unknown): Attachment | null {
+  const { title, text } = (raw ?? {}) as Record<string, unknown>;
+  if (typeof title !== "string" || typeof text !== "string" || !text.trim() || text.length > MAX_ATTACHMENT_CHARS) return null;
+  const t = title.trim();
+  return t && t.length <= MAX_ATTACHMENT_TITLE_CHARS && !/[\r\n\u2028\u2029]/.test(t) ? { title: t, text } : null;
+}
+
+/** An agent message's length: card links and images are free — a markdown link's own words still count. Pure. */
+const agentLength = (text: string): number =>
+  text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)\s]*\/card\/[^)\s]*\)/g, "$1")
+    .replace(/(?:https?:\/\/[^\s()]+?)?\/card\/[\w-]+/g, "")
+    .trim().length;
 
 /** What a pane is, as an author (ADR 0010): the repo's orchestrator, else an agent — a pane the board does not know included. */
 export function paneAuthor(engine: BoardContext["engine"], pane: string): "agent" | "orchestrator" {
@@ -125,6 +151,7 @@ export function threadOf(events: { id: number; ts: number; payload: unknown }[])
       if (typeof p.text !== "string") return null;
       const as: CommentAuthor = p.as === "agent" || p.as === "orchestrator" ? p.as : "person";
       const mentions = Array.isArray(p.mentions) ? p.mentions.filter((m): m is string => typeof m === "string") : [];
+      const attachment = attachmentOf(p.attachment);
       return {
         id: e.id,
         ts: e.ts,
@@ -132,6 +159,7 @@ export function threadOf(events: { id: number; ts: number; payload: unknown }[])
         as,
         text: p.text,
         mentions,
+        ...(attachment ? { attachment } : {}),
         ...(p.scripted === true ? { scripted: true as const } : {}),
         ...(typeof p.agentCard === "string" ? { agentCard: p.agentCard } : {}),
         ...(typeof p.agentTitle === "string" ? { agentTitle: p.agentTitle } : {}),
@@ -192,7 +220,17 @@ export async function handleCommentRoute(
   const raw = (body as { text?: unknown } | null)?.text;
   const text = typeof raw === "string" ? raw.trim() : "";
   if (!text) return ctx.text("text required", 400);
+  if (pane && agentLength(text) > MAX_AGENT_COMMENT_CHARS)
+    return ctx.text(
+      `message longer than ${MAX_AGENT_COMMENT_CHARS} characters (card links and images not counted): say it in a few natural sentences in "text", put the whole content in "attachment":{"title":"…","text":"Markdown"}, and keep your question or blocker in "text"`,
+      400,
+    );
   if (text.length > MAX_COMMENT_CHARS) return ctx.text(`text longer than ${MAX_COMMENT_CHARS} characters`, 400);
+
+  const rawAttachment = (body as { attachment?: unknown }).attachment;
+  const attachment = rawAttachment == null ? null : attachmentOf(rawAttachment);
+  if (rawAttachment != null && !attachment)
+    return ctx.text(`attachment must be {title, text}: a one-line title of at most ${MAX_ATTACHMENT_TITLE_CHARS} characters, a non-empty text of at most ${MAX_ATTACHMENT_CHARS}`, 400);
 
   let by = repo ? ctx.db.peerIdentity(repo) : undefined;
   if (repo && !by) {
@@ -209,7 +247,7 @@ export async function handleCommentRoute(
   const chief = as === "agent" && writer ? chiefOfPane(ctx.db, writer) : null;
   // Same test as findOrchestrator: the orchestrator of `repo` is the one sitting in it.
   const otherRepo = as === "orchestrator" && !!repo && !samePath(writer!.cwd, repo);
-  const payload = { by: by || null, as, text, mentions, ...(scripted ? { scripted: true } : {}), ...(ownCard ? { agentCard: ownCard.id, agentTitle: ownCard.title } : {}), ...(chief ? { chiefName: chief.name, chiefPhase: chief.phase.name } : {}), ...(otherRepo ? { otherRepo: true } : {}) };
+  const payload = { by: by || null, as, text, mentions, ...(attachment ? { attachment } : {}), ...(scripted ? { scripted: true } : {}), ...(ownCard ? { agentCard: ownCard.id, agentTitle: ownCard.title } : {}), ...(chief ? { chiefName: chief.name, chiefPhase: chief.phase.name } : {}), ...(otherRepo ? { otherRepo: true } : {}) };
   ctx.db.recordEvent(key, type, payload);
   const mine = ctx.db.listEventsOf(key, [type]).at(-1);
   return ctx.json({ comment: mine ? threadOf([mine])[0] : null, ...shared() }, 201);

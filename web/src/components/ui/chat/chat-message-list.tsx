@@ -9,6 +9,8 @@ import { useAutoScroll } from "@/hooks/use-auto-scroll";
 export interface ChatMessageListHandle {
   /** Imperatively jump to the latest output (e.g. after sending a reply). */
   scrollToBottom: () => void;
+  /** Call before the reader resizes a message: the list must not jump to the bottom. */
+  hold: () => void;
   /** The scroll container itself — lets the parent measure/anchor (e.g. "Load older" scrollback). */
   getScrollElement: () => HTMLElement | null;
 }
@@ -31,15 +33,15 @@ const ChatMessageList = React.forwardRef<ChatMessageListHandle, ChatMessageListP
     ref,
   ) {
     const t = useT();
-    const { scrollRef, isAtBottom, scrollToBottom, onScroll } = useAutoScroll<HTMLDivElement>({
+    const { scrollRef, isAtBottom, scrollToBottom, onScroll, hold } = useAutoScroll<HTMLDivElement>({
       dep,
       onAtBottomChange,
     });
 
     React.useImperativeHandle(
       ref,
-      () => ({ scrollToBottom: () => scrollToBottom(), getScrollElement: () => scrollRef.current }),
-      [scrollToBottom, scrollRef],
+      () => ({ scrollToBottom: () => scrollToBottom(), hold, getScrollElement: () => scrollRef.current }),
+      [scrollToBottom, hold, scrollRef],
     );
 
     return (

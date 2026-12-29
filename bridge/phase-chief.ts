@@ -12,6 +12,7 @@ import { orchestratorModelArgs, spaceLabel } from "./orchestrator.ts";
 import { samePath } from "./paths.ts";
 import { priorConversation } from "./resume-lost.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
+import { THREAD_TONE } from "./thread-tone.ts";
 import type { TranscriptSource } from "./transcript.ts";
 import type { AgentStatus, AgentView } from "./types.ts";
 
@@ -94,11 +95,10 @@ export function chiefPrompt(phase: Pick<Phase, "id" | "name" | "goal" | "repoPat
     "- lancer un lot ou le reprendre, le bridge te le refuse : tu dis qu'il est prêt ;",
     "- valider la phase, ni toucher aux autres phases.",
     "",
-    `Tes retours, dans la discussion du projet (POST ${thread} {"text":"…"}), une à trois phrases, un seul fait par message,`,
-    "et l'un de ces trois débuts, sans rien d'autre au fil :",
-    "- « Fait : … » — un résultat acquis ;",
-    "- « Bloqué : … » — ce qui t'arrête et ce qu'il faudrait, avec `@orchestrateur` ;",
-    "- « À décider : … » — la question et ton avis, avec `@orchestrateur`. S'il s'agit d'un lot proposé : vérifie dans le code que la situation visée peut vraiment se produire à l'usage, puis dis en une phrase (comptée dans les une à trois) ce que l'utilisateur verra ou pourra faire de différent ; si rien n'est visible (préparation, socle, correctif interne), dis-le franchement et donne la raison de le faire quand même.",
+    `Tes retours, dans la discussion du projet (POST ${thread} {"text":"…","attachment":{"title":"…","text":"…"}}).`,
+    ...THREAD_TONE,
+    "- bloqué, ou une décision à prendre : écris `@orchestrateur` dans le message (jamais dans la pièce jointe seule), avec ce qu'il faudrait ou ton avis ;",
+    "- un lot que tu proposes : vérifie dans le code que la situation visée peut vraiment se produire à l'usage, puis dis en une phrase ce que l'utilisateur verra ou pourra faire de différent ; si rien n'est visible (préparation, socle, correctif interne), dis-le franchement et donne la raison de le faire quand même.",
     "",
     `Ta note de mémoire (PUT /api/phases/${phase.id}/chief/memory {"note":"…"}, 4000 caractères au plus) : où en est la phase, ce qui est`,
     "écarté, la suite. Mets-la à jour à chaque jalon : c'est tout ce que lira la prochaine conversation qui portera ton nom.",

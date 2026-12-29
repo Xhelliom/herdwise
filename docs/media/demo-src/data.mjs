@@ -123,6 +123,13 @@ export const thread = {
       { id: 2, ts: now - 30 * 60_000, by: null, as: "orchestrator", text: "Sync is 0 of 4 merged: two cards in flight, one waiting on the surge feed question.", mentions: [] },
       { id: 3, ts: now - 21 * 60_000, by: LIN, as: "person", text: "National feed for the surge data, it covers every station we list.", mentions: [] },
       { id: 4, ts: now - 12 * 60_000, by: ME, as: "person", text: "Agreed. @jonas testing the banner tonight, I'll leave notes on the card.", mentions: ["jonas"] },
+      {
+        id: 5, ts: now - 5 * 60_000, by: null, as: "agent", text: "Offline banner checked on three screen sizes. Two small fixes, details attached.", mentions: [],
+        attachment: {
+          title: "Offline banner: test notes",
+          text: "## What was tried\n\n- Phone, tablet and desk widths\n- Flight mode during a sync\n\n## Fixed\n\n- The retry button was hidden behind the tab bar\n- The stale date read in UTC\n\n## Left\n\nThe surge data question, still waiting for an answer.",
+        },
+      },
     ],
     sync: { syncedAt: now - 40_000, retrying: false, pending: [] },
   },
