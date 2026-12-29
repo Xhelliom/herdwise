@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { setPreference } from "@/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,6 +92,14 @@ describe("ShareSettings (ADR 0048 §1, §6)", () => {
     await show({ ...base, share: "origin", sync: { unsent: 1, readOnly: null, offline: false, rewritten: false, foreign: true, outdated: true, error: "x" } });
     expect(screen.getByText(/Une autre machine doit être mise à jour/)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("branche herdwise-board qui n'est pas un board partagé");
+  });
+
+  it("says how many received lines are set aside, and nothing when there are none (ADR 0091)", async () => {
+    await show({ ...base, share: "origin", sync: { unsent: 0, skipped: 3, readOnly: null, offline: false, rewritten: false, error: null } });
+    expect(screen.getByText(/3 lignes reçues sont écartées/)).toBeInTheDocument();
+    cleanup();
+    await show({ ...base, share: "origin", sync: { unsent: 0, skipped: 0, readOnly: null, offline: false, rewritten: false, error: null } });
+    expect(screen.queryByText(/écartée/)).toBeNull();
   });
 
   it("offers no resend while the board is not shared", async () => {

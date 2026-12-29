@@ -74,7 +74,8 @@ export function plan(s: RepoSync, now: number, unsent: number): { fetch: boolean
 
 /** The git half, injectable so the consumer is tested without a remote. */
 export interface JournalGit {
-  receive(repo: string, remote: string): Promise<JournalRead | JournalFailure>;
+  /** `whole`: every line of the journal, those already read included. */
+  receive(repo: string, remote: string, whole?: boolean): Promise<JournalRead | JournalFailure>;
   send(repo: string, remote: string, pairId: string, outbox: JournalEntry[], message?: string): Promise<{ ok: true; pushed: boolean } | JournalFailure>;
   email(repo: string): Promise<string>;
   remotes(repo: string): Promise<string[]>;
@@ -87,7 +88,7 @@ export interface JournalGit {
 }
 
 export const realGit: JournalGit = {
-  receive: (repo, remote) => receiveJournal(repo, remote),
+  receive: (repo, remote, whole) => receiveJournal(repo, remote, undefined, whole),
   send: (repo, remote, pairId, outbox, message) => sendJournal(repo, remote, pairId, outbox, undefined, message),
   email: (repo) => gitUserEmail(repo),
   remotes: (repo) => gitRemotes(repo),
@@ -103,10 +104,10 @@ const states = new Map<string, RepoSync>();
 export function journalStatus(
   db: BoardDb,
   path: string,
-): { unsent: number; readOnly: string | null; offline: boolean; rewritten: boolean; foreign: boolean; outdated: boolean; error: string | null } | null {
+): { unsent: number; skipped: number; readOnly: string | null; offline: boolean; rewritten: boolean; foreign: boolean; outdated: boolean; error: string | null } | null {
   if (!db.repoShare(path)) return null;
   const s = states.get(path) ?? fresh();
-  return { unsent: db.journalUnsent(path), readOnly: s.readOnly, offline: s.offline, rewritten: s.rewritten, foreign: s.foreign, outdated: s.outdated.length > 0, error: s.error };
+  return { unsent: db.journalUnsent(path), skipped: db.journalSkipped(path), readOnly: s.readOnly, offline: s.offline, rewritten: s.rewritten, foreign: s.foreign, outdated: s.outdated.length > 0, error: s.error };
 }
 
 /**
@@ -196,7 +197,11 @@ export class JournalSync {
           this.fail(s, r);
           return { ok: false, offline: r.kind === "unreachable" ? true : undefined, error: r.error } as ClaimResult;
         }
-        this.received(repo, s, r);
+        const unread = await this.received(repo, remote, s, r);
+        if (unread) {
+          this.fail(s, unread);
+          return { ok: false, offline: unread.kind === "unreachable" ? true : undefined, error: unread.error } as ClaimResult;
+        }
         if (s.rewritten) return { ok: false, error: REWRITTEN };
         await this.loadPeople(repo);
         done = settled();
@@ -248,6 +253,7 @@ export class JournalSync {
       else if (!already && this.db.repoProtectMain(repo) === null) this.db.setRepoProtectMain(repo, true);
       await this.loadPeople(repo);
       this.db.rebuildJournal(repo, r.entries, this.clock);
+      this.db.skipMisfiled(repo, r.misfiled ?? []);
       const imported = this.db.importJournal(repo);
       // « Mon profil » saved before the share: the table is not a SHARED entity, so it is queued here.
       this.db.queueOwnProfile(repo);
@@ -320,22 +326,34 @@ export class JournalSync {
       s.syncedAt = this.now();
       // Unshared while the fetch was out: what it brought is no longer this repo's to apply.
       if (this.db.repoShare(repo) !== remote) return;
-      this.received(repo, s, r);
+      const unread = await this.received(repo, remote, s, r);
+      if (unread) return this.fail(s, unread);
       await this.loadPeople(repo);
     }
     if (s.rewritten && !own) return;
     await this.send(repo, remote, s, undefined, own);
   }
 
-  /** Take in what a fetch brought: its lines, and what it says of the remote. */
-  private received(repo: string, s: RepoSync, r: JournalRead): void {
+  /**
+   * Take in what a fetch brought: its lines, and what it says of the remote. Applied even when empty: a
+   * line set aside may be due. A board that took in a date too far ahead before that was refused is
+   * rebuilt here, before anything is sent (ADR 0091); a failure of that second read is returned.
+   */
+  private async received(repo: string, remote: string, s: RepoSync, r: JournalRead): Promise<JournalFailure | null> {
     if (r.rewritten) s.rewritten = true;
     s.foreign = false;
     s.legacy = !!r.legacy;
     s.outdated = (r.legacy?.outdated ?? []).filter((p) => p !== this.clock.pairId);
-    if (r.entries.length === 0) return;
     this.noteDoubleClaims(s, r.entries);
     this.db.applyJournal(repo, r.entries, this.clock);
+    this.db.skipMisfiled(repo, r.misfiled ?? []);
+    if (s.rewritten || !this.db.journalAhead(repo, this.clock)) return null;
+    const all = await this.git.receive(repo, remote, true);
+    if (!all.ok) return all;
+    if (this.db.repoShare(repo) !== remote) return null;
+    this.db.rebuildJournal(repo, all.entries, this.clock);
+    this.db.skipMisfiled(repo, all.misfiled ?? []);
+    return null;
   }
 
   /**
@@ -344,7 +362,7 @@ export class JournalSync {
    */
   private noteDoubleClaims(s: RepoSync, entries: JournalEntry[]): void {
     for (const { entity, event } of entries) {
-      if (event.type !== "card.claimed" || !s.outdated.includes(String(event.fields.pair))) continue;
+      if (event.type !== "card.claimed" || !s.outdated.includes(String(event.fields.pair)) || event.hlc > this.clock.horizon) continue;
       const card = this.db.getCard(entity.slice("cards/".length));
       if (card?.claim?.pair !== this.clock.pairId || card.status === "done" || card.status === "archived") continue;
       const told = this.db.listEventsOf(card.id, ["card.double_launch"]).some((e) => (e.payload as { claim?: unknown } | null)?.claim === event.hlc);

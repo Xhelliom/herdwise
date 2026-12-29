@@ -16,7 +16,7 @@
 import { BUILTIN_FLOWS } from "./flows.ts";
 import { BUILTIN_TEMPLATES, type RepoModel } from "./templates.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { parseHlc, type Hlc, type JournalEvent } from "./journal.ts";
+import { formatEvent, parseEvent, parseHlc, PEER_EVENT_TYPES, redatedFrom, type Hlc, type JournalEvent } from "./journal.ts";
 import { resolvePeople, type Person, type PersonName } from "./people.ts";
 import { parseProfile, PHOTO_ROUTE, PROFILE_EVENT, PROFILE_FOLDER, type Profile } from "./profile.ts";
 import { chmodSync } from "node:fs";
@@ -1511,6 +1511,17 @@ CREATE TABLE IF NOT EXISTS journal_field (
   hlc       TEXT NOT NULL,
   PRIMARY KEY (repo_path, entity, field)
 );
+
+-- ADR 0091: the journal lines received and not applied, still in git. \`reason\`: 'date' and 'type' are
+-- tried again (the date comes, a newer version knows the type), 'pair' never is.
+CREATE TABLE IF NOT EXISTS journal_skipped (
+  repo_path TEXT NOT NULL,
+  entity    TEXT NOT NULL,
+  reason    TEXT NOT NULL,
+  hlc       TEXT NOT NULL,
+  line      TEXT NOT NULL,
+  PRIMARY KEY (repo_path, entity, reason, line)
+);
 `;
 
 /**
@@ -1609,11 +1620,16 @@ END;`;
   return sql;
 }
 
-/** The journal_field keys an event claims: its fields, or the one key that makes it idempotent. */
-function journalKeys(e: { type: string; hlc: string; fields: Record<string, unknown> }): string[] {
+/** The journal_field keys an event claims: its fields, or the one key that makes it idempotent — and the line it replaces. */
+function journalKeys(e: JournalEvent): string[] {
+  const old = redatedFrom(e);
+  return old ? [...new Set([...ownKeys(e), `@${old}`])] : ownKeys(e);
+}
+
+function ownKeys(e: JournalEvent): string[] {
   if (e.type.endsWith(".deleted")) return [".deleted"];
   if (e.type.endsWith(".set")) return Object.keys(e.fields);
-  if (e.type === "card.event" || e.type === PROJECT_COMMENT_EVENT) return [`@${e.hlc}`];
+  if (e.type === "card.event" || e.type === PROJECT_COMMENT_EVENT) return [`@${redatedFrom(e) ?? e.hlc}`];
   if (e.type === "card.review" && typeof e.fields.id === "string") return [`review:${e.fields.id}`];
   if (e.type === "card.claimed") return ["claim"];
   return [];
@@ -1628,6 +1644,8 @@ export interface JournalEntry {
   entity: string;
   event: JournalEvent;
 }
+
+const byHlc = (a: JournalEntry, b: JournalEntry) => (a.event.hlc < b.event.hlc ? -1 : a.event.hlc > b.event.hlc ? 1 : 0);
 
 /** `board_pref` key for {@link BoardDb.pins}. */
 const PINS_KEY = "pinned_sessions";
@@ -3904,6 +3922,7 @@ export class BoardDb {
       if (remote === null) {
         this.db.query("DELETE FROM journal_outbox WHERE repo_path = ?").run(path);
         this.db.query("DELETE FROM journal_field WHERE repo_path = ?").run(path);
+        this.db.query("DELETE FROM journal_skipped WHERE repo_path = ?").run(path);
       }
       this.pruneRepoPref(path);
     })();
@@ -3924,22 +3943,23 @@ export class BoardDb {
   /**
    * Give every outbox row still without one its hlc, in write order, and record what it won. Lazy on
    * purpose — a trigger has no clock — and safe because every reader of the outbox and every apply
-   * stamps first: nothing is observed between a local write and its stamp.
+   * stamps first: nothing is observed between a local write and its stamp. A row stamped by another
+   * pair (a backup restored on this machine) is stamped again: this pair's files only take its own.
    */
   stampJournal(clock: Hlc): void {
     const rows = this.db
-      .query<{ seq: number; repo_path: string; entity: string; type: string; fields: string }, []>(
-        "SELECT seq, repo_path, entity, type, fields FROM journal_outbox WHERE hlc IS NULL ORDER BY seq",
+      .query<{ seq: number; repo_path: string; entity: string; type: string; fields: string }, [string]>(
+        "SELECT seq, repo_path, entity, type, fields FROM journal_outbox WHERE hlc IS NULL OR substr(hlc, 20) <> ? ORDER BY seq",
       )
-      .all();
+      .all(clock.pairId);
     if (rows.length === 0) return;
-    const max = this.db.query<{ h: string | null }, []>("SELECT MAX(hlc) AS h FROM journal_field").get()?.h;
+    const max = this.db.query<{ h: string | null }, [string]>("SELECT MAX(hlc) AS h FROM journal_field WHERE hlc <= ?").get(clock.horizon)?.h;
     if (max) clock.observe(max);
     this.db.transaction(() => {
       for (const r of rows) {
         const hlc = clock.next();
         this.db.query("UPDATE journal_outbox SET hlc = ? WHERE seq = ?").run(hlc, r.seq);
-        for (const key of journalKeys({ type: r.type, hlc, fields: JSON.parse(r.fields) })) this.recordField(r.repo_path, r.entity, key, hlc);
+        for (const key of journalKeys({ v: 1, hlc, type: r.type, by: "", fields: JSON.parse(r.fields) })) this.recordField(r.repo_path, r.entity, key, hlc);
       }
     })();
   }
@@ -3959,19 +3979,124 @@ export class BoardDb {
    * Apply journal events to a repo's board: last writer per field, a tombstone is final, `card.event`
    * and `card.review` are idempotent. Any order of the same events gives the same board. What arrives
    * is untrusted: only the shareable columns of an entity OF THIS REPO are written, a value that does
-   * not fit is skipped, and nothing is journaled back.
+   * not fit is skipped, and nothing is journaled back. A line dated too far ahead, or a `card.event` of
+   * a type this version does not know, is set aside and tried again on every call (ADR 0091).
    */
   applyJournal(repoPath: string, entries: JournalEntry[], clock: Hlc): void {
     this.stampJournal(clock);
-    for (const { event } of entries) clock.observe(event.hlc);
-    // A pair with no `user.email` signs with its pair id: not a person to assign to.
+    const horizon = clock.horizon;
     const authors = this.journalAuthors.get(repoPath) ?? new Set<string>();
-    for (const { event } of entries) if (event.by.includes("@")) authors.add(event.by);
     this.journalAuthors.set(repoPath, authors);
-    const sorted = [...entries].sort((a, b) => (a.event.hlc < b.event.hlc ? -1 : a.event.hlc > b.event.hlc ? 1 : 0));
     this.muted(() => {
-      for (const { entity, event } of sorted) this.applyOne(repoPath, entity, event);
+      const sorted = [...entries, ...this.takeDue(repoPath, horizon)].sort(byHlc);
+      for (const e of sorted) {
+        const { entity, event } = e;
+        // Replaced by a line of its own pair with a normal date, which sorts before it (or an event already applied).
+        if (this.db.query("SELECT 1 FROM journal_field WHERE repo_path = ? AND entity = ? AND field = ?").get(repoPath, entity, `@${event.hlc}`)) continue;
+        const reason = event.hlc > horizon ? "date" : event.type === "card.event" && typeof event.fields.type === "string" && !PEER_EVENT_TYPES.has(event.fields.type) ? "type" : null;
+        if (reason) {
+          this.skipLine(repoPath, e, reason);
+          continue;
+        }
+        clock.observe(event.hlc);
+        // A pair with no `user.email` signs with its pair id: not a person to assign to.
+        if (event.by.includes("@")) authors.add(event.by);
+        this.applyOne(repoPath, entity, event);
+        const old = redatedFrom(event);
+        if (!old) continue;
+        this.recordField(repoPath, entity, `@${old}`, event.hlc);
+        this.db.query("DELETE FROM journal_skipped WHERE repo_path = ? AND entity = ? AND hlc = ? AND reason = 'date'").run(repoPath, entity, old);
+      }
     });
+  }
+
+  /** The lines set aside that may be applied now, taken out of the table: one that still may not goes back in. */
+  private takeDue(repoPath: string, horizon: string): JournalEntry[] {
+    return this.db
+      .query<{ entity: string; line: string }, [string, string, string]>(
+        `DELETE FROM journal_skipped WHERE repo_path = ? AND ((reason = 'date' AND hlc <= ?)
+           OR (reason = 'type' AND json_extract(line, '$.fields.type') IN (SELECT value FROM json_each(?)))) RETURNING entity, line`,
+      )
+      .all(repoPath, horizon, JSON.stringify([...PEER_EVENT_TYPES]))
+      .flatMap(({ entity, line }) => {
+        const p = parseEvent(line);
+        return p.ok ? [{ entity, event: p.event }] : [];
+      });
+  }
+
+  private skipLine(repoPath: string, { entity, event }: JournalEntry, reason: "date" | "type" | "pair"): void {
+    // A rebuild finds an event applied here before it would have been refused: kept, and marked so it never comes twice.
+    const { type, payload, ts } = event.fields;
+    const thread = event.type === PROJECT_COMMENT_EVENT;
+    if (reason !== "pair" && (thread || event.type === "card.event")) {
+      const key = thread ? projectThreadKey(repoPath) : entity.slice(SHARED.card.folder.length + 1);
+      if (this.takeHere(key, thread ? PROJECT_COMMENT_EVENT : String(type), payload === null || payload === undefined ? null : JSON.stringify(payload), Number(ts)))
+        return this.recordField(repoPath, entity, `@${event.hlc}`, "0"); // "0": sorts before every hlc, so it dates nothing
+    }
+    this.db.query("INSERT OR IGNORE INTO journal_skipped (repo_path, entity, reason, hlc, line) VALUES (?, ?, ?, ?, ?)").run(repoPath, entity, reason, event.hlc, formatEvent(event));
+  }
+
+  /** Count the lines whose signer is not their file's pair: never applied. */
+  skipMisfiled(repoPath: string, entries: JournalEntry[]): void {
+    this.db.transaction(() => {
+      for (const e of entries) this.skipLine(repoPath, e, "pair");
+    })();
+  }
+
+  /** How many lines of a repo's shared journal are not applied here — « N lignes écartées ». */
+  journalSkipped(repoPath: string): number {
+    return this.db.query<{ n: number }, [string]>("SELECT COUNT(*) AS n FROM journal_skipped WHERE repo_path = ?").get(repoPath)!.n;
+  }
+
+  /**
+   * Whether this repo needs a rebuild because a date too far ahead got in before it was refused: a field
+   * won by one, or a line of this pair set aside for its own date. False while this machine's clock
+   * looks late: a card touched « tomorrow » says the wall clock is the wrong one, and it will come back.
+   */
+  journalAhead(repoPath: string, clock: Hlc): boolean {
+    if (this.wallBehind(clock)) return false;
+    return !!this.db
+      .query(
+        `SELECT 1 FROM journal_field WHERE repo_path = ?1 AND hlc > ?2
+         UNION ALL SELECT 1 FROM journal_skipped WHERE repo_path = ?1 AND reason = 'date' AND hlc > ?2 AND substr(hlc, 20) = ?3
+         UNION ALL SELECT 1 FROM profile WHERE hlc > ?2 LIMIT 1`,
+      )
+      .get(repoPath, clock.horizon, clock.pairId);
+  }
+
+  private wallBehind(clock: Hlc): boolean {
+    return (this.db.query<{ t: number | null }, []>("SELECT MAX(updated_at) AS t FROM card").get()?.t ?? 0) > clock.horizonMs;
+  }
+
+  /**
+   * Queue again, with a normal date, the lines this pair wrote while its clock was pushed too far ahead
+   * (ADR 0091): before what the outbox holds, which is newer, and each naming the line it replaces. A
+   * field another line had already won over is left out; the line still goes, to withdraw the old one.
+   */
+  private redateOwn(repoPath: string, entries: JournalEntry[], clock: Hlc): void {
+    if (this.wallBehind(clock)) return;
+    const horizon = clock.horizon;
+    const mine = entries.filter((e) => parseHlc(e.event.hlc)?.pairId === clock.pairId);
+    const pushed = new Set(mine.map((e) => e.event.hlc));
+    const waiting = this.db
+      .query<{ entity: string; type: string; fields: string; hlc: string | null }, [string]>("SELECT entity, type, fields, hlc FROM journal_outbox WHERE repo_path = ? ORDER BY seq")
+      .all(repoPath)
+      .filter((r) => !r.hlc || !pushed.has(r.hlc));
+    const done = new Set([...mine.filter((e) => e.event.hlc <= horizon).map((e) => e.event.fields.redated), ...waiting.map((r) => JSON.parse(r.fields).redated)]);
+    const late = mine.filter((e) => e.event.hlc > horizon && !done.has(e.event.hlc)).sort(byHlc);
+    if (late.length === 0 && !waiting.some((r) => r.hlc && r.hlc > horizon)) return;
+    const top = new Map<string, string>();
+    for (const { entity, event } of entries)
+      for (const k of ownKeys(event)) if (event.hlc > (top.get(`${entity} ${k}`) ?? "")) top.set(`${entity} ${k}`, event.hlc);
+    const again = late.map(({ entity, event }) => {
+      const wins = (k: string) => top.get(`${entity} ${k}`) === event.hlc;
+      const kept = event.type.endsWith(".set") ? Object.fromEntries(Object.entries(event.fields).filter(([k]) => wins(k))) : ownKeys(event).every(wins) ? event.fields : {};
+      return { entity, type: event.type, fields: JSON.stringify({ ...kept, redated: event.hlc }) };
+    });
+    this.db.transaction(() => {
+      this.db.query("DELETE FROM journal_outbox WHERE repo_path = ?").run(repoPath);
+      for (const r of [...again, ...waiting]) this.db.query("INSERT INTO journal_outbox (repo_path, entity, type, fields) VALUES (?, ?, ?, ?)").run(repoPath, r.entity, r.type, r.fields);
+    })();
   }
 
   /**
@@ -3982,9 +4107,13 @@ export class BoardDb {
    * already here is recognised by its content instead of being inserted again. They are not sent either.
    */
   rebuildJournal(repoPath: string, entries: JournalEntry[], clock: Hlc): void {
+    this.redateOwn(repoPath, entries, clock);
     const all = [...entries, ...this.journalOutbox(repoPath, clock, "self")];
     this.muted(() => {
       this.db.query("DELETE FROM journal_field WHERE repo_path = ?").run(repoPath);
+      this.db.query("DELETE FROM journal_skipped WHERE repo_path = ?").run(repoPath);
+      // Kept, but any normally dated line wins over it.
+      this.db.query("UPDATE profile SET hlc = '0' WHERE hlc > ?").run(clock.horizon);
       const here = new Map<string, number>();
       const rows = this.db
         .query<EventRow, [string, string]>("SELECT * FROM event WHERE card_id = ? OR card_id IN (SELECT id FROM card WHERE repo_path = ?)")
@@ -4005,13 +4134,18 @@ export class BoardDb {
   /** During a rebuild only: how many of each event are here and not yet matched by a line of the journal. */
   private eventsHere: Map<string, number> | null = null;
 
-  /** Insert an event the journal brings, unless a rebuild finds it already here — each line matches one row. */
+  /** During a rebuild: whether this event is here and not matched yet — it then is, each line matches one row. */
+  private takeHere(cardId: string, type: string, payload: string | null, ts: number): boolean {
+    if (!this.eventsHere) return false;
+    const key = eventKey(cardId, type, payload, ts);
+    const left = this.eventsHere.get(key) ?? 0;
+    if (left > 0) this.eventsHere.set(key, left - 1);
+    return left > 0;
+  }
+
+  /** Insert an event the journal brings, unless a rebuild finds it already here. */
   private insertJournaled(cardId: string, type: string, payload: string | null, ts: number): void {
-    if (this.eventsHere) {
-      const key = eventKey(cardId, type, payload, ts);
-      const left = this.eventsHere.get(key) ?? 0;
-      if (left > 0) return void this.eventsHere.set(key, left - 1);
-    }
+    if (this.takeHere(cardId, type, payload, ts)) return;
     this.db.query("INSERT INTO event (card_id, type, payload, ts) VALUES (?, ?, ?, ?)").run(cardId, type, payload, ts);
   }
 
@@ -4050,9 +4184,11 @@ export class BoardDb {
     if (entity === "project") {
       const { payload, ts } = e.fields;
       if (e.type !== PROJECT_COMMENT_EVENT || typeof ts !== "number" || typeof payload !== "object" || payload === null) return;
-      if (this.db.query("SELECT 1 FROM journal_field WHERE repo_path = ? AND entity = 'project' AND field = ?").get(repoPath, `@${e.hlc}`)) return;
+      // Marked under the line it replaces, if any: whichever of the two came first is the one kept.
+      const line = `@${redatedFrom(e) ?? e.hlc}`;
+      if (this.db.query("SELECT 1 FROM journal_field WHERE repo_path = ? AND entity = 'project' AND field = ?").get(repoPath, line)) return;
       this.insertJournaled(projectThreadKey(repoPath), PROJECT_COMMENT_EVENT, JSON.stringify(payload), ts);
-      return this.recordField(repoPath, entity, `@${e.hlc}`, e.hlc);
+      return this.recordField(repoPath, entity, line, e.hlc);
     }
     const [folder, id = repoPath, extra] = entity.split("/");
     if (folder === PROFILE_FOLDER) {
@@ -4111,9 +4247,10 @@ export class BoardDb {
       else if (kind !== "run") this.db.query(`UPDATE ${s.table} SET updated_at = ? WHERE id = ?`).run(this.now(), id);
     } else if (kind === "card" && e.type === "card.event") {
       const { type, payload, ts } = e.fields;
-      if (won(`@${e.hlc}`) || typeof type !== "string" || typeof ts !== "number" || !ensure()) return;
+      const line = `@${redatedFrom(e) ?? e.hlc}`;
+      if (won(line) || typeof type !== "string" || typeof ts !== "number" || !ensure()) return;
       this.insertJournaled(id, type, payload === null || payload === undefined ? null : JSON.stringify(payload), ts);
-      this.recordField(repoPath, entity, `@${e.hlc}`, e.hlc);
+      this.recordField(repoPath, entity, line, e.hlc);
     } else if (kind === "card" && e.type === "card.review") {
       const f = e.fields;
       if (typeof f.id !== "string" || typeof f.created_at !== "number" || !scalar(f.verdict) || !scalar(f.notes)) return;

@@ -1209,6 +1209,8 @@ export interface RepoShare {
     foreign?: boolean;
     /** Another machine still writes to the old `collie-board` branch: it must be updated (ADR 0080). */
     outdated?: boolean;
+    /** Lines of the shared journal not applied here (ADR 0091). Optional: older bridges omit it. */
+    skipped?: number;
     error: string | null;
   } | null;
 }

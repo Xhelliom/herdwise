@@ -69,6 +69,17 @@ deliverables a message cites, in `discussions/`
 ([ADR 0081](.adr/0081-les-images-d-une-discussion-voyagent-sur-la-branche-du-board.md)); one received is
 served only if its content matches its name, its type and the size cap.
 
+What a line received from it must be to be applied
+([ADR 0091](.adr/0091-une-ligne-du-journal-partage-est-verifiee-a-la-reception.md)):
+
+- **Its date**: at most 24 hours ahead of this machine's clock. Later than that it waits for its date and
+  never moves this machine's own clock.
+- **Its machine**: the one that signs it is the one its file is named after.
+- **Its type**: a card event is of a type this version sends itself.
+
+A line set aside stops no other, stays in git, and is counted in the project's sharing settings. This checks
+consistency, not identity: whoever can push to the branch is trusted with the board, as with the code.
+
 To keep it private:
 
 - Share only to a remote whose readers may see all of the above. The project settings ask GitHub for
