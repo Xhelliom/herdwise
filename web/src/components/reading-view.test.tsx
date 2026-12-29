@@ -186,6 +186,22 @@ describe("ReadingView", () => {
     expect(await screen.findByText(/New conversation/i)).toBeInTheDocument();
   });
 
+  it("replaces the thread when OpenCode switches conversation, never appends to it", async () => {
+    let page = { conversation: "a", entries: [turn("a1", "about apples"), turn("a2", "more apples")] };
+    server.use(
+      http.get(/\/api\/pane\/[^/]+\/history/, () =>
+        HttpResponse.json({ paneId: "w1:p1", available: true, hasMore: false, total: 2, fileTruncated: false, queued: [], ...page }),
+      ),
+    );
+    const { rerender } = render(<ReadingView {...props} agent="opencode" />);
+    expect(await screen.findByText("more apples")).toBeInTheDocument();
+    page = { conversation: "b", entries: [turn("b1", "about bananas")] };
+    rerender(<ReadingView {...props} agent="opencode" poll="loading" />);
+    rerender(<ReadingView {...props} agent="opencode" poll="idle" />);
+    expect(await screen.findByText("about bananas")).toBeInTheDocument();
+    expect(screen.queryByText("more apples")).not.toBeInTheDocument();
+  });
+
   // Without this, an agent could sit blocked behind a question the reader never sees — the one way
   // this mode could be worse than not having it. It's the SAME native card the mirror renders (this
   // is just the wiring; WizardBlock's own presentation is covered in wizard-block.test.tsx).

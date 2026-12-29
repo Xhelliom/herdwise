@@ -916,7 +916,7 @@ async function paneHistory(
   req: Request,
 ): Promise<Response> {
   const accept = req.headers.get("accept-encoding");
-  const unavailable = (reason: "disabled" | "no-session" | "no-log" | "unsupported") =>
+  const unavailable = (reason: Extract<PaneHistoryResponse, { available: false }>["reason"]) =>
     json({ paneId, available: false, reason } satisfies PaneHistoryResponse, accept);
 
   if (!cfg.transcript || transcripts === null) return unavailable("disabled");
@@ -933,7 +933,8 @@ async function paneHistory(
 
   try {
     const page = await resolvePanePage(cfg, transcripts, herdr, adapters, pane, url, agents);
-    if (page === null) return unavailable("no-log");
+    // OpenCode's store is shared by every conversation: nothing to read means none was recognised.
+    if (page === null) return unavailable(adapter.opencodeDb ? "unrecognized" : "no-log");
     // ETag on the body: a followed idle pane answers 304 (the parse is cached by size/mtime).
     return conditionalJson({ paneId, available: true, ...redactDeep(page) } satisfies PaneHistoryResponse, req);
   } catch (err) {

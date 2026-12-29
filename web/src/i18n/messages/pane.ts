@@ -111,6 +111,7 @@ export const pane = defineMessages({
   "pane.reading.writing": { en: "Still writing — this turn appears when the agent finishes it.", fr: "Écriture en cours — ce tour apparaît quand l'agent l'a terminé." },
   "pane.reading.disabled": { en: "Transcript reading is switched off on this bridge (HERDWISE_TRANSCRIPT).", fr: "La lecture des transcriptions est désactivée sur ce bridge (HERDWISE_TRANSCRIPT)." },
   "pane.reading.no-session": { en: "This pane has no agent session, so there's nothing to read.", fr: "Ce pane n'a pas de session d'agent, donc rien à lire." },
+  "pane.reading.unrecognized": { en: "This pane's conversation was not recognised.", fr: "La conversation de ce pane n'a pas été reconnue." },
   "pane.reading.no-log": { en: "No transcript file was found for this pane's session yet.", fr: "Aucun fichier de transcription trouvé pour la session de ce pane pour l'instant." },
   "pane.reading.unsupported": { en: "This agent keeps no transcript Herdwise can read — switch to Terminal for this pane.", fr: "Cet agent ne garde aucune transcription que Herdwise puisse lire — passe en Terminal pour ce pane." },
   "pane.reading.error": { en: "Couldn't read the transcript. Switch to Terminal, or try again in a moment.", fr: "Impossible de lire la transcription. Passe en Terminal, ou réessaie dans un instant." },

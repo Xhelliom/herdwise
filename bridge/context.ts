@@ -197,7 +197,11 @@ export class ContextTracker {
               ...(await paneResolveOpts(pane, snap.agents, this.herdr, processStartedAt)),
               now: this.now,
             });
-            if (!seen) return; // level 3: no safe session for this directory, and that is fine
+            if (!seen) {
+              // Level 3: no safe session. Drop the gauge of the conversation that was on screen before.
+              this.forget(paneId);
+              return;
+            }
             tokens = seen.tokens;
             model = seen.modelId;
             provider = seen.providerId;
