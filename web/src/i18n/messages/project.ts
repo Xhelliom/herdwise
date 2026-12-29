@@ -593,6 +593,16 @@ export const project = defineMessages({
     en: "Another machine must be updated: it still writes to the old collie-board branch. What it writes is read here, but it does not see what is written since.",
     fr: "Une autre machine doit être mise à jour : elle écrit encore sur l'ancienne branche collie-board. Ce qu'elle écrit est lu ici, mais elle ne voit pas les nouveautés.",
   },
+  "project.share.skipped": {
+    en: {
+      one: "{count} line received is set aside: its date, its machine or its type is not accepted here. It stays in the shared journal.",
+      other: "{count} lines received are set aside: their date, their machine or their type is not accepted here. They stay in the shared journal.",
+    },
+    fr: {
+      one: "{count} ligne reçue est écartée : sa date, sa machine ou son type n'est pas accepté ici. Elle reste dans le journal partagé.",
+      other: "{count} lignes reçues sont écartées : leur date, leur machine ou leur type n'est pas accepté ici. Elles restent dans le journal partagé.",
+    },
+  },
   "project.share.resend": { en: "Resend my journal", fr: "Renvoyer mon journal" },
   "project.share.resendHint": {
     en: "Pushes again every line this machine wrote, without forcing — for a branch force-pushed to an older state.",

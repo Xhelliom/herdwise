@@ -142,6 +142,7 @@ export function ShareSettings({ repo }: { repo: string }) {
         {info.visibility === "unknown" && <p className="text-xs">{t("project.share.unknown", { remote: remote ?? "" })}</p>}
         {!shared && info.branch && <p className="text-xs">{t("project.share.branch", { remote: remote ?? "" })}</p>}
         {state && <p role="status" className="text-xs">{state}</p>}
+        {!!sync?.skipped && <p className="text-xs">{t("project.share.skipped", { count: sync.skipped })}</p>}
         {sync?.outdated && <p className="rounded-sm border border-status-blocked/40 bg-status-blocked/10 p-2 text-xs">{t("project.share.outdated")}</p>}
         {shared && (
           <div className="flex items-center justify-between gap-3">

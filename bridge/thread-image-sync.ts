@@ -55,8 +55,8 @@ async function withImages(stateDir: string, db: BoardDb, repo: string, entries: 
 /** The journal's git half, its threads' images with it. */
 export const journalGitWithImages = (stateDir: string, db: BoardDb): JournalGit => ({
   ...realGit,
-  receive: async (repo, remote) => {
-    const r = await receiveJournal(repo, remote);
+  receive: async (repo, remote, whole) => {
+    const r = await receiveJournal(repo, remote, undefined, whole);
     if (r.ok)
       for (const name of new Set(r.entries.flatMap((e) => threadImagesIn(messageOf(e) ?? ""))))
         // Not kept (a full disk): the message goes on, and opening it tries again (thread-images.ts).
