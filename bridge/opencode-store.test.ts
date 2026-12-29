@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Database } from "bun:sqlite";
 
-import { findOpenCodeDb, openOpenCodeStore, resolveOpenCodeSession, type ResolveOpts } from "./opencode-store.ts";
+import { findOpenCodeDb, isUnstarted, openOpenCodeStore, paneResolveOpts, resolveOpenCodeSession, type ResolveOpts } from "./opencode-store.ts";
 import { pageOpenCodeHistory } from "./opencode-transcript.ts";
 import { readOpenCodeUsage } from "./opencode-usage.ts";
 
@@ -91,23 +91,24 @@ function v1Fixture(): string {
 
 /** A 2.x store: sessions (with their creation time) and user turns. */
 function v2Fixture(
-  sessions: { id: string; createdAt: number; updatedAt: number; parentId?: string }[],
+  sessions: { id: string; createdAt: number; updatedAt: number; title?: string; parentId?: string }[],
   turns: Record<string, string[]> = {},
 ): string {
   const path = join(mkdtempSync(join(tmpdir(), "ocv2-")), "opencode.db");
   const db = new Database(path);
   db.exec(
     `CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT NOT NULL, parent_id TEXT,
-      time_created INTEGER, time_updated INTEGER, model TEXT);
+      time_created INTEGER, time_updated INTEGER, model TEXT, title TEXT);
      CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL,
       seq INTEGER NOT NULL, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL);`,
   );
   for (const s of sessions) {
-    db.prepare(`INSERT INTO session_v2 VALUES (?, '/repo', ?, ?, ?, '{}')`).run(
+    db.prepare(`INSERT INTO session_v2 VALUES (?, '/repo', ?, ?, ?, '{}', ?)`).run(
       s.id,
       s.parentId ?? null,
       s.createdAt,
       s.updatedAt,
+      s.title ?? null,
     );
     (turns[s.id] ?? []).forEach((text, i) =>
       db
@@ -234,5 +235,77 @@ describe("pane → session", () => {
     expect(
       await resolve(path, { startedAt: null, mirror: async () => "summarise the quarterly report for the finance team" }),
     ).toBe("s");
+  });
+});
+
+// Resumed conversations (`--session`, `--continue`, the session list): older than their process, so
+// only what the pane says about itself can name them.
+describe("a conversation older than the process", () => {
+  const startedAt = NOW - 60_000;
+  const old = (id: string, title: string) => ({ id, title, createdAt: startedAt - 3_600_000, updatedAt: startedAt - 1000 });
+  const path = () =>
+    v2Fixture(
+      [old("apples", "Apples topic"), old("bananas", "Bananas topic reply"), old("twin1", "Twin"), old("twin2", "Twin"),
+       old("long", "A very long title that OpenCode cuts before it ends")],
+      { twin2: ["rewrite the onboarding guide for newcomers"] },
+    );
+  const at = (opts: Partial<ResolveOpts>) => resolve(path(), { startedAt, ...opts });
+  const unstarted = (p: string, opts: Partial<ResolveOpts>) => {
+    const store = openOpenCodeStore(p)!;
+    try {
+      return isUnstarted(store, { cwd: "/repo", startedAt, ...opts });
+    } finally {
+      store.db.close();
+    }
+  };
+
+  it("is named by --session, in each of its spellings", async () => {
+    for (const argv of [["opencode", "--session", "apples"], ["opencode", "-s", "apples"], ["opencode", "--session=apples"]]) {
+      expect(await at({ argv })).toBe("apples");
+      expect(await at({ argv, title: "OC | Apples topic" })).toBe("apples");
+    }
+  });
+
+  it("follows the title when the user switches away from --session", async () => {
+    const argv = ["opencode", "-s", "apples"];
+    expect(await at({ argv, title: "OC | Bananas topic reply" })).toBe("bananas");
+    // /new or home: neither the opening conversation nor another one — an invitation.
+    expect(await at({ argv, title: "OpenCode" })).toBeNull();
+    expect(unstarted(path(), { argv, title: "OpenCode" })).toBe(true);
+    // A title nothing matches names something else than the opening conversation.
+    expect(await at({ argv, title: "OC | Cherries" })).toBeNull();
+    expect(unstarted(path(), { argv, title: "OC | Cherries" })).toBe(false);
+  });
+
+  it("is named by the title alone after --continue or the session list, cut titles included", async () => {
+    expect(await at({ argv: ["opencode", "--continue"], title: "OC | Bananas topic reply" })).toBe("bananas");
+    expect(await at({ title: "OC | A very long title that OpenCode c…" })).toBe("long");
+  });
+
+  it("never picks between two conversations of the same title without the screen", async () => {
+    const argv = ["opencode", "-s", "twin1"];
+    expect(await at({ argv, title: "OC | Twin" })).toBeNull();
+    expect(await at({ title: "OC | Twin" })).toBeNull();
+    expect(unstarted(path(), { title: "OC | Twin" })).toBe(false);
+    expect(await at({ argv, title: "OC | Twin", mirror: "rewrite the onboarding guide for newcomers" })).toBe("twin2");
+  });
+
+  it("is found by the screen when nothing else names it, and never called new after --continue", async () => {
+    expect(await at({ mirror: "rewrite the onboarding guide for newcomers" })).toBe("twin2");
+    expect(await at({ argv: ["opencode", "-c"], mirror: WELCOME })).toBeNull();
+    expect(unstarted(path(), { argv: ["opencode", "-c"] })).toBe(false);
+  });
+
+  it("leaves a really new OpenCode its invitation", async () => {
+    expect(await at({ argv: ["opencode"], title: "OpenCode" })).toBeNull();
+    expect(unstarted(path(), { argv: ["opencode"], title: "OpenCode" })).toBe(true);
+    expect(unstarted(path(), {})).toBe(true);
+  });
+
+  it("gets the title and the arguments from the pane", async () => {
+    const pane = { paneId: "t1", agent: "opencode", cwd: "/repo", terminalTitle: "OC | Apples topic" };
+    const herdr = { paneProcess: async () => ({ pid: 1, argv: ["opencode", "-c"] }), readPane: async () => ({ text: "" }) };
+    const opts = await paneResolveOpts(pane, [pane], herdr, async () => startedAt);
+    expect(opts).toMatchObject({ title: "OC | Apples topic", argv: ["opencode", "-c"], startedAt });
   });
 });

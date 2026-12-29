@@ -66,7 +66,7 @@ const NO_READING = new Set(["disabled", "no-session", "no-log", "unsupported"]);
 
 /** Why the view is empty, in the user's terms. Each is an ordinary state, not an error. */
 const unavailableCopy = (reason: string) =>
-  t(`pane.reading.${["disabled", "no-session", "no-log", "unsupported", "empty"].includes(reason) ? reason : "error"}` as MessageKey);
+  t(`pane.reading.${["disabled", "no-session", "no-log", "unsupported", "unrecognized", "empty"].includes(reason) ? reason : "error"}` as MessageKey);
 
 /**
  * Fold a freshly-fetched tail into what we already hold.
@@ -150,6 +150,7 @@ export function ReadingView({
   // every arriving turn would rebuild `pull` and re-fire the effect.
   const held = useRef<TranscriptEntry[]>([]);
   const busy = useRef(false);
+  const conversation = useRef<string | undefined>(undefined);
   const listRef = useRef<ChatMessageListHandle>(null);
 
   // Fetches, and returns how to show it: the poll tick shows it inside its own commit (lib/tick.ts).
@@ -174,7 +175,10 @@ export function ReadingView({
           if (NO_READING.has(res.reason)) onUnavailable?.();
           return;
         }
-        const next = cursor ? mergeTail(held.current, res.entries) : res.entries.slice(-MAX_HELD);
+        // Another conversation (OpenCode): the cursor meant nothing there, so this is its newest page.
+        const same = res.conversation === conversation.current;
+        conversation.current = res.conversation;
+        const next = cursor && same ? mergeTail(held.current, res.entries) : res.entries.slice(-MAX_HELD);
         held.current = next;
         setEntries(next);
         setQueued(res.queued);

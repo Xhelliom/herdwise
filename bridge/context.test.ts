@@ -287,7 +287,7 @@ describe("ContextTracker", () => {
     const db = new Database(dbPath);
     db.exec(
       `CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT NOT NULL, parent_id TEXT,
-        time_created INTEGER, time_updated INTEGER, model TEXT);
+        time_created INTEGER, time_updated INTEGER, model TEXT, title TEXT);
        CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL,
         type TEXT NOT NULL, seq INTEGER NOT NULL, time_created INTEGER DEFAULT 0, data TEXT NOT NULL);`,
     );

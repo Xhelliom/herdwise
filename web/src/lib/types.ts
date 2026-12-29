@@ -322,7 +322,7 @@ export interface TranscriptEntry {
  * the UI hides the History affordance rather than showing an error.
  */
 export type PaneHistoryResponse =
-  | { paneId: string; available: false; reason: "disabled" | "no-session" | "no-log" | "unsupported" }
+  | { paneId: string; available: false; reason: "disabled" | "no-session" | "no-log" | "unsupported" | "unrecognized" }
   | {
       paneId: string;
       available: true;
@@ -330,6 +330,7 @@ export type PaneHistoryResponse =
       entries: TranscriptEntry[];
       /** Older turns exist before `entries[0]` — page with `?before=<its uuid>`. */
       hasMore: boolean;
+      conversation?: string;
       total: number;
       fileTruncated: boolean;
       /** Messages submitted while the agent was busy, not yet taken or recalled — oldest first. */

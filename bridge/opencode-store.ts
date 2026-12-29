@@ -17,12 +17,16 @@
 // 1.x left behind); the one written last is the one in use.
 //
 // PANE → SESSION. A session herdr NAMES (`agent_session`, reported by the opencode integration)
-// wins. Otherwise by directory, over ROOT sessions only (subagent runs are child sessions and
+// wins. Then the title OpenCode sets on its terminal, which follows the conversation on screen
+// (verified on 2.6.7: `OC | <title>`, cut at 37 + "…" past 40; plain `OpenCode` at home and for a
+// conversation not titled yet), then the `--session` it was launched with (which does not follow).
+// Otherwise by directory, over ROOT sessions only (subagent runs are child sessions and
 // never own a pane), and never a session created before the agent in the pane started: a freshly
 // launched opencode has no session until its first message, and the directory then only holds
 // OLDER conversations — serving one of them is the "wrong session" bug. Ambiguity (several live
 // candidates, another opencode pane in the same directory, or an unknown start) is settled only
-// by the pane's own mirror; no outright winner is no answer.
+// by the pane's own mirror; no outright winner is no answer. A RESUMED conversation is older than
+// its process: only the title, the arguments or the mirror can name it.
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -107,12 +111,13 @@ export interface SessionRow {
   time_created: number;
   time_updated: number;
   model: string | null;
+  title: string | null;
 }
 
 export function getSession(s: OpenCodeStore, id: string): SessionRow | null {
   return s.db
     .query<SessionRow, [string]>(
-      `SELECT id, time_created, time_updated, model FROM ${sessionTable(s)} WHERE id = ? LIMIT 1`,
+      `SELECT id, time_created, time_updated, model, title FROM ${sessionTable(s)} WHERE id = ? LIMIT 1`,
     )
     .get(id);
 }
@@ -121,7 +126,7 @@ export function getSession(s: OpenCodeStore, id: string): SessionRow | null {
 function rootSessions(s: OpenCodeStore, cwd: string): SessionRow[] {
   return s.db
     .query<SessionRow, [string, string]>(
-      `SELECT id, time_created, time_updated, model FROM ${sessionTable(s)}
+      `SELECT id, time_created, time_updated, model, title FROM ${sessionTable(s)}
        WHERE (directory = ? OR directory = ?) AND (parent_id IS NULL OR parent_id = '')
        ORDER BY time_updated DESC`,
     )
@@ -262,6 +267,10 @@ export interface ResolveOpts {
   startedAt?: number | null;
   /** Another opencode pane sits in the same directory: the clock cannot tell them apart. */
   shared?: boolean;
+  /** The terminal title the pane's OpenCode set, if the engine reports it. */
+  title?: string | null;
+  /** The agent process's arguments. */
+  argv?: readonly string[];
   /** The pane's terminal mirror, read only when the clock cannot decide. */
   mirror?: string | null | (() => Promise<string | null>);
 }
@@ -271,6 +280,45 @@ export function paneCandidates(s: OpenCodeStore, cwd: string, startedAt: number 
   return rootSessions(s, cwd).filter((c) => startedAt === null || c.time_created >= startedAt - START_SLACK_MS);
 }
 
+/** What the title claims is on screen: a conversation's title, "" for home or an untitled one, null for no claim. */
+function shownTitle(title: string | null | undefined): string | null {
+  if (title === "OpenCode") return "";
+  return /^OC \| (.+)$/.exec(title ?? "")?.[1] ?? null;
+}
+
+const titleNames = (shown: string, title: string | null) =>
+  title !== null && (shown.endsWith("…") ? title.startsWith(shown.slice(0, -1)) : title === shown);
+
+const untitled = (c: SessionRow) => !c.title || /^(New|Child) session - \d{4}-/.test(c.title);
+
+/** How the arguments opened OpenCode: the session they name, and whether they resume one at all. */
+function launch(argv: readonly string[] = []) {
+  let id: string | null = null;
+  let resumes = false;
+  argv.forEach((a, i) => {
+    const flag = /^(?:--session|-s)(?:=(.*))?$/.exec(a);
+    if (flag) id = flag[1] ?? argv[i + 1] ?? null;
+    if (flag || a === "--continue" || a === "-c") resumes = true;
+  });
+  return { id: id as string | null, resumes };
+}
+
+async function fromMirror(s: OpenCodeStore, opts: ResolveOpts, among: SessionRow[]) {
+  if (among.length === 0) return null;
+  const mirror = typeof opts.mirror === "function" ? await opts.mirror() : opts.mirror;
+  return mirror ? pickByMirror(s, among.slice(0, MAX_CONTENT_CANDIDATES), mirror) : null;
+}
+
+/** True when the pane is provably on a conversation with nothing in it yet. Ask once resolution failed. */
+export function isUnstarted(s: OpenCodeStore, opts: ResolveOpts): boolean {
+  const shown = shownTitle(opts.title);
+  if (!opts.cwd || shown) return false;
+  const startedAt = opts.startedAt ?? null;
+  const candidates = paneCandidates(s, opts.cwd, startedAt);
+  if (shown === "") return !candidates.some(untitled);
+  return startedAt !== null && candidates.length === 0 && !launch(opts.argv).resumes;
+}
+
 /** The session backing a pane, or null when there is no safe answer. See the header. */
 export async function resolveOpenCodeSession(
   s: OpenCodeStore,
@@ -278,15 +326,27 @@ export async function resolveOpenCodeSession(
 ): Promise<string | null> {
   if (opts.sessionId && getSession(s, opts.sessionId)) return opts.sessionId;
   if (!opts.cwd) return null;
+  const shown = shownTitle(opts.title);
+  const { id, resumes } = launch(opts.argv);
+  const opening = id ? getSession(s, id) : null;
+  if (shown) {
+    // `--session` may name a conversation of another directory, so it joins the directory's own.
+    const pool = rootSessions(s, opts.cwd);
+    if (opening && !pool.some((c) => c.id === opening.id)) pool.push(opening);
+    const named = pool.filter((c) => titleNames(shown, c.title));
+    return named.length === 1 ? named[0]!.id : fromMirror(s, opts, named);
+  }
+  if (opening && (shown === null || untitled(opening))) return opening.id;
   const startedAt = opts.startedAt ?? null;
-  const candidates = paneCandidates(s, opts.cwd, startedAt);
+  const since = paneCandidates(s, opts.cwd, startedAt);
+  const candidates = shown === "" ? since.filter(untitled) : since;
+  // No title to go by, and the conversation on screen may predate the process: only the screen knows.
+  if (shown === null && (resumes || candidates.length === 0)) return fromMirror(s, opts, rootSessions(s, opts.cwd));
   if (candidates.length === 0) return null;
   const at = (opts.now ?? Date.now)();
   const live = candidates.filter((c) => at - c.time_updated < OPENCODE_LIVE_MS).length;
   if (startedAt !== null && !opts.shared && live < 2) return candidates[0]!.id;
-  const mirror = typeof opts.mirror === "function" ? await opts.mirror() : opts.mirror;
-  if (!mirror) return null;
-  return pickByMirror(s, candidates.slice(0, MAX_CONTENT_CANDIDATES), mirror);
+  return fromMirror(s, opts, candidates);
 }
 
 /**
@@ -367,14 +427,14 @@ function pickByMirror(s: OpenCodeStore, candidates: { id: string }[], mirror: st
 
 /**
  * Everything the pane → session link needs to know about one pane, gathered from herdr: its
- * reported session, the start of its foreground process, whether another opencode pane shares its
+ * reported session and title, its foreground process's arguments and start, whether another opencode pane shares its
  * directory, and (lazily) its mirror. Shared by the history route and the gauge.
  */
 export async function paneResolveOpts(
-  pane: { paneId: string; agent: string; cwd: string; agentSessionId?: string | null },
+  pane: { paneId: string; agent: string; cwd: string; agentSessionId?: string | null; terminalTitle?: string },
   agents: readonly { paneId: string; agent: string; cwd: string }[],
   herdr: {
-    paneProcess(paneId: string): Promise<{ pid: number } | null>;
+    paneProcess(paneId: string): Promise<{ pid: number; argv?: string[] } | null>;
     readPane(paneId: string, source: "recent", lines: number, format: "ansi"): Promise<{ text: string }>;
   },
   processStartedAt: (pid: number) => Promise<number | null>,
@@ -382,6 +442,8 @@ export async function paneResolveOpts(
   const proc = await herdr.paneProcess(pane.paneId).catch(() => null);
   return {
     sessionId: pane.agentSessionId ?? null,
+    title: pane.terminalTitle ?? null,
+    argv: proc?.argv ?? [],
     cwd: pane.cwd,
     startedAt: proc ? await processStartedAt(proc.pid).catch(() => null) : null,
     shared: agents.some((a) => a.paneId !== pane.paneId && a.agent === pane.agent && a.cwd === pane.cwd),

@@ -580,15 +580,15 @@ export class Herdr09 implements Mux {
    * This is how a pane is tied to its agent's transcript WITHOUT herdr's optional integration —
    * see `resolveForProcess` in transcript.ts. `pane.process_info` is plain herdr, always available.
    */
-  async paneProcess(paneId: string): Promise<{ pid: number; cwd: string; name: string } | null> {
+  async paneProcess(paneId: string): Promise<{ pid: number; cwd: string; name: string; argv?: string[] } | null> {
     const r = await this.request<{
       process_info: {
-        foreground_processes?: { pid: number; cwd?: string | null; name?: string }[];
+        foreground_processes?: { pid: number; cwd?: string | null; name?: string; argv?: string[] | null }[];
       };
     }>("pane.process_info", { pane_id: paneId });
     const proc = r.process_info?.foreground_processes?.[0];
     if (!proc || typeof proc.pid !== "number") return null;
-    return { pid: proc.pid, cwd: proc.cwd ?? "", name: proc.name ?? "" };
+    return { pid: proc.pid, cwd: proc.cwd ?? "", name: proc.name ?? "", ...(proc.argv ? { argv: proc.argv } : {}) };
   }
 
   /** Reachability check for the connected/disconnected banner. */

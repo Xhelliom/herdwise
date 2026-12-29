@@ -26,6 +26,7 @@ export const history = defineMessages({
     en: "This pane has no agent session, so there's no transcript to read.",
     fr: "Ce pane n'a pas de session d'agent, donc pas de transcription à lire.",
   },
+  "history.unavailable.unrecognized": { en: "This pane's conversation was not recognised.", fr: "La conversation de ce pane n'a pas été reconnue." },
   "history.unavailable.no-log": {
     en: "No transcript file was found for this pane's session yet.",
     fr: "Aucun fichier de transcription trouvé pour la session de ce pane pour l'instant.",

@@ -34,7 +34,7 @@ import { IMAGE_TYPES } from "./gallery.ts";
 import {
   messageRows,
   openOpenCodeStore,
-  paneCandidates,
+  isUnstarted,
   resolveOpenCodeSession,
   toolResultText,
   type MessageRow,
@@ -163,10 +163,9 @@ export function parseOpenCodeMessages(rows: MessageRow[]): TranscriptEntry[] {
 /**
  * Page an opencode pane's conversation — the opencode half of the history route. The session is
  * opencode-store.ts's pane → session link (a reported id first, then the directory with the start
- * and mirror rules). Null when there is no safe answer; an empty page when the pane's agent is
- * running and has no conversation yet.
- * shortcut: a session resumed from before the process started, with no reported id, also reads as
- * new — install the opencode integration (it reports the id) if that bites.
+ * and mirror rules). Null when there is no safe answer; an empty page when the pane is provably on
+ * a conversation not started yet. `conversation` names what the page is from, so a follower drops
+ * what it holds when the user switches.
  * `queued` is always empty — OpenCode has no pending-input state this reader knows.
  */
 export async function pageOpenCodeHistory(
@@ -178,21 +177,20 @@ export async function pageOpenCodeHistory(
   total: number;
   fileTruncated: false;
   queued: string[];
+  conversation: string;
 } | null> {
   const store = openOpenCodeStore(dbPath);
   if (!store) return null;
   try {
     const sessionId = await resolveOpenCodeSession(store, opts);
-    const startedAt = opts.startedAt ?? null;
-    const unstarted = !sessionId && startedAt !== null && !!opts.cwd && paneCandidates(store, opts.cwd, startedAt).length === 0;
-    if (!sessionId && !unstarted) return null;
+    if (!sessionId && !isUnstarted(store, opts)) return null;
     const entries = sessionId ? parseOpenCodeMessages(messageRows(store, sessionId)) : [];
     const { window, hasMore } = pageEntries(entries, {
       limit: opts.limit,
       ...(opts.after !== undefined ? { after: opts.after } : {}),
       ...(opts.before !== undefined && opts.after === undefined ? { before: opts.before } : {}),
     });
-    return { entries: window, hasMore, total: entries.length, fileTruncated: false, queued: [] };
+    return { entries: window, hasMore, total: entries.length, fileTruncated: false, queued: [], conversation: sessionId ?? "" };
   } catch {
     return null;
   } finally {

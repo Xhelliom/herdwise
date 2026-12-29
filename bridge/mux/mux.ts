@@ -75,6 +75,8 @@ export interface WirePane {
   /** User-set pane label (herdr `pane.rename`). Present only once set — the key disappears when
    *  cleared with `label: null`, so absent/null both read as "no label". */
   label?: string | null;
+  /** The title the pane's program set on its terminal (OSC 0/2). */
+  terminal_title?: string | null;
   revision: number;
   /** hc only: the agent's turn counter — goes up each time it starts a turn (hc `turn`). */
   turn?: number;
@@ -241,7 +243,7 @@ export interface Mux {
     tokens: Record<string, string | null>;
     ttlMs?: number;
   }): Promise<void>;
-  paneProcess(paneId: string): Promise<{ pid: number; cwd: string; name: string } | null>;
+  paneProcess(paneId: string): Promise<{ pid: number; cwd: string; name: string; argv?: string[] } | null>;
 
   // ── Worktrees ──
   createWorktree(opts: { cwd: string; branch: string; base?: string | null; label?: string; show?: BoardTab }): Promise<CreatedWorktree>;

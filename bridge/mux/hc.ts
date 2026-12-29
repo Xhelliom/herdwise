@@ -168,6 +168,8 @@ export interface HcTerminal {
   /** The terminal that started it (`hc run` from inside a terminal), set once at start. */
   parent?: string | null;
   turn?: number;
+  /** The terminal title its program set (OSC 0/2). */
+  title?: string | null;
   /** Its size in cells. */
   cols?: number;
   rows?: number;
@@ -215,6 +217,7 @@ export function toWirePane(t: HcTerminal): WirePane {
     ...(typeof t.status_ms === "number" ? { status_ms: t.status_ms } : {}),
     label: t.labels?.[NAME_LABEL] || t.name || null,
     revision: t.turn ?? 0,
+    ...(t.title ? { terminal_title: t.title } : {}),
     ...(typeof t.turn === "number" ? { turn: t.turn } : {}),
     ...(t.labels?.[TITLE_LABEL]
       ? { app_place: { space: spaceTitle(t.labels[SPACE_NAME_LABEL]), tab: t.labels[TITLE_LABEL] } }
@@ -570,9 +573,9 @@ export class Hc implements Mux {
     return { pane_id: paneId, text: r.text, truncated: !r.complete, revision: 0 };
   }
 
-  async paneProcess(paneId: string): Promise<{ pid: number; cwd: string; name: string } | null> {
+  async paneProcess(paneId: string): Promise<{ pid: number; cwd: string; name: string; argv: string[] } | null> {
     const t = await this.request<HcTerminal>("terminal.get", { terminal: paneId });
-    return t.foreground ? { pid: t.foreground.pid, cwd: t.foreground.cwd, name: t.foreground.name } : null;
+    return t.foreground ? { pid: t.foreground.pid, cwd: t.foreground.cwd, name: t.foreground.name, argv: t.foreground.argv } : null;
   }
 
   // ── Writes (phase 3) ──
