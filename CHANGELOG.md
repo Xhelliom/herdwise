@@ -9,6 +9,30 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.4.0] - 2026-12-29
+
+### Added
+
+- Per-repo “Automatic phase chiefs” autonomy setting, off by default (12e6e78)
+- Claude quota in the desktop side menu, with the day of the week when the bridge gives it (43c0ccd)
+- Attach any file (PDF, text, CSV, archive… 25 MB max) to an agent, the orchestrator or a new card; the agent gets its path (501361b)
+
+### Changed
+
+- The orchestrator now needs that setting, on top of autonomy, to start a phase chief (12e6e78)
+- The quota shows at once from the last reading (dimmed past 15 minutes), and leads with the weekly all-models limit (43c0ccd)
+- A phase chief proposing a lot now checks the case can really happen and says what the user will see (62aec89)
+- Text copied along with a picture of itself (spreadsheet cells) pastes as text (501361b)
+
+### Fixed
+
+- `@orchestrateur` written by another project's orchestrator now wakes this project's orchestrator (c39f034)
+- The week's all-models quota is read again with Claude Code 2.1.358 (45a4ad4)
+- An objective's quota bound no longer reads a single model's limit when the all-models line is missing (45a4ad4)
+- A lot's conflict with its base, once settled by a card's agent, stays settled: the lot's PR merges (4752cd7)
+- The same conflict is no longer handed to an agent forever: after 3 in a row the card halts, naming the files (4752cd7)
+- A file or image cited by a card that is not done is no longer erased after 48 hours (501361b)
+
 ## [1.3.2] - 2026-12-28
 
 ### Fixed
