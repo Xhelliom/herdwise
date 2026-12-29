@@ -78,19 +78,21 @@ export function resolvePipeline(
  * settle it wins — a step taken, a first start (`card.template`), an agent adopted, and the card
  * leaving `ready` for good or for a start: `done`/`archived` (filed without the step), `starting` (a
  * start that did not resume it — its pipeline gone or shorter — so a flow assigned later starts over).
- * `prompt` is what the step was to be told; absent on the ones #77 journaled. Pure, over a journal
- * listed newest first.
+ * `prompt` is what the step was to be told, read only from `card.prompt_kept`, which never leaves nor
+ * enters this machine; a failure without one (a peer's) resumes the step on its brief and the card.
+ * Pure, over a journal listed newest first.
  */
 export function owedStep(events: readonly { type: string; payload: unknown }[]): { index: number; prompt: string | null } | null {
   const last = events.find(
     (e) =>
       e.type === "card.pipeline_step" ||
+      (e.type === "card.prompt_kept" && typeof (e.payload as { step?: unknown } | null)?.step === "number") ||
       e.type === "card.template" ||
       e.type === "card.agent_adopted" ||
       (e.type === "card.status" && ["starting", "done", "archived"].includes((e.payload as { to?: unknown } | null)?.to as string)) ||
       (e.type === "card.start_failed" && (e.payload as { stage?: unknown } | null)?.stage === "pipeline"),
   );
-  if (last?.type !== "card.start_failed") return null;
+  if (last?.type !== "card.start_failed" && last?.type !== "card.prompt_kept") return null;
   const p = last.payload as { step?: unknown; prompt?: unknown };
-  return typeof p.step === "number" ? { index: p.step, prompt: typeof p.prompt === "string" ? p.prompt : null } : null;
+  return typeof p.step === "number" ? { index: p.step, prompt: last.type === "card.prompt_kept" && typeof p.prompt === "string" ? p.prompt : null } : null;
 }
