@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 
+import { readOpenCodeConflict, type OpenCodeConflict } from "./opencode-conflict.ts";
 import type { MachineEngine } from "./mux/mux.ts";
 import type { UpdateProgress } from "./update-progress.ts";
 
@@ -15,7 +16,7 @@ import type { UpdateProgress } from "./update-progress.ts";
 export type AboutState = "ok" | "todo" | "down" | "off";
 
 export interface AboutRow {
-  id: "version" | "engine" | "hc" | "service" | "frontDoor" | "push" | "copilot" | "lead" | "cost" | "peers";
+  id: "version" | "engine" | "hc" | "opencode" | "service" | "frontDoor" | "push" | "copilot" | "lead" | "cost" | "peers";
   state: AboutState;
   key: string;
   vars?: Record<string, string | number>;
@@ -39,6 +40,8 @@ export interface AboutFacts {
   /** What the lead and the copilot consumed since the bridge started — they serve every repo, so no project owns it. */
   board: { known: boolean; tokens: number };
   peers: { name: string; state: "pending" | "connected" | "disconnected" }[];
+  /** Read by the route itself; null unless proven (opencode-conflict.ts). */
+  openCode?: OpenCodeConflict | null;
 }
 
 /** The rows, in reading order. Pure. */
@@ -65,6 +68,9 @@ export function aboutRows(f: AboutFacts): AboutRow[] {
         ? { id: "engine", state: "ok", key: "hc", vars: { version: f.engine.hc?.version ?? "?" } }
         : { id: "engine", state: "todo", key: "herdr09" },
     { id: "hc", state: f.hc.reachable ? "ok" : "down", key: f.hc.reachable ? "up" : "down", vars: { socket: f.hc.socket } },
+    ...(f.openCode
+      ? [{ id: "opencode", state: "todo", key: "conflict", vars: { versions: f.openCode.versions.join(", "), paths: f.openCode.paths.join(", ") } } as const]
+      : []),
     !f.service
       ? { id: "service", state: "off", key: "na" }
       : !f.service.systemd
@@ -124,5 +130,5 @@ export async function handleAboutRoute(
 ): Promise<Response | null> {
   if (pathname !== ABOUT_ROUTE) return null;
   if (req.method !== "GET") return d.text("method not allowed", 405);
-  return d.guard("read") ?? d.json({ rows: aboutRows(await d.facts()) });
+  return d.guard("read") ?? d.json({ rows: aboutRows({ ...(await d.facts()), openCode: await readOpenCodeConflict() }) });
 }

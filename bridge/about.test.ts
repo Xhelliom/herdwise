@@ -51,6 +51,12 @@ describe("aboutRows", () => {
     expect(row({ ...healthy, version: { ...healthy.version, releaseAvailable: true, latest: "1.1.0" } }, "version")).toMatchObject({ state: "todo", key: "update" });
   });
 
+  test("an OpenCode conflict adds its row; without one there is no row", () => {
+    expect(row(healthy, "opencode")).toBeUndefined();
+    const f = { ...healthy, openCode: { versions: ["2.0.12", "2.6.7"], paths: ["/a/opencode", "/b/opencode"] } };
+    expect(row(f, "opencode")).toEqual({ id: "opencode", state: "todo", key: "conflict", vars: { versions: "2.0.12, 2.6.7", paths: "/a/opencode, /b/opencode" } });
+  });
+
   test("no secret ever travels: the rows carry only the facts' names, counts and versions", () => {
     const json = JSON.stringify(aboutRows(healthy));
     expect(json).not.toMatch(/vapid|token|private/i);
