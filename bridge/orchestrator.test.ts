@@ -123,7 +123,8 @@ describe("startOrchestrator", () => {
 
   it("carries an @orchestrateur left while none ran in its start prompt, once", async () => {
     const db = new BoardDb(":memory:");
-    db.recordEvent(projectThreadKey("/g/app"), PROJECT_COMMENT_EVENT, { by: "bob", as: "person", text: "@orchestrateur bilan ?", mentions: ["orchestrateur"] });
+    db.setPeerIdentity("/g/app", "bob@x.io");
+    db.recordEvent(projectThreadKey("/g/app"), PROJECT_COMMENT_EVENT, { by: "bob@x.io", as: "person", text: "@orchestrateur bilan ?", mentions: ["orchestrateur"] });
     const f = fakeHerdr();
     await startOrchestrator({ herdr: f.herdr, cfg, snapshot: () => snap(), wait: noWait, db }, "/g/app");
     expect(f.texts[0]).toContain("[fil projet] bob t'a mentionné");

@@ -7,7 +7,7 @@ import { handleBoardRoute } from "./board-routes.ts";
 import { CALM_SETTINGS } from "./cards.ts";
 import { BoardDb, MEMORY_MAX_CHARS, projectThreadKey } from "./db.ts";
 import { DEFAULT_BUDGET } from "./goal-routes.ts";
-import { authorLabel, MAX_CHIEF_WAKES, MentionWaker } from "./mention-wake.ts";
+import { authorLabel, authorsOf, MAX_CHIEF_WAKES, MentionWaker } from "./mention-wake.ts";
 import { NotificationCoordinator } from "./notifications.ts";
 import { findOrchestrator, isOrchestratorAgent, orchestratorLabel, orchestratorMarker, ORCH_MODEL_KEY } from "./orchestrator.ts";
 import { CHIEF_NAMES, chiefLabel, chiefMarker, chiefPrompt, chiefOfPane, findChief, heardStatus, MAX_CHIEFS, withChiefs } from "./phase-chief.ts";
@@ -298,7 +298,7 @@ it.concurrent("its messages in the project's thread carry its name and its phase
   expect(got[0]).toMatchObject({ as: "agent", chiefName: name, chiefPhase: "Socle" });
   expect(got[1].as).toBe("orchestrator");
   expect(got[1].chiefName).toBeUndefined();
-  expect(authorLabel(got[0])).toBe(`${name}, chef de la phase « Socle »`);
+  expect(authorLabel(got[0], authorsOf(w.db, w.repo))).toBe(`${name}, chef de la phase « Socle »`);
   expect(w.db.listEventsOf(projectThreadKey(w.repo), ["project.comment"])).toHaveLength(2);
 });
 

@@ -13,6 +13,7 @@ import type { BoardDb } from "./db.ts";
 import type { Mux } from "./mux/mux.ts";
 import { findOrchestrator } from "./orchestrator.ts";
 import { promptAndConfirm } from "./cards.ts";
+import { terminalLine } from "./paste.ts";
 import { owedPrompt } from "./start-prompt.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 
@@ -76,7 +77,7 @@ export function nudgeState(status: string | undefined, kind: "agent" | "shell" |
 /** Pure. */
 export function stuckMessage(title: string, cardId: string, state: string, minutes: number, tail: string | null): string {
   return [
-    `La carte « ${title} » (${cardId}) est en cours mais son agent ne progresse plus : pane ${state} depuis ${minutes} min.`,
+    `La carte « ${terminalLine(title)} » (${terminalLine(cardId)}) est en cours mais son agent ne progresse plus : pane ${state} depuis ${minutes} min.`,
     ...(tail ? ["Fin de son écran :", tail] : []),
     "Débloque-la (réponds à sa question ou sa permission, relance-la) si c'est dans ton mandat ; sinon dis à l'opérateur ce qui coince.",
   ].join("\n");

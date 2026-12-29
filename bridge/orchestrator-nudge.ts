@@ -7,6 +7,7 @@ import type { BoardDb, BoardEvent, Card } from "./db.ts";
 import type { Mux } from "./mux/mux.ts";
 import { chiefRights, findOrchestrator } from "./orchestrator.ts";
 import { promptAndConfirm } from "./cards.ts";
+import { MAX_SENTENCE, terminalLine } from "./paste.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
 import { endOfLot } from "./autonomy.ts";
 import { openGoalOf, pauseCheckpoint } from "./goal-mode.ts";
@@ -22,14 +23,16 @@ import { lotPrCard } from "./lot.ts";
 import type { AuditEntry } from "./audit.ts";
 
 const FILED = new Set<string>(["done", "archived"]);
-const line = (c: Card) => `- « ${c.title} » (${c.id}) : ${c.status}`;
+/** A card as a message names it: its title and id may be a peer's. */
+export const cardRef = (c: Card) => `« ${terminalLine(c.title)} » (${terminalLine(c.id)})`;
+const line = (c: Card) => `- ${cardRef(c)} : ${c.status}`;
 
 /** The message for a lot that ended: its cards, merged ones (journal, or a PR GitHub says is merged) apart from those that were ever blocked. Pure. */
 export function lotMessage(name: string | null, cards: Card[], blocked: Set<string>, merged: Set<string>, phase?: { name: string; open: Card[] } | null, repoPath?: string, auto?: { go: true; next: { id: string; name: string | null } } | { go: false; why: string } | null, goal?: GoalWake | null, autonomy?: { enabled: boolean; startWhenIdle: boolean; phaseChiefs?: boolean }, consumed?: string): string {
   const ok = cards.filter((c) => merged.has(c.id) || (FILED.has(c.status) && !blocked.has(c.id)));
   const ko = cards.filter((c) => !ok.includes(c));
   return [
-    `Le lot « ${name ?? "sans nom"} » est terminé.`,
+    `Le lot « ${terminalLine(name) || "sans nom"} » est terminé.`,
     ...(consumed ? [consumed] : []),
     ...(ok.length ? ["Mergées :", ...ok.map(line)] : []),
     ...(ko.length ? ["Bloquées ou non mergées :", ...ko.map(line)] : []),
@@ -41,15 +44,15 @@ export function lotMessage(name: string | null, cards: Card[], blocked: Set<stri
       : []),
     ...(phase
       ? [
-          `C'est aussi la fin de la phase « ${phase.name} » : propose à l'opérateur de la valider (c'est à lui de le faire, pas à toi) et dis où vont les étapes encore ouvertes${phase.open.length ? ` (${phase.open.map((c) => `« ${c.title} »`).join(", ")})` : ""} : phase suivante, backlog ou abandon.`,
+          `C'est aussi la fin de la phase « ${terminalLine(phase.name)} » : propose à l'opérateur de la valider (c'est à lui de le faire, pas à toi) et dis où vont les étapes encore ouvertes${phase.open.length ? ` (${phase.open.map((c) => `« ${terminalLine(c.title)} »`).join(", ")})` : ""} : phase suivante, backlog ou abandon.`,
         ]
       : []),
     ...(auto?.go
       ? [
-          `L'opérateur t'a accordé l'autonomie : tu peux lancer UN lot, le prochain planifié « ${auto.next.name ?? "sans nom"} » (POST /api/runs/${auto.next.id}/launch, avec ton x-herdwise-pane) — si tu juges le bilan ci-dessus assez bon. Ne valide jamais une phase toi-même.`,
+          `L'opérateur t'a accordé l'autonomie : tu peux lancer UN lot, le prochain planifié « ${terminalLine(auto.next.name) || "sans nom"} » (POST /api/runs/${terminalLine(auto.next.id)}/launch, avec ton x-herdwise-pane) — si tu juges le bilan ci-dessus assez bon. Ne valide jamais une phase toi-même.`,
         ]
       : auto
-        ? [`Autonomie arrêtée : ${auto.why} — le bridge te refusera un lancement ; l'opérateur a été prévenu et reprend la main.`, "Ne valide rien toi-même."]
+        ? [`Autonomie arrêtée : ${terminalLine(auto.why, MAX_SENTENCE)} — le bridge te refusera un lancement ; l'opérateur a été prévenu et reprend la main.`, "Ne valide rien toi-même."]
         : goal
           ? []
           : autonomy?.enabled
@@ -81,7 +84,7 @@ export function goalLines(g: GoalWake, repoPath: string, plan: boolean): string[
     `Objectif « ${g.text} » — critères : ${g.criteria.map((c) => `« ${c} »`).join(", ")}.`,
     `Tu peux créer cartes, lots et phases dans ${repoPath} et lancer UN lot à la fois (POST /api/runs/<id>/launch, avec ton x-herdwise-pane). Ne valide aucune phase : la validation de l'objectif les clôt.`,
     ...(g.waiting.length
-      ? [`Décisions qui attendent l'opérateur — elles ne bloquent que leur branche, avance sur le reste : ${g.waiting.map((d) => `« ${d} »`).join(", ")}.`]
+      ? [`Décisions qui attendent l'opérateur — elles ne bloquent que leur branche, avance sur le reste : ${g.waiting.map((d) => `« ${terminalLine(d, MAX_SENTENCE)} »`).join(", ")}.`]
       : []),
     `Si tous les critères sont tenus, déclare-le (POST /api/goals/${g.id}/claim avec {proofs: [une preuve par critère, dans leur ordre]}) au lieu de planifier : c'est l'opérateur qui valide.`,
   ];
@@ -93,26 +96,29 @@ export const GOAL_LOT_LINE =
 
 /** The message for one card the lead reports unmerged or blocked. Pure. */
 export function cardMessage(card: Card, why: string, runId = "<id>"): string {
-  return `La carte « ${card.title} » (${card.id}) n'est pas mergée : ${why}\n${resumeAdvice(runId)}`;
+  return `La carte ${cardRef(card)} n'est pas mergée : ${terminalLine(why, MAX_SENTENCE)}\n${resumeAdvice(runId)}`;
 }
 
 /** What the orchestrator may do about a stop: shared by an unmerged card and a halted lot (halted-wake.ts). Pure. */
 export const resumeAdvice = (runId: string) =>
-  `Si l'arrêt est mécanique (PR en retard sur sa base, pre-push rouge, lead muet, travail non commité, démarrage raté) et que l'autonomie ou un objectif est actif, corrige la cause si elle est à toi puis reprends le lot (POST /api/runs/${runId}/resume avec ton x-herdwise-pane) ; le bridge te refuse un arrêt qui est une décision. Sinon, dis à l'opérateur pourquoi et ce que tu proposes.`;
+  `Si l'arrêt est mécanique (PR en retard sur sa base, pre-push rouge, lead muet, travail non commité, démarrage raté) et que l'autonomie ou un objectif est actif, corrige la cause si elle est à toi puis reprends le lot (POST /api/runs/${terminalLine(runId)}/resume avec ton x-herdwise-pane) ; le bridge te refuse un arrêt qui est une décision. Sinon, dis à l'opérateur pourquoi et ce que tu proposes.`;
 
 /** The message for commits that reached a merged card's branch after the merge (late-commits.ts). Pure. */
 export function lateMessage(card: Card, count: number, branch: string, base: string): string {
+  // The journal's line may be a peer's: a git ref as a name, a count as a number.
+  [branch, base] = [terminalLine(branch, 200), terminalLine(base, 200)];
   return [
-    `La carte « ${card.title} » (${card.id}) est mergée, mais ${count} commit(s) sont arrivés ensuite sur sa branche ${branch} : ils ne sont pas dans ${base} (git log ${base}..${branch}).`,
+    `La carte ${cardRef(card)} est mergée, mais ${Number(count) || 0} commit(s) sont arrivés ensuite sur sa branche ${branch} : ils ne sont pas dans ${base} (git log ${base}..${branch}).`,
     "Si un agent travaille encore sur cette branche, attends qu'il ait fini. Puis regarde s'ils comptent : si oui, ouvre une carte de rattrapage qui les reprend, et dis-le à l'opérateur.",
   ].join("\n");
 }
 
 /** The message for a phase the operator validated, sealed or reopened. `to`: where its open steps went (null: no phase). Pure. */
 export function phaseMessage(kind: "closed" | "sealed" | "reopened", name: string, to: string | null): string {
+  name = terminalLine(name);
   if (kind === "reopened")
     return `La phase « ${name} » a été rouverte par l'opérateur. Mets la roadmap et ta note à jour, puis propose ce qu'il reste à y faire.`;
-  const where = to ? `la phase « ${to} »` : "le backlog (sans phase)";
+  const where = to ? `la phase « ${terminalLine(to)} »` : "le backlog (sans phase)";
   return `La phase « ${name} » a été ${kind === "closed" ? "validée" : "scellée"} par l'opérateur ; les étapes ouvertes sont allées dans ${where}. Mets la roadmap et ta note à jour, puis propose le découpage de la phase suivante.`;
 }
 
@@ -143,7 +149,7 @@ export function gestureLine(db: BoardDb, e: AuditEntry): { repoPath: string; tex
     const run = db.getRun(str("runId") ?? "");
     if (!run) return null;
     const what = e.action === "run.launch" ? "lancé" : `repris (${typeof d.resumed === "number" ? d.resumed : "?"} carte(s) relancée(s))`;
-    return { repoPath: run.repoPath, text: `L'opérateur a ${what} le lot « ${run.name ?? "sans nom"} » (${run.id}).` };
+    return { repoPath: run.repoPath, text: `L'opérateur a ${what} le lot « ${terminalLine(run.name) || "sans nom"} » (${terminalLine(run.id)}).` };
   }
   const verb = GOAL_VERB[e.action];
   const repoPath = str("repoPath");
@@ -160,7 +166,7 @@ export function gestureLine(db: BoardDb, e: AuditEntry): { repoPath: string; tex
     const card = db.getCard(str("cardId") ?? "");
     if (!card?.repoPath) return null;
     const note = str("note");
-    return { repoPath: card.repoPath, text: `Recette KO par l'opérateur sur « ${card.title} » (${card.id})${note ? ` : « ${note} »` : ""} — carte de suite « ${str("followUpTitle") ?? ""} » (${str("followUp")}).` };
+    return { repoPath: card.repoPath, text: `Recette KO par l'opérateur sur ${cardRef(card)}${note ? ` : « ${note} »` : ""} — carte de suite « ${terminalLine(d.followUpTitle)} » (${str("followUp")}).` };
   }
   if (e.action === "orchestrator.autonomy" && repoPath)
     return { repoPath, text: [`L'opérateur a réglé l'autonomie : ${d.enabled ? "activée" : "coupée"}, lancement quand rien ne tourne : ${d.startWhenIdle ? "oui" : "non"}.`, ...chiefRights({ enabled: d.enabled === true, phaseChiefs: d.phaseChiefs === true })].join("\n") };
@@ -288,7 +294,7 @@ export class OrchestratorNudger {
         e.type === "goal.created"
           ? "L'opérateur a fixé un objectif sur ce dépôt et aucun lot ne tourne : planifie et lance le premier lot."
           : c
-            ? `L'opérateur refuse l'objectif comme atteint : « ${c} ».`
+            ? `L'opérateur refuse l'objectif comme atteint : « ${terminalLine(c, 4 * MAX_SENTENCE)} ».`
             : "L'opérateur a repris l'objectif.";
       return { repoPath: g.repoPath, text: [head, ...goalLines(this.goalWake(g.id)!, g.repoPath, true), ...chiefRights(this.db.autonomyOf(g.repoPath))].join("\n") };
     }
