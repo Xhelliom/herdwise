@@ -26,6 +26,8 @@ export interface UsageLimit {
   percent: number;
   /** When it resets, as the CLI phrased it ("Aug 24, 11:59am (Europe/Paris)"), or null. */
   resetsAt: string | null;
+  /** "day 6 of 7" of the limit's window, or null when the CLI doesn't say (or says nonsense). */
+  day: { n: number; of: number } | null;
 }
 
 export interface ClaudeUsage {
@@ -50,13 +52,17 @@ const TIMEOUT_MS = 30_000;
 export function parseUsage(out: string): UsageLimit[] {
   const limits: UsageLimit[] = [];
   for (const line of out.split("\n")) {
-    // "Current session: 53% used · resets Aug 24, 11:59am (Europe/Paris)" — the reset half is
-    // optional (a week-scoped model limit at 0% prints without one).
-    const m = /^\s*(Current [^:]+):\s*(\d{1,3})%\s+used(?:\s*·\s*resets\s+(.+?))?\s*$/.exec(line);
+    // "Current week (all models): 33% used · day 6 of 7 · resets Dec 30, 4pm (Europe/Paris)" — every
+    // "·" segment is optional, and one we don't know must not cost us the line.
+    const m = /^\s*(Current [^:]+):\s*(\d{1,3})%\s+used(\s*·.*)?\s*$/.exec(line);
     if (!m) continue;
+    const segments = (m[3] ?? "").split("·").map((s) => s.trim());
+    const resetsAt = segments.find((s) => s.startsWith("resets "))?.slice("resets ".length).trim() || null;
+    const d = segments.map((s) => /^day (\d+) of (\d+)$/.exec(s)).find(Boolean);
+    const day = d && Number(d[1]) >= 1 && Number(d[1]) <= Number(d[2]) ? { n: Number(d[1]), of: Number(d[2]) } : null;
     const percent = Number(m[2]);
     if (!Number.isFinite(percent) || percent < 0 || percent > 100) continue;
-    limits.push({ label: m[1]!, percent, resetsAt: m[3]?.trim() || null });
+    limits.push({ label: m[1]!, percent, resetsAt, day });
   }
   return limits;
 }

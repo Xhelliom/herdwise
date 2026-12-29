@@ -23,9 +23,24 @@ Last 24h · 914 requests · 22 sessions
 describe("parseUsage", () => {
   it("keeps the limit lines and nothing else", () => {
     expect(parseUsage(PANEL)).toEqual([
-      { label: "Current session", percent: 53, resetsAt: "Aug 24, 11:59am (Europe/Paris)" },
-      { label: "Current week (all models)", percent: 15, resetsAt: "Aug 26, 4:59pm (Europe/Paris)" },
-      { label: "Current week (Fable)", percent: 0, resetsAt: null },
+      { label: "Current session", percent: 53, resetsAt: "Aug 24, 11:59am (Europe/Paris)", day: null },
+      { label: "Current week (all models)", percent: 15, resetsAt: "Aug 26, 4:59pm (Europe/Paris)", day: null },
+      { label: "Current week (Fable)", percent: 0, resetsAt: null, day: null },
+    ]);
+  });
+
+  it("reads Claude Code 2.1.358's extra segment (real output)", () => {
+    const out = `Current week (all models): 33% used · day 6 of 7 · resets Dec 30, 4pm (Europe/Paris)
+Current week (Fable): 0% used · resets Dec 30, 4pm (Europe/Paris)`;
+    expect(parseUsage(out)).toEqual([
+      { label: "Current week (all models)", percent: 33, resetsAt: "Dec 30, 4pm (Europe/Paris)", day: { n: 6, of: 7 } },
+      { label: "Current week (Fable)", percent: 0, resetsAt: "Dec 30, 4pm (Europe/Paris)", day: null },
+    ]);
+  });
+
+  it("ignores unknown segments and an incoherent day", () => {
+    expect(parseUsage("Current session: 5% used · something new · day 8 of 7")).toEqual([
+      { label: "Current session", percent: 5, resetsAt: null, day: null },
     ]);
   });
 
