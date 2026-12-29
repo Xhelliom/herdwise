@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2 } from "lucide-react";
+import { FileText, ImagePlus, Loader2 } from "lucide-react";
 import { Link } from "react-router";
 
 import { ActorToken, AgentSign } from "@/components/actor-token";
@@ -8,8 +8,9 @@ import { AttachedImages, ImagePreviewSheet } from "@/components/image-attach";
 import { MarkdownText } from "@/components/markdown-text";
 import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/ui/chat/chat-input";
-import { ChatMessageList } from "@/components/ui/chat/chat-message-list";
+import { ChatMessageList, type ChatMessageListHandle } from "@/components/ui/chat/chat-message-list";
 import { SendButton } from "@/components/ui/chat/send-button";
+import { BottomSheet } from "@/components/ui/sheet";
 import { useImageUpload } from "@/hooks/use-image-upload";
 import { useT } from "@/i18n";
 import { cardPath, fetchComments, isThreadImage, messageImageSrc, postComment, postThreadImage, type CardComment, type ThreadSync } from "@/lib/board";
@@ -180,6 +181,11 @@ export function agoShort(ts: number, now: number): string {
   return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;
 }
 
+/** An attachment's reading time at 200 words a minute, one at least. Pure. */
+export const readingMinutes = (text: string): number => Math.max(1, Math.round(text.trim().split(/\s+/).length / 200));
+/** Above this, an agent's message without an attachment is folded. */
+const FOLD_OVER = 500;
+
 const openAt = (images: string[], index: number) => () => openLightbox(images, index);
 const dayKey = (ts: number) => new Date(ts).toDateString();
 const SERIES_MS = 10 * 60_000;
@@ -203,6 +209,20 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
   const [busy, setBusy] = useState(false);
   const [caret, setCaret] = useState(0);
   useThreadOnScreen(thread);
+  const [reading, setReading] = useState<CardComment["attachment"]>();
+  const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(new Set());
+  const listRef = useRef<ChatMessageListHandle>(null);
+  const unfold = (id: number, open: boolean, bubble: Element | null) => {
+    listRef.current?.hold();
+    setUnfolded((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    // Folding from its foot would leave the reader below the message.
+    if (!open) requestAnimationFrame(() => bubble?.scrollIntoView?.({ block: "nearest" }));
+  };
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const upload = useImageUpload({
@@ -276,6 +296,17 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
     return email ? personName(email, ids) : localPart(handle);
   };
 
+  const linked = (text: string) =>
+    citations(text, cards ?? []).map((part, j) =>
+      typeof part === "string" ? (
+        part
+      ) : (
+        <Link key={j} to={cardPath(part.id)} className="font-medium text-primary underline underline-offset-2">
+          {part.label}
+        </Link>
+      ),
+    );
+
   const pending = new Set(sync?.pending);
   const state = (c: CardComment) => (!pending.has(c.ts) ? t("comments.shared") : sync!.retrying ? t("comments.retrying") : t("comments.sent"));
 
@@ -287,7 +318,7 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
         </p>
       )}
       <div className="min-h-0 flex-1">
-        <ChatMessageList dep={items.length} className={cn("px-1 py-2", compact && "max-h-[60dvh]")} data-vaul-no-drag>
+        <ChatMessageList ref={listRef} dep={items.length} className={cn("px-1 py-2", compact && "max-h-[60dvh]")} data-vaul-no-drag>
           {items.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{t("comments.empty")}</p>}
           <ul className="flex flex-col">
             {items.map((c, i) => {
@@ -303,6 +334,8 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
                   {time(c.ts)}
                 </time>
               );
+              const long = c.as !== "person" && !c.attachment && c.text.length > FOLD_OVER;
+              const folded = long && !unfolded.has(c.id);
               const words = (text: string) =>
                 wordParts(text, cards ?? []).map((part, j) =>
                   typeof part === "string" ? (
@@ -346,20 +379,49 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
                           first && (me ? "rounded-br-md" : "rounded-bl-md"),
                         )}
                       >
-                        {parts.map((part, j) =>
-                          typeof part === "string" ? (
-                            <MarkdownText
-                              key={j}
-                              text={part}
-                              chat={words}
-                              tail={j === parts.length - 1 ? stamp : undefined}
-                              className={cn("min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]", me ? MINE_MARKDOWN : THEIRS_MARKDOWN)}
-                            />
-                          ) : (
-                            <MessageImage key={j} src={messageImageSrc(part.image, repoPath)} alt={part.alt} onOpen={openAt(images, image++)} />
-                          ),
+                        {/* Clipped, not removed: a screen reader still reads it all, and focus reaching a hidden link unfolds it. */}
+                        <div
+                          className={cn(folded && "max-h-28 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]")}
+                          onFocus={folded ? (e) => unfold(c.id, true, e.currentTarget.closest("li")) : undefined}
+                        >
+                          {parts.map((part, j) =>
+                            typeof part === "string" ? (
+                              <MarkdownText
+                                key={j}
+                                text={part}
+                                chat={words}
+                                tail={!long && !c.attachment && j === parts.length - 1 ? stamp : undefined}
+                                className={cn("min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]", me ? MINE_MARKDOWN : THEIRS_MARKDOWN)}
+                              />
+                            ) : (
+                              <MessageImage key={j} src={messageImageSrc(part.image, repoPath)} alt={part.alt} onOpen={openAt(images, image++)} />
+                            ),
+                          )}
+                        </div>
+                        {long && (
+                          <button
+                            type="button"
+                            aria-expanded={!folded}
+                            className="block min-h-11 w-full text-left font-medium underline underline-offset-2"
+                            onClick={(e) => unfold(c.id, folded, e.currentTarget.closest("li"))}
+                          >
+                            {t(folded ? "comments.readMore" : "comments.fold")}
+                          </button>
                         )}
-                        {typeof parts.at(-1) !== "string" && stamp}
+                        {c.attachment && (
+                          <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            className={cn("mt-1 flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left", me ? "bg-brand-foreground/15" : "bg-background/70")}
+                            onClick={() => setReading(c.attachment)}
+                          >
+                            <FileText className="size-5 shrink-0" aria-hidden />
+                            <span className="sr-only">{t("comments.attachment")} : </span>
+                            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{c.attachment.title}</span>
+                            <span className="shrink-0 text-xs opacity-70">{t("comments.readingTime", { minutes: readingMinutes(c.attachment.text) })}</span>
+                          </button>
+                        )}
+                        {(long || c.attachment || typeof parts.at(-1) !== "string") && stamp}
                       </div>
                       {me && sync && <span className="mt-0.5 px-1 text-[11px] text-muted-foreground">{state(c)}</span>}
                     </div>
@@ -387,6 +449,12 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
           ))}
         </ul>
       )}
+      <BottomSheet open={!!reading} onClose={() => setReading(undefined)} title={reading?.title}>
+        {/* A followed link leaves the thread's sheet behind. */}
+        <div onClick={(e) => (e.target as Element).closest("a") && setReading(undefined)}>
+          <MarkdownText text={reading?.text ?? ""} chat={linked} className="text-sm leading-[1.6] [overflow-wrap:anywhere]" />
+        </div>
+      </BottomSheet>
       <ImagePreviewSheet upload={upload} />
       <AttachedImages upload={upload} className="shrink-0 pt-2" />
       <form
