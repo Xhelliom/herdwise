@@ -2,6 +2,7 @@
 // A lot of several cards: one commit per card (laid by `foldIntoLot`), merged in rebase to keep them.
 // One card: squashed, under a message a person wrote the shape of — never the list of work commits.
 
+import { outwardCard } from "./board-apart.ts";
 import type { BoardDb, Card } from "./db.ts";
 import type { MergeMode } from "./git.ts";
 
@@ -57,12 +58,12 @@ export function mergePlanFor(cards: Pick<Card, "title" | "spec" | "category">[],
  * only for a lot of several (cached after the first ask).
  */
 export async function runMergePlan(
-  db: Pick<BoardDb, "getRun" | "runMembers" | "listEventsOf">,
+  db: Pick<BoardDb, "getRun" | "runMembers" | "listEventsOf" | "repoShare">,
   card: Card,
   modes: (repoPath: string) => Promise<MergeMode[]>,
 ): Promise<MergePlan> {
   const run = card.runId ? db.getRun(card.runId) : null;
   const folded = run?.integration === "lot" ? db.runMembers(run.id).filter((c) => db.listEventsOf(c.id, ["card.lot_merged"]).length > 0) : [];
-  const cards = folded.length > 1 ? folded : [card];
+  const cards = folded.length > 1 ? folded : [await outwardCard(db, card)]; // several: titles only
   return mergePlanFor(cards, cards.length > 1 ? await modes(card.repoPath!) : [], run?.name);
 }

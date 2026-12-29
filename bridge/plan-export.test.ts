@@ -8,7 +8,7 @@ import { consumedLine } from "./cost.ts";
 import { freshWeekPercent } from "./goal-routes.ts";
 import { USAGE_TTL_MS, type ClaudeUsage } from "./usage.ts";
 import { runGit, type GitRunner } from "./git.ts";
-import { exportPlanAtLotEnd, lotBilanMarkdown, lotSlugOf, openPlanPr, planFiles, planBody, planTitle, rollingPlanPr } from "./plan-export.ts";
+import { exportPlanAtLotEnd, lotBilanMarkdown, lotSlugOf, openPlanPr, planFiles, planBody, planExportOn, planTitle, rollingPlanPr } from "./plan-export.ts";
 import { syncBaseWithOrigin } from "./git.ts";
 import { RunCoordinator, type RunPorts } from "./run.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
@@ -100,7 +100,8 @@ describe("plan export at the end of a lot", () => {
 
   it("is on by default and the repo's switch cuts it", async () => {
     const db = new BoardDb(":memory:");
-    expect(db.planExportOf("/r")).toBe(true);
+    expect(db.planExportOf("/r")).toBeNull();
+    expect(await planExportOn(db, "/r")).toBe(true);
     db.setPlanExport("/r", false);
     expect(db.planExportOf("/r")).toBe(false);
     const run = db.createRun({ repoPath: "/r", cardIds: [], foldInCap: 0 }) as Run;

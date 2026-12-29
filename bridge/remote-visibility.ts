@@ -37,3 +37,6 @@ export const visibilityProbe = { ask: remoteVisibility, address: addressVisibili
 
 export const PUBLIC_REFUSAL =
   "this remote is public: the board's cards, reports, comments and git e-mail addresses would be public too — share to a private remote, or agree explicitly (acceptPublic)";
+
+export const PLAN_PUBLIC_REFUSAL =
+  "the board is kept out of the code's repository, which is public or of unknown visibility: the plan PR would show its roadmap, decisions and reports there — agree explicitly (acceptPublic)";

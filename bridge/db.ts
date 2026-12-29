@@ -1403,7 +1403,7 @@ CREATE TABLE IF NOT EXISTS repo_pref (
   listed     INTEGER NOT NULL DEFAULT 0,
   -- ADR 0048 §1: the remote this repo's board is shared on. NULL = not shared, nothing journaled.
   share      TEXT,
-  -- 0 = the operator turned off the plan export at the end of a lot. NULL: on (the default).
+  -- The operator's choice on the plan export at the end of a lot: 1 on, 0 off. NULL: none made (plan-export.ts).
   plan_export INTEGER,
   -- The model (and effort) of a launch whose template names none. NULL: the CLI's own default.
   model      TEXT,
@@ -3588,9 +3588,10 @@ export class BoardDb {
     this.pruneRepoPref(path);
   }
 
-  /** Whether a lot's end opens the « docs(plan) » PR for this repo (plan-export.ts). On by default. */
-  planExportOf(path: string): boolean {
-    return this.db.query<{ plan_export: number | null }, [string]>("SELECT plan_export FROM repo_pref WHERE path = ?").get(path)?.plan_export !== 0;
+  /** The operator's choice on the « docs(plan) » PR of this repo, or null: `planExportOn` (plan-export.ts) has the default. */
+  planExportOf(path: string): boolean | null {
+    const v = this.db.query<{ plan_export: number | null }, [string]>("SELECT plan_export FROM repo_pref WHERE path = ?").get(path)?.plan_export;
+    return v == null ? null : v !== 0;
   }
 
   setPlanExport(path: string, on: boolean): void {
@@ -3599,7 +3600,7 @@ export class BoardDb {
         `INSERT INTO repo_pref (path, plan_export, updated_at) VALUES (?, ?, ?)
          ON CONFLICT(path) DO UPDATE SET plan_export = excluded.plan_export, updated_at = excluded.updated_at`,
       )
-      .run(path, on ? null : 0, this.now());
+      .run(path, on ? 1 : 0, this.now());
     this.pruneRepoPref(path);
   }
 

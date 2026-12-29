@@ -6,6 +6,7 @@
 // NO STATE OF ITS OWN: the step a card stands at is the number of `card.pipeline_step` entries in its
 // journal, so a restart resumes from what the card says.
 
+import { apartRule } from "./board-apart.ts";
 import { whileLaunching } from "./mention-wake.ts";
 import { leanArgs } from "./lean-launch.ts";
 import { promptFailed } from "./start-prompt.ts";
@@ -173,7 +174,7 @@ export async function advancePipeline(
   const pipeline = pipelineOf(db, card);
   const index = currentStep(db.listEvents(card.id, 200)) + 1;
   const previous = pipeline[index - 1]?.name ?? "previous step";
-  await swapRole(db, herdr, cfg, card, session, role, index, stepPrompt(role, card, { name: previous, report }), adapters, wait);
+  await swapRole(db, herdr, cfg, card, session, role, index, stepPrompt(role, card, { name: previous, report }) + (await apartRule(db, card.repoPath)), adapters, wait);
 }
 
 /**
@@ -194,5 +195,5 @@ export async function sendBackToWorker(
 ): Promise<void> {
   const role = pipelineOf(db, card)[index];
   if (!role) throw new Error("the card has no such pipeline step");
-  await swapRole(db, herdr, cfg, card, session, role, index, sendBackPrompt(role, card, failure), adapters, wait);
+  await swapRole(db, herdr, cfg, card, session, role, index, sendBackPrompt(role, card, failure) + (await apartRule(db, card.repoPath)), adapters, wait);
 }

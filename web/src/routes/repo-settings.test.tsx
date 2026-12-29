@@ -201,4 +201,39 @@ describe("RepoSettingsRoute", () => {
     expect(tools).not.toHaveAttribute("open");
     expect(await screen.findByRole("button", { name: /Gate.*make test/ })).toBeInTheDocument();
   });
+
+  describe("the plan export of a board kept out of the code's repository", () => {
+    const planRoutes = (sent: unknown[], apart: boolean, enabled: boolean, kind = "public") => [
+      http.get("*/api/repos/plan-export", () => HttpResponse.json({ enabled, apart })),
+      http.post("*/api/repos/plan-export", async ({ request }) => {
+        const body = (await request.json()) as { enabled: boolean; acceptPublic?: boolean };
+        sent.push(body);
+        if (apart && body.enabled && !body.acceptPublic) return HttpResponse.json({ ok: false, error: "x", kind }, { status: 409 });
+        return HttpResponse.json({ ok: true, enabled: body.enabled });
+      }),
+    ];
+
+    it.each(["public", "unknown"])("says why it is off, offers the plan, and asks before turning it on (%s)", async (kind) => {
+      const sent: unknown[] = [];
+      mount("/board/settings?repo=%2Fr%2Fnew", ...planRoutes(sent, true, false, kind));
+      const toggle = await screen.findByRole("switch", { name: /export the plan/i });
+      expect(toggle).not.toBeChecked();
+      expect(await screen.findByText(/shared on another repository than the code's/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Download the roadmap" })).toHaveAttribute("href", "/api/roadmap?repo=%2Fr%2Fnew&format=md");
+      await userEvent.click(toggle);
+      const ask = await screen.findByRole("alertdialog", { name: /export the plan/i });
+      expect(ask).toHaveTextContent(kind === "public" ? "is public" : "unknown");
+      expect(toggle).not.toBeChecked();
+      await userEvent.click(within(ask).getByRole("button", { name: "Turn on" }));
+      await waitFor(() => expect(toggle).toBeChecked());
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(sent).toEqual([{ path: "/r/new", enabled: true }, { path: "/r/new", enabled: true, acceptPublic: true }]);
+    });
+
+    it("says nothing more on any other board", async () => {
+      mount("/board/settings?repo=%2Fr%2Fnew", ...planRoutes([], false, true));
+      expect(await screen.findByRole("switch", { name: /export the plan/i })).toBeChecked();
+      expect(screen.queryByText(/shared on another repository than the code's/)).toBeNull();
+    });
+  });
 });

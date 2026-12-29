@@ -81,6 +81,22 @@ export const orchestrator = defineMessages({
     en: "On (default): when a lot ends, the board opens a « docs(plan) » PR updating docs/plan/ — roadmap, steps and the lot's bilan. You merge it; nothing lands on main without you.",
     fr: "Allumé (défaut) : à la fin d'un lot, le board ouvre une PR « docs(plan) » qui met docs/plan/ à jour — roadmap, étapes et bilan du lot. Tu la merges ; rien n'arrive sur main sans toi.",
   },
+  "orch.planApart": {
+    en: "This project's board is shared on another repository than the code's. The export is therefore off unless you turn it on: it would write the roadmap, decisions and reports in the code's repository. The plan can be downloaded from the app:",
+    fr: "Le board de ce projet est partagé sur un autre dépôt que celui du code. L'export est donc coupé, sauf si tu l'allumes : il écrirait la roadmap, les décisions et les bilans dans le dépôt du code. Le plan se télécharge depuis l'app :",
+  },
+  "orch.planDownloadRoadmap": { en: "Download the roadmap", fr: "Télécharger la roadmap" },
+  "orch.planDownloadSteps": { en: "Download the steps", fr: "Télécharger les étapes" },
+  "orch.planAskPublic": {
+    en: "The code's repository is public: anyone will be able to read the plan there, for good. Turn the export on?",
+    fr: "Le dépôt du code est public : tout le monde pourra y lire le plan, pour de bon. Allumer l'export ?",
+  },
+  "orch.planAskUnknown": {
+    en: "Visibility of the code's repository unknown: check who can read it, they will read the plan too. Turn the export on?",
+    fr: "Visibilité du dépôt du code inconnue : vérifie qui peut le lire, le plan y sera lisible aussi. Allumer l'export ?",
+  },
+  "orch.planAskConfirm": { en: "Turn on", fr: "Allumer" },
+  "orch.planAskCancel": { en: "Cancel", fr: "Annuler" },
   "orch.keptMcp": { en: "Tools kept by the board's agents", fr: "Outils gardés par les agents du board" },
   "orch.keptMcpHint": {
     en: "A card's agent, its lead and the copilot start with the board's own MCP only — your other MCP servers and plugins cost tokens on every call. Tick the ones this project's work needs.",

@@ -16,6 +16,7 @@
 // The threshold nudges; the tap decides. The NOTE may be asked for on its own — auto-handoff.ts does,
 // just before an idle session's prompt cache expires — but replacing the agent is still a tap.
 
+import { apartRule } from "./board-apart.ts";
 import { whileLaunching } from "./mention-wake.ts";
 import { leanArgs } from "./lean-launch.ts";
 import { join } from "node:path";
@@ -288,7 +289,7 @@ async function swapToFreshSessionNow(
   const args = modelArgs(kind, (role?.payload as { model?: string } | undefined)?.model, undefined, db.repoModel(card.repoPath, kind));
   syncAtLaunch(BUILTIN_ADAPTERS[kind], cwd, card.repoPath, db.repoModel(card.repoPath, kind));
   await launchAgent(herdr, created.paneId, kind, agentNameFor(card.branch ?? card.title), undefined, [...args, ...leanArgs(kind, cfg, card.repoPath, db.repoKeptMcp(card.repoPath), cwd, card.spec)]);
-  await promptAndConfirm(herdr, created.paneId, continuationPrompt(card), undefined, {
+  await promptAndConfirm(herdr, created.paneId, continuationPrompt(card) + (await apartRule(db, card.repoPath)), undefined, {
     firstAfterLaunch: true,
   });
   db.setStatus(card.id, "working", "handed off to a fresh session");

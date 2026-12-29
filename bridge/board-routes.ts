@@ -48,6 +48,9 @@ import type {
   TinyTodo,
 } from "./db.ts";
 import { CARD_CATEGORIES, DECLARABLE_CATEGORIES, isCardStatus, isIntegration, isLiveStatus, isMaxParallel, MAX_AGENTS_CAP, REPORT_TYPES, type DeclarableCategory, type Integration } from "./db.ts";
+import { boardApart } from "./board-apart.ts";
+import { planExportOn } from "./plan-export.ts";
+import { PLAN_PUBLIC_REFUSAL, visibilityProbe } from "./remote-visibility.ts";
 import { lotPrCard, lotView } from "./lot.ts";
 import { lotOverlaps, overlapWarning, phaseStrayWarning } from "./lot-overlap.ts";
 import {
@@ -762,7 +765,8 @@ async function route(
     return ctx.json({ ok: true, ...saved, ...armedUnderReview(ctx.db, repo) });
   }
 
-  // Whether a lot's end opens the « docs(plan) » PR (plan-export.ts). On by default; the operator's
+  // Whether a lot's end opens the « docs(plan) » PR (plan-export.ts). On by default, off for a
+  // board kept out of the code's repository (`apart`, ADR 0094); the operator's
   // switch, like the integration mode — an agent pane may read it, never set it.
   if (pathname === REPOS_PLAN_EXPORT_ROUTE) {
     if (req.method === "GET") {
@@ -770,7 +774,7 @@ async function route(
       if (denied) return denied;
       const repo = new URL(req.url).searchParams.get("repo");
       if (!repo) return ctx.text("repo required", 400);
-      return ctx.json({ enabled: ctx.db.planExportOf(repo) });
+      return ctx.json({ enabled: await planExportOn(ctx.db, repo), apart: await boardApart(ctx.db, repo) });
     }
     if (req.method !== "POST") return ctx.text("method not allowed", 405);
     if (req.headers.get(PANE_HEADER)?.trim()) return ctx.text("the plan export is the operator's setting — an agent pane may not change it", 403);
@@ -782,9 +786,13 @@ async function route(
     } catch {
       return ctx.text("bad body", 400);
     }
-    const { path, enabled } = (body ?? {}) as { path?: unknown; enabled?: unknown };
+    const { path, enabled, acceptPublic } = (body ?? {}) as { path?: unknown; enabled?: unknown; acceptPublic?: unknown };
     if (typeof path !== "string" || path.trim() === "") return ctx.text("path required", 400);
     if (typeof enabled !== "boolean") return ctx.text("enabled must be a boolean", 400);
+    if (enabled && acceptPublic !== true && (await boardApart(ctx.db, path.trim()))) {
+      const seen = await visibilityProbe.ask(path.trim(), "origin");
+      if (seen !== "private") return ctx.json({ ok: false, error: PLAN_PUBLIC_REFUSAL, kind: seen }, 409);
+    }
     ctx.db.setPlanExport(path.trim(), enabled);
     ctx.audit.record({ action: "repo.plan_export", session: ctx.session, device: ctx.device, detail: { path: path.trim(), enabled } });
     return ctx.json({ ok: true, enabled });

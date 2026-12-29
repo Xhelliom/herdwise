@@ -14,6 +14,7 @@
 // Nothing here writes runtime state INTO the database beyond those three facts: a card's live
 // status, cwd and agent all still come from the snapshot on every read.
 
+import { apartRule } from "./board-apart.ts";
 import { mentionNotice, mentionOwed, recordMentionTold, whileLaunching } from "./mention-wake.ts";
 import { threadImageFiles } from "./thread-images.ts";
 import { leanArgs } from "./lean-launch.ts";
@@ -1078,7 +1079,9 @@ async function startCardNow(
   const hcHint = worktree.workspaceId === HC_SPACE ? `\n\n${HC_NO_NOTIFY_HINT}` : "";
   // An `@agent` left while no agent ran is told here, in the brief (mention-wake.ts).
   const mention = mentionOwed(db, cardId);
-  const briefText = opts.promptText ?? step?.prompt ?? (resumed ? RESUME_PROMPT : null) ?? composePrompt(template?.brief ?? "", `${initialPrompt(card, after)}${hcHint}\n\n${bilanPrompt()}\n\n${manualChecksPrompt(card.id)}`);
+  // An owed step's prompt already carries the rule, and a resumed agent has read it.
+  const rule = step?.prompt || (resumed && !opts.promptText) ? "" : await apartRule(db, card.repoPath);
+  const briefText = (opts.promptText ?? step?.prompt ?? (resumed ? RESUME_PROMPT : null) ?? composePrompt(template?.brief ?? "", `${initialPrompt(card, after)}${hcHint}\n\n${bilanPrompt()}\n\n${manualChecksPrompt(card.id)}`)) + rule;
   const text = mention ? `${briefText}\n\n${mentionNotice(cardId, mention.from, threadImageFiles(cfg.stateDir, card.repoPath, mention.images))}` : briefText;
   try {
     // First prompt after a launch: the draft may sit unsubmitted (the trust dialog is pre-empted above).

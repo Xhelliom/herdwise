@@ -19,6 +19,7 @@
 
 import { basename } from "node:path";
 
+import { boardApart } from "./board-apart.ts";
 import { boardBranchPrefix } from "./config.ts";
 import type { BoardDb, Card, Run } from "./db.ts";
 import { createPr, defaultBranchOf, editPrTitle, fetchBase, gitPush, listPrs, runGh, runGit, type GhPr, type GitRunner } from "./git.ts";
@@ -216,6 +217,10 @@ export async function openPlanPr(
   return pr.ok ? { ok: true, url: pr.url } : pr;
 }
 
+/** L'export est-il actif : le choix de l'opérateur ; sans choix, oui, sauf si le board vit hors du dépôt du code (ADR 0094). */
+export const planExportOn = async (db: Pick<BoardDb, "planExportOf" | "repoShare">, repo: string, git: GitRunner = runGit): Promise<boolean> =>
+  db.planExportOf(repo) ?? !(await boardApart(db, repo, git));
+
 /** Les exports en cours, par dépôt : chacun attend le précédent (même motif que `prepareLot`). */
 const exporting = new Map<string, Promise<unknown>>();
 
@@ -234,7 +239,7 @@ export function exportPlanAtLotEnd(db: BoardDb, run: Run, git: GitRunner = runGi
 
 async function exportNow(db: BoardDb, run: Run, git: GitRunner, gh: GitRunner): Promise<ExportResult> {
   try {
-    if (!db.planExportOf(run.repoPath)) return { ok: true, skipped: "export off for this repo" };
+    if (!(await planExportOn(db, run.repoPath, git))) return { ok: true, skipped: "export off for this repo" };
     const base = run.lotBase ?? db.repoWorkBranch(run.repoPath) ?? (await defaultBranchOf(run.repoPath, git));
     if (!base) return { ok: true, skipped: "no base branch" };
     const slug = lotSlugOf(run);
