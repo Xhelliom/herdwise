@@ -971,6 +971,8 @@ code.
   halted card with its reason — typed once you are at rest, repeated every **30 min** while the lot stays
   halted and not finished, and again after a bridge restart if you never heard it. It stops the moment
   the lot is resumed. No orchestrator: only the user's bell.
+  **A lot you prepare in another repo** (`POST /api/runs` with your pane): if that repo has no live
+  orchestrator, its wakes (finished, card not merged, halted) come to you. News only: it grants you no launch, resume or validation there.
   **Except (ADR 0055)**: with autonomy on — or the repo's objective active — **the repo's orchestrator** may resume it itself when the
   halt is mechanical — a PR not up to date with its base, a red pre-push, a network drop or GitHub 5xx on
   push/PR/merge, a silent lead, uncommitted

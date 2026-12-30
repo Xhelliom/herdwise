@@ -67,6 +67,21 @@ export function findOrchestrator(snap: EngineSnapshot, repoPath: string, ignore?
   return snap.agents.find((a) => spaceLabel(a) === label && samePath(a.cwd, repoPath) && a.paneId !== ignore)?.paneId ?? null;
 }
 
+/** The repo to remember on a lot `paneId` creates: its own, when it is the living orchestrator of another one. */
+export function plannerRepoOf(snap: EngineSnapshot, paneId: string, lotRepo: string): string | null {
+  const cwd = snap.bridge === "disconnected" ? undefined : snap.agents.find((a) => a.paneId === paneId)?.cwd;
+  return cwd && !samePath(cwd, lotRepo) && findOrchestrator(snap, cwd) === paneId ? cwd : null;
+}
+
+/** Who a lot's wake goes to: its repo's orchestrator, else the one of the repo that prepared it (`planner`), else nobody. */
+export function lotRecipient(snap: EngineSnapshot, db: Pick<BoardDb, "plannerRepo">, run: { id: string; repoPath: string }): { paneId: string; planner: boolean } | null {
+  const own = findOrchestrator(snap, run.repoPath);
+  if (own) return { paneId: own, planner: false };
+  const repo = db.plannerRepo(run.id);
+  const paneId = repo ? findOrchestrator(snap, repo) : null;
+  return paneId ? { paneId, planner: true } : null;
+}
+
 /** The note's ceiling when it is read back into a start prompt (the db keeps the same bound). */
 const MEMORY_IN_PROMPT = 4_000;
 
