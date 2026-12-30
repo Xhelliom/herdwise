@@ -176,8 +176,9 @@ export default defineConfig({
         // injectManifest hands routing to the custom SW rather than generating it here.
         // Not the manifest: the bridge names it per machine (bridge/machine-name.ts), so a precached copy would pin the old name.
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
-        // The other dogs' icons: only the one picked for this machine is ever read (bridge/machine-name.ts).
-        globIgnores: ["icons/**"],
+        // The other dogs' install icons: only the picked one is ever read (bridge/machine-name.ts). Their
+        // favicon.svg is precached: the in-app mark shows it with the bridge down.
+        globIgnores: ["icons/**/*.{png,ico}"],
       },
       // vite-plugin-pwa precaches the manifest by itself, whatever globPatterns say: take it out.
       integration: {

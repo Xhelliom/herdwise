@@ -6,6 +6,8 @@ import { usePollBusy } from "@/hooks/use-poll-busy";
 import { useAgentTransitions } from "@/hooks/use-transitions";
 import { usePushSetup } from "@/hooks/use-push";
 import { useConnectionLost } from "@/hooks/use-connection-lost";
+import { useDog } from "@/hooks/use-dog";
+import { dogIcon } from "@/lib/peers";
 import { UpdateAvailableBanner } from "@/components/update-available-banner";
 import { Toaster } from "@/components/ui/sonner";
 import { clearErrorStatus } from "@/lib/status";
@@ -90,6 +92,7 @@ export function RootLayout() {
 export function BootSplash() {
   const t = useT();
   const stuck = useConnectionLost(true);
+  const dog = useDog();
   if (!stuck) {
     return (
       <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 text-muted-foreground">
@@ -103,7 +106,7 @@ export function BootSplash() {
       {/* Rest = the static app icon, muted (grayscale + dimmed) to read asleep — NOT a gallop
           rest-frame, whose full-stretch mid-stride pose looks frozen mid-run. The "Not connected"
           copy below carries the accessible meaning, so the icon is decorative. */}
-      <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-16 opacity-40 grayscale" />
+      <img src={dogIcon(dog, "favicon.svg")} alt="" className="size-16 opacity-40 grayscale" />
       <p className="font-medium text-foreground">{t("boot.notConnected")}</p>
       <p className="max-w-xs text-sm text-muted-foreground">
         {t("boot.unreachable")}
