@@ -25,15 +25,15 @@ export function useAttachPicker(upload: ImageUpload) {
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
   function onChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []); // copied first: resetting the value empties the list
     e.target.value = ""; // allow re-picking the same file
-    if (file) upload.pick(file);
+    upload.pick(files);
   }
   return {
     inputs: (
       <>
-        <input ref={fileRef} type="file" hidden onChange={onChange} />
-        <input ref={imageRef} type="file" accept="image/*" hidden onChange={onChange} />
+        <input ref={fileRef} type="file" multiple hidden onChange={onChange} />
+        <input ref={imageRef} type="file" accept="image/*" multiple hidden onChange={onChange} />
       </>
     ),
     pickImage: () => imageRef.current?.click(),

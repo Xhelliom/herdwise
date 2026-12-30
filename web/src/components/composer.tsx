@@ -425,6 +425,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   // "Really send?" state instead of sending; the confirming second tap goes through. Non-destructive
   // input sends immediately (and any stray armed state is cleared).
   function onSendClick() {
+    if (upload.uploading) return; // a batch still going up would miss the message
     const full = expandPastes(upload.expand(input), chips);
     const reason = isDestructiveInput(full);
     if (reason && !sendConfirm.confirm("send")) {
@@ -657,7 +658,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 onStop={showStop ? () => pressKeys(["Escape"]) : undefined}
                 voiceTarget={voiceTarget}
                 working={working}
-                busy={sending}
+                busy={sending || upload.uploading}
                 armed={justSent}
                 disabled={locked}
               />

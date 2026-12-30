@@ -225,7 +225,7 @@ export function OrchestratorPanel({
 
   async function send() {
     const msg = upload.expand(draft).trim();
-    if (!msg || !state?.paneId || busy) return;
+    if (!msg || !state?.paneId || busy || upload.uploading) return;
     // A dialog owns the TUI's keyboard: the submit key would answer it (#34).
     if (dialog) {
       setStatus(t("pane.send.dialog"), "error");
@@ -462,7 +462,7 @@ export function OrchestratorPanel({
               }}
               voiceTarget={{ repo }}
               working={!!state?.working}
-              busy={busy}
+              busy={busy || upload.uploading}
             />
           }
         />
