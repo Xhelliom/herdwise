@@ -968,9 +968,9 @@ code.
   count in `haltedCards`), tell the user why and let them resume it — a `resume_lot {runId}` button
   says « Reprendre le lot « nom » — N cartes arrêtées : raison » and asks for confirmation.
   **The bridge wakes you about it**: « Le lot « nom » (id) est arrêté depuis HH:MM UTC… », one line per
-  halted card with its reason — typed once you are at rest, repeated every **30 min** while the lot stays
-  halted and not finished, and again after a bridge restart if you never heard it. It stops the moment
-  the lot is resumed. No orchestrator: only the user's bell.
+  halted card with its reason — typed once you are at rest, repeated while the lot stays halted and not
+  finished after **30 min, 1 h, 2 h, 4 h, 8 h, then once a day** (a new halt is told at once and starts
+  over), and again after a bridge restart if you never heard it. It stops the moment the lot is resumed. No orchestrator: only the user's bell.
   **A lot you prepare in another repo** (`POST /api/runs` with your pane): if that repo has no live
   orchestrator, its wakes (finished, card not merged, halted) come to you. News only: it grants you no launch, resume or validation there.
   **Except (ADR 0055)**: with autonomy on — or the repo's objective active — **the repo's orchestrator** may resume it itself when the
