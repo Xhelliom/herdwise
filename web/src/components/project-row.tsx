@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { FileText, SquareTerminal } from "lucide-react";
 
+import { RemoteChip } from "@/components/remote-chip";
 import { StatusAge } from "@/components/status-age";
 import { StatusSignal, cardSignal } from "@/components/status-signal";
 import { useT } from "@/i18n";
@@ -30,6 +31,7 @@ export function CardRow({ card, hold = null, note }: { card: CardView; hold?: Lo
         <Link to={cardPath(card.id)} className="min-w-0 text-sm sm:line-clamp-2 leading-snug hover:underline sm:flex-1">
           {card.title}
         </Link>
+        <RemoteChip card={card} className="order-last self-start sm:order-none sm:max-w-[10rem] sm:shrink-0 sm:self-center" />
         <span className={cn("shrink-0 text-xs sm:max-w-[13rem] sm:text-right", group === "waiting" ? "font-semibold text-status-blocked" : "text-muted-foreground")}>
           {note ?? (hold?.step ? t(`lot.step.${hold.step}`) : CARD_STATUS_LABEL[card.status])}
           {!note && <StatusAge since={card.statusSince} signal={cardSignal(card.status)} className="ml-1.5 font-normal" />}

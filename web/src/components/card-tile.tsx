@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { AgentIcon } from "@/components/agent-icon";
 import { useStateSaid } from "@/components/agent-line";
+import { RemoteChip } from "@/components/remote-chip";
 import { StatusAge } from "@/components/status-age";
 import { CardPeopleTokens } from "@/components/card-people";
 import { cardSignal } from "@/components/status-signal";
@@ -159,6 +160,7 @@ export function CardTile({
           <UnreadBadge count={unread} className="mt-0.5" />
         </div>
         {where && <div className="truncate text-[13px] text-muted-foreground">{where}</div>}
+        <RemoteChip card={card} className="self-start" />
         <div className="flex min-w-0 items-baseline gap-2 text-[13px]">
           {state.agent ? (
             <>
