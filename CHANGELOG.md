@@ -9,6 +9,54 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.5.0] - 2026-12-30
+
+### Added
+
+- Board shared on another repository than the code's: a new card reminds you that its title will be visible in the code's repository (a65e8cd)
+- Sharing a board on another remote asks what goes: “From now on” (the board as it is, in a new history) or “The whole history”; the bridge refuses the change without that choice (e673651)
+- Sharing the board of a public project first offers to create a separate private GitHub repository for it, or to use an existing one (43c3d75)
+- Discussion: a message can carry an attachment, shown with its reading time and opened as formatted text (af3a3d2)
+- Project → Settings → Members: see, invite (with a message to send) and remove people on GitHub (abff266)
+- The people of a project on GitHub (bridge side): list members and pending invitations, invite by login on the code and the board, cancel, remove, see what a removal leaves, get the message to send (e96f8ae)
+- Settings → About warns when two installed OpenCode versions fight over the background service (961a5fd)
+- Joining a shared project (bridge side): check a pasted address or invitation, then clone the code, add the project, back up and connect its board in one go, on the same repository or a separate one (ec152c5)
+- OpenCode (`mini`): permissions and questions are answered with buttons, a refusal can carry its reason (8bd590f)
+- A thread message can carry a Markdown attachment (title and text), returned with the thread, MCP included (c4f8742)
+- “Join a project” under “Add a project”: paste an invitation or an address, check access to the code and the board, accept, follow each step (d0c606d)
+
+### Changed
+
+- In that case, the plan PR is off unless you chose it, and turning it on asks first when the code is public or of unknown visibility (a65e8cd)
+- In that case, the PRs and commits the board writes carry the title and a card number, never the request or the criteria; the release PR drops the phase names (a65e8cd)
+- In that case, agents are told not to quote a discussion in a commit or a PR (a65e8cd)
+- Discussion: a long agent message without an attachment is folded, with “Read more” (af3a3d2)
+- Pushing a commit that `bun run check` just ran green no longer replays the test suites (5521b7b)
+- Under herdr-core, OpenCode opens in `opencode mini`, with the repo's model and variant on every launch: cards, “New agent”, handoffs, orchestrator (24be7a2)
+- Agent messages are limited to 500 characters (card links and images aside); the detail goes in the attachment (c4f8742)
+- Phase chiefs and the orchestrator are told to write short, natural messages instead of labelled reports (c4f8742)
+
+### Fixed
+
+- Mention notices name their author from this board's own data only, or neutrally when it is unknown here (12a3032)
+- Card, lot, phase and people names in messages typed to agents are always one short line of plain text (12a3032)
+- Review notes and step reports are quoted, attributed and bounded in the next agent's prompt (c3d4321)
+- Retrying a failed start only ever uses a prompt kept on this machine, never one from the shared journal (c3d4321)
+- On a phone, the discussion panel no longer scrolls as a whole when a message has an attachment (717a666)
+- Running the tests no longer leaves temporary folders behind. (eea9ad0)
+- Sharing over git: an access withdrawn, or a repository gone, is no longer shown as “Offline” (e96f8ae)
+- A forced text reply to an agent waiting for a permission is refused, instead of granting it (625c372)
+- OpenCode's `/` commands: only those that run as named (`/sessions` compacted the conversation) (24be7a2)
+- An OpenCode too old for Herdwise (herdr-core) now says so, with the program's path, instead of “did not become ready” (5d88704)
+- Shared board: a received line is applied only if its date, its machine and its event type are consistent; the others stay in git and never block the rest (f21b72c)
+- Shared board: this machine's clock no longer follows a date more than 24 hours ahead, and one already ahead returns to normal without losing a write (f21b72c)
+- Sharing settings: the number of received lines set aside is shown (f21b72c)
+- OpenCode: a resumed conversation (`--session`, `--continue`, session list) shows in reading mode, history and gauge. (8a5e25a)
+- OpenCode: switching conversation replaces the thread; an unrecognised one is said so, never shown as new. (8a5e25a)
+- A new OpenCode opens on its input box: the terminal view trims the empty frame around a centred screen. (47f1ac8)
+- Reading mode invites a first message on an OpenCode that has none, instead of saying no transcript file exists. (47f1ac8)
+- Reading view: OpenCode 2.6.7 conversations show the answers, thinking and tool calls again, not only the questions (a69db5d)
+
 ## [1.4.0] - 2026-12-29
 
 ### Added
