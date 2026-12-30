@@ -75,7 +75,21 @@ function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
 export const cachedPeers = () => cached("view", () => fetchPeers());
 export const cachedPeerTest = (name: string) => cached(`test:${name}`, () => testPeer(name).then((r) => r.test));
 /** After pairing, forgetting or a test in Settings: the switcher reads afresh. */
-export const clearPeerCache = () => peerCache.clear();
+export const clearPeerCache = () => {
+  peerCache.clear();
+  for (const f of cacheListeners) f();
+};
+const cacheListeners = new Set<() => void>();
+/** A mounted header rereads when Settings changes a name or a pairing. */
+export const onPeerCacheClear = (f: () => void) => {
+  cacheListeners.add(f);
+  return () => void cacheListeners.delete(f);
+};
+
+/** The name this machine is shown under (bridge/machine-name.ts); "" when none. */
+export const fetchShortName = () => apiRequest<{ shortName: string }>("/api/machine-name").then((r) => r.shortName);
+export const saveShortName = (shortName: string) => post<{ ok: true }>("/api/machine-name", { shortName });
+export const cachedShortName = () => cached("shortName", fetchShortName);
 
 /** One paired peer's herd as the bridge last read it (`GET /api/herd`, bridge/peer-herd.ts). */
 export interface PeerHerdView {

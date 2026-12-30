@@ -172,7 +172,16 @@ export default defineConfig({
         // Files baked into the precache manifest (injected at src/sw.ts's `self.__WB_MANIFEST`).
         // The SPA navigation fallback + /api denylist now live in src/sw.ts (a NavigationRoute):
         // injectManifest hands routing to the custom SW rather than generating it here.
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest,woff2}"],
+        // Not the manifest: the bridge names it per machine (bridge/machine-name.ts), so a precached copy would pin the old name.
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+      },
+      // vite-plugin-pwa precaches the manifest by itself, whatever globPatterns say: take it out.
+      integration: {
+        beforeBuildServiceWorker: ({ injectManifest }) => {
+          injectManifest.additionalManifestEntries = injectManifest.additionalManifestEntries?.filter(
+            (e) => (typeof e === "string" ? e : e.url) !== "manifest.webmanifest",
+          );
+        },
       },
       // Over plain HTTP (insecure context) the SW can't register; in dev we don't want it anyway.
       devOptions: { enabled: false },

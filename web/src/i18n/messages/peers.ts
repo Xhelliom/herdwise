@@ -5,6 +5,16 @@ export const peers = defineMessages({
   "settings.tab.peers": { en: "Peers", fr: "Pairs" },
 
   // The header's machine switcher: this machine and the ones it drives.
+  "machines.shortName": { en: "Short name of this machine", fr: "Nom court de cette machine" },
+  "machines.shortName.hint": {
+    en: "Optional, 12 characters at most. Shown in the header once a machine is linked, and on the installed app.",
+    fr: "Facultatif, 12 caractères au plus. Affiché dans l'en-tête dès qu'une machine est liée, et sur l'app installée.",
+  },
+  "machines.shortName.installed": {
+    en: "An app already installed may ask you to confirm the new name, or need to be reinstalled.",
+    fr: "Une app déjà installée peut demander à confirmer le nouveau nom, ou devoir être réinstallée.",
+  },
+  "machines.shortName.save": { en: "Save", fr: "Enregistrer" },
   "machines.label": { en: "Machine: {name} — switch", fr: "Machine : {name} — changer" },
   "machines.title": { en: "Machines", fr: "Machines" },
   "machines.this": { en: "this machine", fr: "cette machine" },

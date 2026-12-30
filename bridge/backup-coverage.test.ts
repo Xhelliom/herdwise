@@ -28,6 +28,7 @@ const PERSISTENCE: Record<string, string> = {
   "test-server.ts": "test harness only — a throwaway web dir under tmp, nothing the bridge persists",
   "transcribe-openai.ts": "the OpenAI dictation key and switch live in the state dir (openai-dictation.json) by design: a secret, not backed up or synced — re-enter it on a restore",
   "transcribe.ts": "a temp dir holding the audio for one whisper run, removed right after — nothing to restore",
+  "machine-name.ts": "state dir file (machine-name.json) — walked by walkFiles",
   "lean-launch.ts": "lean-launch/*.json under the state dir — derived from repo_pref (in board.db) and Claude's own files, rewritten at each launch",
   "journal.ts": "state dir file (pair-id) — walked by walkFiles",
   "notify-prefs.ts": "state dir file — walked by walkFiles",
@@ -86,7 +87,7 @@ test("every table of board.db is in the backup", async () => {
 test("every file a state-dir writer creates is in the backup", async () => {
   const dir = await mkdtemp(join(tmpdir(), "collie-coverage-"));
   dirs.push(dir);
-  const names = ["audit.log", "pair-id", "notify-prefs.json", "push-subscriptions.json", "snooze.json", "update-state.json"];
+  const names = ["audit.log", "pair-id", "notify-prefs.json", "push-subscriptions.json", "snooze.json", "update-state.json", "machine-name.json"];
   for (const n of names) await writeFile(join(dir, n), "{}");
   const db = new BoardDb(join(dir, "board.db"));
   const backed = await backedUp(db, dir, "file");
