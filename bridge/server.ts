@@ -41,7 +41,7 @@ import { metered, routeCostSnapshot } from "./route-cost.ts";
 import { handleNodeRoute, liveNodeActions, type LaunchedPane } from "./node.ts";
 import { ClaudeTranscriptSource } from "./transcript.ts";
 import { handlePeerRoute, PeerStore } from "./pairing.ts";
-import { handleMachineNameRoute, loadShortName, renameManifest } from "./machine-name.ts";
+import { handleMachineNameRoute, loadMachine, machineHtml, machineManifest } from "./machine-name.ts";
 import { handleHerdRoute, PeerHerd } from "./peer-herd.ts";
 import { leadPaneId } from "./run.ts";
 import { RemoteIdle } from "./remote-idle.ts";
@@ -728,9 +728,13 @@ export function startServer(opts: {
       }
 
       // ── Static PWA (with SPA fallback) ───────────────────────────────────
-      // The manifest carries the machine's short name; rewritten uncompressed, the rest goes as built.
-      const shortName = pathname === "/manifest.webmanifest" ? await loadShortName(cfg.stateDir) : "";
-      return renameManifest(await serveStatic(pathname, shortName ? null : req.headers.get("accept-encoding"), opts.webDir), shortName);
+      // The manifest and the page carry the machine's name and dog; rewritten uncompressed, the rest goes as built.
+      const isManifest = pathname === "/manifest.webmanifest";
+      const machine = isManifest || [".html", ""].includes(extname(pathname)) ? await loadMachine(cfg.stateDir) : null;
+      const plain = machine && (machine.icon !== "kelpie" || (isManifest && machine.shortName));
+      const res = await serveStatic(pathname, plain ? null : req.headers.get("accept-encoding"), opts.webDir);
+      if (!machine) return res;
+      return isManifest ? machineManifest(res, machine) : machineHtml(res, machine.icon);
     }),
   });
 

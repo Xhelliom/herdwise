@@ -86,10 +86,35 @@ export const onPeerCacheClear = (f: () => void) => {
   return () => void cacheListeners.delete(f);
 };
 
-/** The name this machine is shown under (bridge/machine-name.ts); "" when none. */
-export const fetchShortName = () => apiRequest<{ shortName: string }>("/api/machine-name").then((r) => r.shortName);
-export const saveShortName = (shortName: string) => post<{ ok: true }>("/api/machine-name", { shortName });
-export const cachedShortName = () => cached("shortName", fetchShortName);
+/** The app icons to pick from, the default first: bridge/machine-name.ts holds the same closed list. */
+export const DOGS = ["kelpie", "corgi", "beauceron", "bobtail", "bouvier"] as const;
+export type Dog = (typeof DOGS)[number];
+/** The name ("" when none) and the dog this machine is shown under. */
+export interface Machine {
+  shortName: string;
+  icon: Dog;
+}
+export const dogIcon = (dog: Dog, file: string) => `${import.meta.env.BASE_URL}${dog === "kelpie" ? "" : `icons/${dog}/`}${file}`;
+
+/** The bridge writes these links too, but the service worker serves the page it precached, from before the choice. */
+function syncIconLinks(dog: Dog) {
+  for (const link of document.head.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')) {
+    const href = dogIcon(dog, link.getAttribute("href")!.split("/").pop()!);
+    if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+  }
+}
+
+const fetchMachine = async (): Promise<Machine> => {
+  // A front rebuilt before its bridge restarts gets no icon yet.
+  const m: Machine = { icon: "kelpie", ...(await apiRequest<{ shortName: string; icon?: Dog }>("/api/machine-name")) };
+  syncIconLinks(m.icon);
+  return m;
+};
+export const saveMachine = async (m: Machine) => {
+  await post<{ ok: true }>("/api/machine-name", m);
+  syncIconLinks(m.icon);
+};
+export const cachedMachine = () => cached("machine", fetchMachine);
 
 /** One paired peer's herd as the bridge last read it (`GET /api/herd`, bridge/peer-herd.ts). */
 export interface PeerHerdView {

@@ -5,7 +5,7 @@ import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { cachedPeers, cachedPeerTest, cachedShortName, onPeerCacheClear, type PeersView, type TestResult } from "@/lib/peers";
+import { cachedMachine, cachedPeers, cachedPeerTest, onPeerCacheClear, type PeersView, type TestResult } from "@/lib/peers";
 
 // The header's machine switcher (decision 77740d3b §1): this machine's short name (else its full one), and a menu of it plus
 // the peers it drives (peers.toml), each with a reachable dot. Picking a peer OPENS that Collie at its
@@ -25,8 +25,8 @@ export function MachineSwitcher({ variant = "header", onPhone = true }: { varian
       cachedPeers()
         .then((v) => live && setView(v))
         .catch(() => {}); // no switcher is the honest fallback: the header must not fail over it
-      cachedShortName()
-        .then((n) => live && setShortName(n))
+      cachedMachine()
+        .then((m) => live && setShortName(m.shortName))
         .catch(() => {});
     };
     load();
