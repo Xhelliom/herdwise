@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { useT, type MessageKey } from "@/i18n";
 import { isConnecting } from "@/lib/connection";
 import { useConnectionLost, useConnectionTrouble } from "@/hooks/use-connection-lost";
+import { useDog } from "@/hooks/use-dog";
+import { dogIcon } from "@/lib/peers";
 import { useLoadingStalled } from "@/hooks/use-loading-stalled";
 import { HerdwiseMark } from "@/components/herdwise-mark";
 import { KelpieIcon } from "@/components/kelpie";
@@ -85,6 +87,7 @@ function useNavDogState(data: HomeData) {
  *  own header on mobile — see AppHeader's `icon` prop. */
 export function NavMark({ gallop, lost, size }: { gallop: boolean; lost: boolean; size: number }) {
   const px = `${size}px`;
+  const dog = useDog();
   return (
     <span
       className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-muted-foreground/40 ring-1 ring-[whitesmoke]/60"
@@ -94,7 +97,7 @@ export function NavMark({ gallop, lost, size }: { gallop: boolean; lost: boolean
         <HerdwiseMark size={px} small={size <= 32} />
       ) : (
         <img
-          src={`${import.meta.env.BASE_URL}favicon.svg`}
+          src={dogIcon(dog, "favicon.svg")}
           alt=""
           className={cn("size-full", lost && "opacity-40 grayscale")}
         />

@@ -28,6 +28,7 @@ beforeEach(() => {
   __resetConnectionHealth();
   __setPins([]);
   localStorage.removeItem("herdwise:usage");
+  localStorage.removeItem("herdwise:dog");
   __resetUsage();
   localStorage.setItem("herdwise:help-welcomed", "1"); // the help welcome would cover every screen; its own suite clears it
 });

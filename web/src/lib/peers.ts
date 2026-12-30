@@ -96,8 +96,19 @@ export interface Machine {
 }
 export const dogIcon = (dog: Dog, file: string) => `${import.meta.env.BASE_URL}${dog === "kelpie" ? "" : `icons/${dog}/`}${file}`;
 
+// The last dog read, kept for the two moments the bridge cannot say: before its answer, and while it is down.
+const DOG_KEY = "herdwise:dog";
+
+/** The dog to show before (or without) an answer: the last one read, else the page's own icon link, else the kelpie. */
+export function knownDog(): Dog {
+  const linked = document.head.querySelector('link[rel~="icon"][type="image/svg+xml"]')?.getAttribute("href");
+  const dog = localStorage.getItem(DOG_KEY) ?? linked?.match(/icons\/(\w+)\//)?.[1];
+  return DOGS.find((d) => d === dog) ?? "kelpie";
+}
+
 /** The bridge writes these links too, but the service worker serves the page it precached, from before the choice. */
 function syncIconLinks(dog: Dog) {
+  localStorage.setItem(DOG_KEY, dog);
   for (const link of document.head.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')) {
     const href = dogIcon(dog, link.getAttribute("href")!.split("/").pop()!);
     if (link.getAttribute("href") !== href) link.setAttribute("href", href);
