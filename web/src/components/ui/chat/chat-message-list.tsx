@@ -47,12 +47,13 @@ const ChatMessageList = React.forwardRef<ChatMessageListHandle, ChatMessageListP
     return (
       <div className="relative h-full min-w-0 w-full">
         {/* Block scrollport (not flex-col): flex children with overflow-x-auto can shrink and steal
-            vertical scrolling from this container — see ansi-output preClass. */}
+            vertical scrolling from this container — see ansi-output preClass.
+            `relative`: else an absolute child (`sr-only`) escapes the clip and stretches the parent. */}
         <div
           ref={scrollRef}
           onScroll={onScroll}
           className={cn(
-            "h-full min-w-0 w-full overflow-y-auto overflow-x-hidden px-3 py-4",
+            "relative h-full min-w-0 w-full overflow-y-auto overflow-x-hidden px-3 py-4",
             className,
           )}
           {...props}
