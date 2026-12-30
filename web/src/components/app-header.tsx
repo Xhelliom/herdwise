@@ -36,7 +36,7 @@ interface AppHeaderProps {
   menuLabel?: string;
   /** A screen whose « ⋯ » is more than rows (a sheet) brings its own trigger — with « Aide » in it. */
   more?: ReactNode;
-  /** False: the machine switcher is not in the header on a phone (the page carries it in its own « ⋯ »). */
+  /** False: on a phone the header carries the machine only if it has a short name (the page has it in its « ⋯ »). */
   machineOnPhone?: boolean;
   /** Full-width takeover of the row (the pane's find bar). Still lives inside this one shell so the
    *  sticky/safe-area bar is never copy-pasted. */
@@ -99,13 +99,7 @@ export function AppHeader({
           <div className="flex items-center gap-1">
             {rightLead}
             {rightTrail}
-            {machineOnPhone ? (
-              <MachineSwitcher />
-            ) : (
-              <span className="flex max-sm:hidden">
-                <MachineSwitcher />
-              </span>
-            )}
+            <MachineSwitcher onPhone={machineOnPhone} />
             {/* The bell then the one « ⋯ » close the right cluster on every screen: both are always
                 there, so the screen's own controls shift instead of pushing them around. */}
             <NotificationBell />

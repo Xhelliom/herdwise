@@ -22,6 +22,7 @@ import { SettingsHeading } from "@/components/settings-heading";
 import { Card } from "@/components/ui/card";
 import { NotifyPrefsControl } from "@/components/notify-prefs-control";
 import { PeersControl } from "@/components/peers-control";
+import { MachineNameControl } from "@/components/machine-name-control";
 import { ProfileControl } from "@/components/profile-control";
 import { SnoozeControl } from "@/components/snooze-control";
 import { ThemeControl } from "@/components/theme-control";
@@ -200,7 +201,12 @@ export function SettingsRoute() {
 
         {tab === "voice" && <DictationControl device={root?.device} />}
 
-        {tab === "peers" && <PeersControl />}
+        {tab === "peers" && (
+          <>
+            <MachineNameControl />
+            <PeersControl />
+          </>
+        )}
 
         {tab === "about" && <AboutControl />}
 

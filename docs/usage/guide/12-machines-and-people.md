@@ -15,6 +15,14 @@
 - “Token refused (401)”: pair again. **Revoke** / **Forget** undo a pairing.
 - A card running on a peer does not change environment: **End the session on {peer}** first.
 
+## Name your machines
+1. **Settings → Peers → Short name of this machine** (12 characters at most, empty to erase) → **Save**.
+2. Do it on each machine: every name is its own.
+
+**What you should see**: once a machine is linked, either way, the name in the header, phone included; the installed app is called “Herdwise <name>”. Pairing names do not change.
+
+**Trap**: an app already installed may ask you to confirm the new name, or need to be reinstalled.
+
 ## Join a shared project
 1. **Add a project → Join a project**: paste the invitation, or the repository's address.
 2. **Check**: the code's and the board's addresses, your access to each, the folder (editable), the name you will write as.

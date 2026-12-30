@@ -10,11 +10,13 @@ import { clearPeerCache, type PeersView } from "@/lib/peers";
 
 let view: PeersView;
 let tested: string[];
+let shortName: string;
 
 beforeEach(() => {
   setPreference("en");
   clearPeerCache();
   tested = [];
+  shortName = "";
   view = {
     name: "arch-2",
     invitation: null,
@@ -28,6 +30,7 @@ beforeEach(() => {
   };
   server.use(
     http.get("/api/peers", () => HttpResponse.json(view)),
+    http.get("/api/machine-name", () => HttpResponse.json({ shortName })),
     http.post("/api/peers/test", async ({ request }) => {
       const { name } = (await request.json()) as { name: string };
       tested.push(name);
@@ -80,5 +83,36 @@ describe("MachineSwitcher", () => {
     await userEvent.click(await screen.findByRole("button", { name: /machine : arch-2/i }));
     expect(await screen.findByText("cette machine")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("link", { name: /win-cad/ })).toHaveTextContent(/joignable/));
+  });
+
+  test("a driven machine shows its short name on a phone, and lists only itself", async () => {
+    shortName = "Atelier";
+    view = { ...view, outbound: [], inbound: [{ name: "laptop", login: null, pairedAt: null, launch: null }] };
+    render(<MachineSwitcher onPhone={false} />);
+    const button = await screen.findByRole("button", { name: /machine: atelier/i });
+    expect(within(button).getByText("Atelier")).not.toHaveClass("hidden");
+    expect(button).not.toHaveClass("max-sm:hidden");
+    await userEvent.click(button);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("this machine")).toBeInTheDocument();
+    expect(within(dialog).queryAllByRole("link")).toEqual([]);
+  });
+
+  test("without a short name: icon on a phone, full name on a wide screen", async () => {
+    render(<MachineSwitcher />);
+    const button = await screen.findByRole("button", { name: /machine: arch-2/i });
+    expect(within(button).getByText("arch-2")).toHaveClass("hidden", "sm:inline");
+  });
+
+  test("without a short name, a screen that keeps it off the phone still does", async () => {
+    render(<MachineSwitcher onPhone={false} />);
+    expect(await screen.findByRole("button", { name: /machine: arch-2/i })).toHaveClass("max-sm:hidden");
+  });
+
+  test("renders nothing for a short name alone, with no linked machine", async () => {
+    shortName = "Atelier";
+    view = { ...view, outbound: [] };
+    const { container } = render(<MachineSwitcher />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });

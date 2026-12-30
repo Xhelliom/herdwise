@@ -103,8 +103,8 @@ describe("the herdwise skill and the bridge's routes", () => {
   // actually lets through to a handler: the board's prefixes, or a path it tests itself.
   it("routes every documented route: isBoardPath, or a guard of server.ts", () => {
     const server = readFileSync(join(import.meta.dir, "server.ts"), "utf8");
-    // Families server.ts hands to a handler itself, before the board's (handleAboutRoute, handleHerdRoute).
-    const guards = ["/api/about", "/api/health", "/api/herd", ...[...server.matchAll(/pathname(?:\s*===\s*|\.startsWith\(\s*)"(\/api\/[^"]+)"/g)].map((m) => m[1]!)];
+    // Families server.ts hands to a handler itself, before the board's (handleAboutRoute, handleHerdRoute, handleMachineNameRoute).
+    const guards = ["/api/about", "/api/health", "/api/herd", "/api/machine-name", ...[...server.matchAll(/pathname(?:\s*===\s*|\.startsWith\(\s*)"(\/api\/[^"]+)"/g)].map((m) => m[1]!)];
     const unrouted = [...documented].filter((d) => !isBoardPath(d) && !guards.some((g) => d === g || d.startsWith(g)));
     expect(unrouted).toEqual([]);
   });

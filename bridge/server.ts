@@ -41,6 +41,7 @@ import { metered, routeCostSnapshot } from "./route-cost.ts";
 import { handleNodeRoute, liveNodeActions, type LaunchedPane } from "./node.ts";
 import { ClaudeTranscriptSource } from "./transcript.ts";
 import { handlePeerRoute, PeerStore } from "./pairing.ts";
+import { handleMachineNameRoute, loadShortName, renameManifest } from "./machine-name.ts";
 import { handleHerdRoute, PeerHerd } from "./peer-herd.ts";
 import { leadPaneId } from "./run.ts";
 import { RemoteIdle } from "./remote-idle.ts";
@@ -245,6 +246,14 @@ export function startServer(opts: {
         agents: () => Object.keys(adapters),
       });
       if (peerRes) return peerRes;
+      const machineNameRes = await handleMachineNameRoute(pathname, req, {
+        stateDir: cfg.stateDir,
+        guard: (level) => guard(req, cfg, level),
+        audit: (action, detail) => audit.record({ action, device: deviceAuth(req, cfg).device, detail }),
+        json: (data, status) => (status ? secure(Response.json(data, { status })) : json(data, req.headers.get("accept-encoding"))),
+        text,
+      });
+      if (machineNameRes) return machineNameRes;
       const nodeRes = await handleNodeRoute(pathname, req, {
         node: peers.node(),
         access: () => guard(req, cfg, "read"),
@@ -719,7 +728,9 @@ export function startServer(opts: {
       }
 
       // ── Static PWA (with SPA fallback) ───────────────────────────────────
-      return serveStatic(pathname, req.headers.get("accept-encoding"), opts.webDir);
+      // The manifest carries the machine's short name; rewritten uncompressed, the rest goes as built.
+      const shortName = pathname === "/manifest.webmanifest" ? await loadShortName(cfg.stateDir) : "";
+      return renameManifest(await serveStatic(pathname, shortName ? null : req.headers.get("accept-encoding"), opts.webDir), shortName);
     }),
   });
 

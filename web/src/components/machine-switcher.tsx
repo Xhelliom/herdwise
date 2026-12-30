@@ -5,28 +5,42 @@ import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { cachedPeers, cachedPeerTest, type PeersView, type TestResult } from "@/lib/peers";
+import { cachedPeers, cachedPeerTest, cachedShortName, onPeerCacheClear, type PeersView, type TestResult } from "@/lib/peers";
 
-// The header's machine switcher (decision 77740d3b §1): this machine's name, and a menu of it plus
+// The header's machine switcher (decision 77740d3b §1): this machine's short name (else its full one), and a menu of it plus
 // the peers it drives (peers.toml), each with a reachable dot. Picking a peer OPENS that Collie at its
 // own address — its UI is never proxied through this bridge. Reachability is « Tester la connexion »
-// (#185) run on opening the menu, through a short cache: no loop. Nothing renders without a peer.
-/** `menu`: a row of a « ⋯ » menu (the project page on a phone) instead of the header's button. */
-export function MachineSwitcher({ variant = "header" }: { variant?: "header" | "menu" }) {
+// (#185) run on opening the menu, through a short cache: no loop. Nothing renders unless a machine is
+// linked, either way.
+/** `menu`: a row of a « ⋯ » menu (the project page on a phone) instead of the header's button.
+ *  `onPhone` false: that screen keeps the bare icon off a phone's header — a short name stays. */
+export function MachineSwitcher({ variant = "header", onPhone = true }: { variant?: "header" | "menu"; onPhone?: boolean }) {
   const t = useT();
   const [view, setView] = useState<PeersView | null>(null);
+  const [shortName, setShortName] = useState("");
   const [open, setOpen] = useState(false);
   useEffect(() => {
     let live = true;
-    cachedPeers()
-      .then((v) => live && setView(v))
-      .catch(() => {}); // no switcher is the honest fallback: the header must not fail over it
+    const load = () => {
+      cachedPeers()
+        .then((v) => live && setView(v))
+        .catch(() => {}); // no switcher is the honest fallback: the header must not fail over it
+      cachedShortName()
+        .then((n) => live && setShortName(n))
+        .catch(() => {});
+    };
+    load();
+    const off = onPeerCacheClear(load);
     return () => {
       live = false;
+      off();
     };
   }, []);
 
-  if (!view || view.outbound.length === 0) return null;
+  if (!view || view.outbound.length + view.inbound.length === 0) return null;
+  const label = shortName || view.name;
+  // A screen with a crowded phone header: the short name alone, small and capped, so the title keeps room.
+  const compact = !onPhone && shortName !== "";
   return (
     <>
       {variant === "menu" ? (
@@ -34,21 +48,25 @@ export function MachineSwitcher({ variant = "header" }: { variant?: "header" | "
           type="button"
           role="menuitem"
           onClick={() => setOpen(true)}
-          aria-label={t("machines.label", { name: view.name })}
+          aria-label={t("machines.label", { name: label })}
           className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-left font-medium hover:bg-muted/60"
         >
           <Server className="size-4 text-muted-foreground" />
-          <span className="min-w-0 truncate">{view.name}</span>
+          <span className="min-w-0 truncate">{label}</span>
         </button>
       ) : (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={t("machines.label", { name: view.name })}
-        className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground active:bg-muted"
+        aria-label={t("machines.label", { name: label })}
+        className={cn(
+          "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground active:bg-muted",
+          !onPhone && !shortName && "max-sm:hidden",
+          compact && "max-sm:min-w-0 max-sm:px-0.5",
+        )}
       >
-        <Server className="size-[18px]" />
-        <span className="hidden max-w-32 truncate text-sm sm:inline">{view.name}</span>
+        <Server className={cn("size-[18px]", compact && "max-sm:hidden")} />
+        <span className={cn("max-w-32 truncate text-sm", !shortName && "hidden sm:inline", compact && "max-sm:max-w-20 max-sm:text-xs")}>{label}</span>
       </button>
       )}
       <BottomSheet open={open} onClose={() => setOpen(false)} title={t("machines.title")}>
