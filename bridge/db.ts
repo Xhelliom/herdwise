@@ -2633,12 +2633,12 @@ export class BoardDb {
   }
 
   /** The lot's journaled gauge readings and token total (cost.ts `consumedLine`); a missing reading is null. */
-  /** When the orchestrator last confirmed hearing the lot halted (halted-wake.ts), or null. */
-  lastHaltTold(runId: string): BoardEvent | null {
+  /** How many times the lot was confirmed heard halted since event `sinceId`, and when last (halted-wake.ts); null: never. */
+  haltTold(runId: string, sinceId: number): { count: number; ts: number } | null {
     const row = this.db
-      .query<EventRow, [string]>("SELECT * FROM event WHERE card_id IS NULL AND type = 'run.halt_told' AND json_extract(payload, '$.runId') = ? ORDER BY id DESC LIMIT 1")
-      .get(runId);
-    return row ? toEvent(row) : null;
+      .query<{ count: number; ts: number | null }, [number, string]>("SELECT COUNT(*) AS count, MAX(ts) AS ts FROM event WHERE id > ? AND card_id IS NULL AND type = 'run.halt_told' AND json_extract(payload, '$.runId') = ?")
+      .get(sinceId, runId);
+    return row?.ts == null ? null : { count: row.count, ts: row.ts };
   }
 
   runQuota(id: string): { start: number | null; end: number | null; tokens: number | null } {

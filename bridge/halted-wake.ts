@@ -1,8 +1,9 @@
 // A halted lot wakes its orchestrator until somebody resumes it (incident 22/11: the one wake left
 // while the orchestrator's pane was being relaunched, and the lot sat halted 25 h). The wake counts as
 // delivered only once promptAndConfirm saw it land; it is journaled then (`run.halt_told`, null card),
-// and the next one is due when a new halt arrives or REMIND_MS later — read from the journal, so a
-// bridge restart re-announces what was never heard and keeps the cadence of what was. Hung off
+// and the next one is due at once on a new halt, else 30 min later, then 1 h, 2 h, 4 h, 8 h, then once a
+// day — counted from the journal since the newest halt, so a bridge restart re-announces what was
+// never heard and keeps the pace of what was. Hung off
 // engine.onUpdate, throttled here: no timer of its own. No orchestrator: the bell already rang
 // (board-notify.ts, ADR 0011), nothing more.
 
@@ -15,8 +16,10 @@ import { heldHalts } from "./run.ts";
 import { cardRef, plannerLot, PLANNER_NO_RIGHT, resumeAdvice } from "./orchestrator-nudge.ts";
 import { MAX_SENTENCE, terminalLine } from "./paste.ts";
 
-/** A lot still halted is recalled at most this often. */
+/** The first reminder of a lot still halted. */
 export const REMIND_MS = 30 * 60_000;
+/** The wait after the 1st, 2nd… heard wake of one halt; the last one repeats. */
+const REMIND_STEPS_MS = [1, 2, 4, 8, 16, 48].map((n) => n * REMIND_MS);
 /** How often the open lots are read: a halt is not a 1.5 s matter. */
 const SCAN_MS = 30_000;
 
@@ -53,9 +56,9 @@ export class HaltedWaker {
       if (this.inFlight.has(run.id)) continue;
       const halts = heldHalts(this.db, run);
       if (!halts.length) continue;
-      const told = this.db.lastHaltTold(run.id);
-      // Due: never heard, a halt newer than the last hearing, or the reminder's time.
-      if (told && halts.every((h) => h.id < told.id) && now - told.ts < REMIND_MS) continue;
+      // Due: this halt never heard, or the reminder's time.
+      const told = this.db.haltTold(run.id, Math.max(...halts.map((h) => h.id)));
+      if (told && now - told.ts < REMIND_STEPS_MS[Math.min(told.count, REMIND_STEPS_MS.length) - 1]!) continue;
       const to = lotRecipient(snap, this.db, run);
       if (!to) continue;
       const { paneId, planner } = to; // the bell, as for any stop nobody can hear

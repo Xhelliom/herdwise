@@ -13,13 +13,13 @@ const snap = (status: string | null) =>
   }) as unknown as EngineSnapshot;
 
 function world() {
-  const db = new BoardDb(":memory:");
+  const clock = { t: Date.now() };
+  const db = new BoardDb(":memory:", () => clock.t);
   const card = db.createCard({ title: "a", repoPath: "/g/r", status: "working" });
   const run = db.createRun({ repoPath: "/g/r", cardIds: [card.id], foldInCap: 0, name: "Sélecteur" });
   db.launchRun(run.id);
   db.recordRunEvent(card.id, "run.halted", { runId: run.id, reason: "lead muet 266 min" });
   const sent: string[] = [];
-  const clock = { t: Date.now() };
   let lands = true;
   const waker = () =>
     new HaltedWaker(db, {} as never, () => clock.t, async (_h, _p, text) => {
@@ -100,5 +100,43 @@ describe("HaltedWaker", () => {
     w.waker().update(snap("working"));
     await flush();
     expect(w.sent).toHaveLength(0);
+  });
+
+  const H = 60 * 60_000;
+  /** Ticks `ms` after the last wake and says whether another one left. */
+  async function tickAfter(w: ReturnType<typeof world>, k: HaltedWaker, ms: number) {
+    const before = w.sent.length;
+    w.clock.t += ms;
+    k.update(snap("idle"));
+    await flush();
+    return w.sent.length > before;
+  }
+
+  it("spaces the reminders out up to one a day, across restarts", async () => {
+    const w = world();
+    expect(await tickAfter(w, w.waker(), 0)).toBe(true);
+    for (const gap of [H / 2, H, 2 * H, 4 * H, 8 * H, 24 * H, 24 * H]) {
+      const k = w.waker(); // a restarted bridge: the pace is read from the journal
+      expect(await tickAfter(w, k, gap - 60_000)).toBe(false);
+      expect(await tickAfter(w, k, 60_000)).toBe(true);
+    }
+  });
+
+  it("does not count an unheard reminder, and starts over on a new halt, resumed or not", async () => {
+    const w = world();
+    const k = w.waker();
+    await tickAfter(w, k, 0);
+    w.setLands(false);
+    expect(await tickAfter(w, k, H / 2)).toBe(true);
+    w.setLands(true);
+    expect(await tickAfter(w, k, 60_000)).toBe(true); // retried at once
+    expect(await tickAfter(w, k, H - 60_000)).toBe(false); // second heard wake: 1 h
+    w.db.recordRunEvent(w.card.id, "run.halted", { runId: w.run.id, reason: "encore" });
+    expect(await tickAfter(w, k, 60_000)).toBe(true);
+    expect(await tickAfter(w, k, H / 2)).toBe(true);
+    w.db.recordRunEvent(w.card.id, "run.resumed", { runId: w.run.id });
+    w.db.recordRunEvent(w.card.id, "run.halted", { runId: w.run.id, reason: "après reprise" });
+    expect(await tickAfter(w, k, 60_000)).toBe(true);
+    expect(await tickAfter(w, k, H / 2)).toBe(true);
   });
 });
