@@ -1,7 +1,6 @@
 import { useT } from "@/i18n";
-import { useEffect, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
-import { Check, Eye, EyeOff, FolderGit2, Paperclip, Loader2, Pencil } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Eye, EyeOff, FolderGit2, ImagePlus, Paperclip, Loader2, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
@@ -16,7 +15,7 @@ import { FlowPicker } from "@/components/flow-picker";
 import { TemplatePicker } from "@/components/template-picker";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useImageUpload } from "@/hooks/use-image-upload";
-import { AttachedImages, ImagePreviewSheet } from "@/components/image-attach";
+import { AttachedImages, ImagePreviewSheet, useAttachPicker } from "@/components/image-attach";
 
 interface NewCardSheetProps {
   open: boolean;
@@ -73,17 +72,12 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
   // card has no pane, so the upload is owned by the sheet: `new-card` names the saved file and the
   // audit line. The board is always the primary session, so no `session` is passed.
   const upload = useImageUpload({ paneId: "new-card", text, setText });
-  const fileRef = useRef<HTMLInputElement>(null);
+  const picker = useAttachPicker(upload);
 
   // The picker, not just the paste. On the phone this sheet is the ONLY way in — a dictated card is
   // typed with the on-screen keyboard, which has no "paste an image" of its own, so a paste-only
-  // wiring meant the feature existed and could not be reached. Same input/button pair as the
-  // composer's, over the same `uploadImage`.
-  function onPickFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // allow re-picking the same file
-    if (file) upload.pick(file);
-  }
+  // wiring meant the feature existed and could not be reached. Same pickers as the composer's, over
+  // the same `uploadImage`.
 
   useEffect(() => {
     if (!open) return;
@@ -247,17 +241,28 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
               looking, and there is one control rather than a control plus a toast. */}
           <AttachedImages upload={upload} className="px-1" />
           <div className="flex px-1">
-            <input ref={fileRef} type="file" hidden onChange={onPickFile} />
+            {picker.inputs}
             <Button
               type="button"
               variant="ghost"
               size="sm"
               className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
               disabled={upload.uploading}
-              onClick={() => fileRef.current?.click()}
+              onClick={picker.pickImage}
+            >
+              <ImagePlus className="size-3.5" />
+              {t("img.preview")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
+              disabled={upload.uploading}
+              onClick={picker.pickFile}
             >
               {upload.uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Paperclip className="size-3.5" />}
-              {upload.uploading ? t("newcard.uploading") : t("newcard.attach")}
+              {upload.uploading ? t("newcard.uploading") : t("pane.file")}
             </Button>
           </div>
         </label>

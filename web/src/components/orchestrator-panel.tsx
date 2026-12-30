@@ -17,7 +17,7 @@ import { MigrateHcButton } from "@/components/migrate-hc-button";
 import { BottomSheet } from "@/components/ui/sheet";
 import { ReplySendSlot } from "@/components/reply-send-slot";
 import { ChatInput } from "@/components/ui/chat/chat-input";
-import { AttachedImages, ImagePreviewSheet } from "@/components/image-attach";
+import { AttachedImages, AttachRows, ImagePreviewSheet, useAttachPicker } from "@/components/image-attach";
 import { useImageUpload } from "@/hooks/use-image-upload";
 import { usePaneDraft } from "@/hooks/use-pane-draft";
 import { boardErrorMessage, renewOrchestrator, startOrchestrator, type OrchestratorMemory, type OrchestratorState } from "@/lib/board";
@@ -134,7 +134,8 @@ export function OrchestratorPanel({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // A file goes up under the orchestrator's own pane, its token into the draft — the composer's hook.
   const upload = useImageUpload({ paneId: state?.paneId ?? "orchestrator", disabled: !state?.paneId, text: draft, setText: setDraft, inputRef });
-  const fileRef = useRef<HTMLInputElement>(null);
+  const picker = useAttachPicker(upload);
+  const [attachOpen, setAttachOpen] = useState(false);
   // The first tap of a hand-over, and the note's date at that moment: the second tap opens once it moved.
   const [asked, setAsked] = useState<{ base: number } | null>(null);
   const [delivOpen, setDelivOpen] = useState(false);
@@ -444,7 +445,7 @@ export function OrchestratorPanel({
               variant="ghost"
               className="size-11 shrink-0 rounded-full bg-muted px-0 text-muted-foreground"
               disabled={upload.uploading || !state?.paneId}
-              onClick={() => fileRef.current?.click()}
+              onClick={() => setAttachOpen(true)}
               aria-label={t("pane.attachFile")}
             >
               {upload.uploading ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
@@ -465,17 +466,19 @@ export function OrchestratorPanel({
             />
           }
         />
-        <input
-          ref={fileRef}
-          type="file"
-         
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = ""; // allow re-picking the same file
-            if (file) upload.pick(file);
-          }}
-        />
+        {picker.inputs}
+        <BottomSheet open={attachOpen} onClose={() => setAttachOpen(false)} title={t("pane.attachFile")}>
+          <AttachRows
+            onImage={() => {
+              setAttachOpen(false);
+              picker.pickImage();
+            }}
+            onFile={() => {
+              setAttachOpen(false);
+              picker.pickFile();
+            }}
+          />
+        </BottomSheet>
       </div>
     </div>
   );

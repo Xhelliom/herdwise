@@ -1,14 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { ChangeEvent, ClipboardEvent, ReactNode } from "react";
+import type { ClipboardEvent, ReactNode } from "react";
 import { useRevalidator } from "react-router";
-import { AArrowDown, AArrowUp, Check, Copy, Paperclip, Keyboard, Loader2, PanelsTopLeft, Plus, Slash, Terminal, WrapText, X, Zap } from "lucide-react";
+import { AArrowDown, AArrowUp, Check, Copy, Keyboard, Loader2, PanelsTopLeft, Plus, Slash, Terminal, WrapText, X, Zap } from "lucide-react";
 
 import type { DisplayPrefs } from "@/hooks/use-display-prefs";
 import { usePendingConfirm } from "@/hooks/use-pending-confirm";
 import { copyUnavailableTitle, useCopy } from "@/hooks/use-copy";
 import { useImageUpload } from "@/hooks/use-image-upload";
 import { usePaneDraft } from "@/hooks/use-pane-draft";
-import { AttachedImages, ImagePreviewSheet } from "@/components/image-attach";
+import { AttachedImages, AttachRows, ImagePreviewSheet, useAttachPicker } from "@/components/image-attach";
 import { setStatus } from "@/lib/status";
 import { Button } from "@/components/ui/button";
 import { ReplySendSlot } from "@/components/reply-send-slot";
@@ -177,6 +177,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     inputRef,
     onAppended: () => focusInputEnd(),
   });
+  const picker = useAttachPicker(upload);
   // Pending-send preview: set on a successful send, cleared when the mirror catches up (next text
   // update) or after a 6s safety timeout. Shows "You sent: …" so the user knows the message landed.
   const [lastSent, setLastSent] = useState<string | null>(null);
@@ -204,7 +205,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   // confirm the command palette uses for /clear.
   const sendConfirm = usePendingConfirm();
 
-  const fileRef = useRef<HTMLInputElement>(null);
   const sentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // What we last sent, and when — so we can recognise our OWN reply momentarily echoing on the "❯"
@@ -492,12 +492,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setQueued(null);
   }
 
-  function onPickFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // allow re-picking the same file
-    if (file) upload.pick(file);
-  }
-
   return (
     <>
       {/* Below `lg` the tab bar under it already pays the safe area (agent-chat's ABOVE_TAB_BAR). */}
@@ -531,11 +525,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             </Button>
           </div>
         )}
-        {/* File input stays mounted here (not inside the keyboard-only key row) so the picker
-            callback survives the keyboard collapsing. Attach-file fires it from the action row below
-            (always visible, not gated behind the keyboard-open quick keys); structural commands
+        {/* File inputs stay mounted here (not inside the keyboard-only key row) so the picker
+            callback survives the keyboard collapsing. The « + » sheet fires them, from a row below
+            and closes; structural commands
             (New tab/space, Kill) live elsewhere; Stop (Esc) sits beside Send during a turn. */}
-        <input ref={fileRef} type="file" hidden onChange={onPickFile} />
+        {picker.inputs}
         {/* Keys / Quick dock — a single in-flow site above the pill, picked from its « + » sheet. Keys
             mounts the NavTray (unmounts on close, so tab/queue reset each open); Quick mounts the two
             one-tap reply grids plus the session's Handoff. */}
@@ -674,13 +668,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
       {/* « + »: every secondary action of the reply box, at most two taps away. */}
       <BottomSheet open={drawer === "plus"} onClose={closeDrawer} title={tr("pane.composer.more")}>
-        <ActionRow
-          icon={<Paperclip className={ROW_ICON} />}
-          label={tr("pane.attachFile")}
+        <AttachRows
           disabled={upload.uploading || locked}
-          onClick={() => {
+          onImage={() => {
             closeDrawer();
-            fileRef.current?.click();
+            picker.pickImage();
+          }}
+          onFile={() => {
+            closeDrawer();
+            picker.pickFile();
           }}
         />
         <ActionRow icon={<Keyboard className={ROW_ICON} />} label={tr("pane.keys")} disabled={locked} onClick={() => setDrawer("keys")} />

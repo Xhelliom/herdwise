@@ -69,7 +69,7 @@ describe("NewCardSheet — clipboard image paste", () => {
 
   it("offers the picker as a visible control, not just a paste target", () => {
     renderSheet();
-    expect(screen.getByRole("button", { name: /attach a file/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
   });
 
   it("leaves a plain-text paste alone", () => {

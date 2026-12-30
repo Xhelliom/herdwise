@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -103,6 +103,19 @@ describe("attaching any file", () => {
     const { area } = box(async () => "x");
     expect(paste(area, [pdf()])).toBe(true);
     expect(area).toHaveValue("");
+  });
+
+  it("the new card offers Image then File, each opening its own picker", async () => {
+    const accepts: string[] = [];
+    const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+      if (this.type === "file") accepts.push(this.accept);
+    });
+    render(<NewCardSheet open onClose={() => {}} onCreate={() => {}} tags={[]} />);
+    const buttons = screen.getAllByRole("button", { name: /^(Image|File)$/ });
+    expect(buttons.map((b) => b.textContent)).toEqual(["Image", "File"]);
+    for (const b of buttons) await userEvent.click(b);
+    expect(accepts).toEqual(["image/*", ""]);
+    click.mockRestore();
   });
 
   it("the new card sends the path", async () => {

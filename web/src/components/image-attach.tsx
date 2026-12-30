@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
-import { ArrowUpRight, Circle, Crop, FileText, ImageIcon, Loader2, Pencil, Undo2, X } from "lucide-react";
+import type { ChangeEvent, PointerEvent } from "react";
+import { ArrowUpRight, Circle, Crop, FileText, ImageIcon, ImagePlus, Loader2, Paperclip, Pencil, Undo2, X } from "lucide-react";
 
 import { useLocale, useT } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
+import { ActionRow } from "@/components/action-sheet-rows";
 import { dataUrl, type ImageUpload } from "@/hooks/use-image-upload";
 import { formatBytes } from "@/lib/format";
 import { cropOf, drawMarks, exportEdited, rectFrom, type Edit, type EditTool, type Pt } from "@/lib/image-edit";
@@ -14,6 +15,42 @@ import { cn } from "@/lib/utils";
 // What every draft box that carries a screenshot shows around the shared upload hook: the preview a
 // paste or a pick opens (Attach the original as is, or Edit it first), and the thumbnails of what the
 // draft already carries, each with its ✕. Any other file is a chip: its name, its size, its ✕. The mechanism stays the hook's — this is only its face.
+
+/**
+ * The two native pickers: any file, and images only — which makes a phone open its photo library (no
+ * `capture`, that would force the camera). Render `inputs` where it stays mounted: not inside a sheet
+ * that closes, or the choice has nowhere to come back to. Call `pick*` inside the user's gesture.
+ */
+export function useAttachPicker(upload: ImageUpload) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const imageRef = useRef<HTMLInputElement>(null);
+  function onChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-picking the same file
+    if (file) upload.pick(file);
+  }
+  return {
+    inputs: (
+      <>
+        <input ref={fileRef} type="file" hidden onChange={onChange} />
+        <input ref={imageRef} type="file" accept="image/*" hidden onChange={onChange} />
+      </>
+    ),
+    pickImage: () => imageRef.current?.click(),
+    pickFile: () => fileRef.current?.click(),
+  };
+}
+
+/** The « Image » and « File » rows of a sheet, image first. */
+export function AttachRows({ onImage, onFile, disabled }: { onImage: () => void; onFile: () => void; disabled?: boolean }) {
+  const t = useT();
+  return (
+    <>
+      <ActionRow icon={<ImagePlus className="size-4 text-muted-foreground" />} label={t("img.preview")} disabled={disabled} onClick={onImage} />
+      <ActionRow icon={<Paperclip className="size-4 text-muted-foreground" />} label={t("pane.file")} disabled={disabled} onClick={onFile} />
+    </>
+  );
+}
 
 /** The thumbnails and file chips above the input, and the spinner while an upload is on its way. */
 export function AttachedImages({ upload, className }: { upload: ImageUpload; className?: string }) {

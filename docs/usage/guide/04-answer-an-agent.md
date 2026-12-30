@@ -6,8 +6,8 @@
 2. Open the agent. **Reading** tab (the conversation) or **Terminal**.
 3. Write in “Reply to {name}…” → **Send** (Enter or {mod} + Enter).
 4. Common replies: **+** → **Quick** → yes · no · continue · skip · retry · commit and push.
-5. The **+** left of the input opens **Attach a file**, **Keys** (special keys), **Quick**, **Agent**, **Switch pane** and **View**; the mic dictates. An attached image can be retouched with **Edit** (crop, pen, circle, arrow).
-6. **Attach a file** takes any file — PDF, text, CSV, log, archive, code — up to 25 MB; pasting one works too. It shows as a chip and a `[File #1]` marker in your text; the agent receives its path on the machine. Same in the orchestrator's drawer.
+5. The **+** left of the input opens **Image**, **File**, **Keys** (special keys), **Quick**, **Agent**, **Switch pane** and **View**; the mic dictates. An attached image can be retouched with **Edit** (crop, pen, circle, arrow).
+6. **Image** opens your photos. **File** takes any file — PDF, text, CSV, log, archive, code — up to 25 MB; pasting one works too. It shows as a chip and a `[File #1]` marker in your text; the agent receives its path on the machine. Same in the orchestrator's drawer, where the paperclip offers **Image** and **File**.
 
 **What you should see**: your reply in the conversation, the state goes from “needs you” to “working”.
 

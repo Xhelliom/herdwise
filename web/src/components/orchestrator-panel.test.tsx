@@ -182,6 +182,22 @@ describe("OrchestratorPanel", () => {
     await waitFor(() => expect(sent.text).toBe("/up/devis.pdf"));
   });
 
+  it("the paperclip offers Image then Fichier, each opening its own picker", async () => {
+    const accepts: string[] = [];
+    const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+      if (this.type === "file") accepts.push(this.accept);
+    });
+    mount("/g/app", { paneId: "w1:p2", running: true });
+    for (const name of ["Image", "Fichier"]) {
+      await userEvent.click(await screen.findByRole("button", { name: "Joindre un fichier" }));
+      const rows = screen.getAllByRole("button", { name: /^(Image|Fichier)$/ });
+      expect(rows.map((r) => r.textContent)).toEqual(["Image", "Fichier"]);
+      await userEvent.click(screen.getByRole("button", { name }));
+    }
+    expect(accepts).toEqual(["image/*", ""]);
+    click.mockRestore();
+  });
+
   it("offers the picker as a button too, for a phone", async () => {
     mount("/g/app", { paneId: "w1:p2", running: true });
     expect(await screen.findByRole("button", { name: "Joindre un fichier" })).toBeEnabled();
