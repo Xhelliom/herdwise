@@ -76,6 +76,18 @@ describe("an image in a thread", () => {
     await waitFor(() => expect(seen.uploads).toHaveLength(1));
   });
 
+  it("several chosen at once go up one after the other, and all leave with the message", async () => {
+    const seen = bridge("/api/cards/c1/comments");
+    const { container } = render(<CardComments thread={cardThread("c1")} repoPath="/r" />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.multiple).toBe(true);
+    await userEvent.upload(input, ["a", "b", "c"].map((n) => new File(["x"], `${n}.png`, { type: "image/png" })));
+    await screen.findByRole("button", { name: "Remove image #3" });
+    expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Send the comment" }));
+    await waitFor(() => expect(seen.texts).toEqual([["a", "b", "c"].map((n) => `![${n}](${URL_})`).join(" ")]));
+  });
+
   it("a shared repo says, by the button, that an image stays in the remote's history; an unshared one says nothing", async () => {
     server.use(http.get("/api/cards/c1/comments", () => HttpResponse.json({ comments: [], sync: { syncedAt: null, retrying: false, pending: [] } })));
     const { unmount } = render(<CardComments thread={cardThread("c1")} repoPath="/r" />);

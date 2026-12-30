@@ -506,11 +506,12 @@ export function CardComments({ thread, repoPath, version = 0, cards, poll = fals
           ref={fileRef}
           type="file"
           accept="image/*"
+          multiple
           hidden
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const files = Array.from(e.target.files ?? []); // copied first: resetting the value empties the list
             e.target.value = ""; // allow re-picking the same file
-            if (file) upload.pick(file);
+            upload.pick(files);
           }}
         />
       </form>

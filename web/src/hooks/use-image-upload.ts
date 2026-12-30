@@ -78,10 +78,10 @@ export interface AttachedImage {
 
 export interface ImageUpload {
   uploading: boolean;
-  /** A pasted / picked image waiting in the preview (Attach as is, or Edit first). */
+  /** A lone pasted / picked image waiting in the preview (Attach as is, or Edit first). */
   pending: File | null;
-  /** Take a file in — an image to the preview, any other straight up. What paste and the picker both do. */
-  pick(file: File): void;
+  /** Take files in — a lone image to the preview; anything else, or several, straight up. What paste and the picker both do. */
+  pick(files: File[]): void;
   /** Close the preview without uploading. */
   dismiss(): void;
   /** The images and files whose token is still in the draft, oldest first. */
@@ -117,45 +117,65 @@ export function useImageUpload({
   // A sent (cleared) or hand-edited draft drops the thumbnail with the token.
   const images = attached.filter((a) => text.includes(a.token));
 
-  async function uploadImage(file: File) {
+  // Numbers are reserved for the whole batch, then the files go up one after the other: tokens, chips
+  // and paths keep the order of the selection, and one that fails does not stop the rest.
+  async function add(files: File[]) {
     if (disabled) return;
-    setPending(null);
-    if (!upload && file.size > MAX_UPLOAD_BYTES) {
-      setStatus(t("file.tooLarge", { name: file.name }), "error");
-      return;
-    }
+    const failed: string[] = [];
+    const fits = files.filter((file) => {
+      const ok = !!upload || file.size <= MAX_UPLOAD_BYTES;
+      if (!ok) failed.push(t("file.tooLarge", { name: file.name }));
+      return ok;
+    });
     // One series for images and files, so no two tokens share a number.
-    const n = Math.max(0, ...images.map((a) => a.n), ...inFlight) + 1;
-    if (inFlight.length === 0) store.set(key, images); // forget what was sent or taken out
-    setInFlight((prev) => [...prev, n]);
-    try {
-      const res = upload ? { ok: true as const, path: await upload(file) } : await api.uploadImage(paneId, file, session);
-      if (res.ok) {
-        const image = !!upload || isImage(file);
-        const token = image ? imageToken(n) : t("file.token", { n });
-        const item: AttachedImage = image
-          ? { n, token, path: res.path, url: await dataUrl(file) }
-          : { n, token, path: res.path, url: null, file: { name: file.name, size: file.size } };
-        const next = [...(store.get(key) ?? []), item];
-        store.set(key, next);
-        setAttached(next);
-        const el = inputRef?.current;
-        setText((prev) => {
-          const start = Math.min(el?.selectionStart ?? prev.length, prev.length);
-          const end = Math.max(start, Math.min(el?.selectionEnd ?? start, prev.length));
-          const before = prev.slice(0, start);
-          return `${before}${before && !/\s$/.test(before) ? " " : ""}${token}${prev.slice(end)}`;
-        });
-        onAppended?.();
-        setStatus(t(image ? "pane.imageAdded" : "pane.fileAdded"), "success");
-      } else {
-        setStatus(res.error, "error");
+    const first = Math.max(0, ...images.map((a) => a.n), ...inFlight) + 1;
+    const batch = fits.map((file, i) => ({ file, n: first + i }));
+    if (inFlight.length === 0 && batch.length > 0) store.set(key, images); // forget what was sent or taken out
+    setInFlight((prev) => [...prev, ...batch.map((b) => b.n)]);
+    let last = ""; // the token this batch put in just before
+    let added = "";
+    for (const { file, n } of batch) {
+      const fail = (error: string) => failed.push(files.length > 1 ? `${file.name}: ${error}` : error);
+      try {
+        const res = upload ? { ok: true as const, path: await upload(file) } : await api.uploadImage(paneId, file, session);
+        if (res.ok) {
+          const image = !!upload || isImage(file);
+          const token = image ? imageToken(n) : t("file.token", { n });
+          const item: AttachedImage = image
+            ? { n, token, path: res.path, url: await dataUrl(file) }
+            : { n, token, path: res.path, url: null, file: { name: file.name, size: file.size } };
+          const next = [...(store.get(key) ?? []), item];
+          store.set(key, next);
+          setAttached(next);
+          const el = inputRef?.current;
+          const previous = last;
+          last = token;
+          setText((prev) => {
+            // After the previous one of the batch: setting the value threw the caret to the end.
+            const found = previous ? prev.indexOf(previous) : -1;
+            const start = found >= 0 ? found + previous.length : Math.min(el?.selectionStart ?? prev.length, prev.length);
+            const end = found >= 0 ? start : Math.max(start, Math.min(el?.selectionEnd ?? start, prev.length));
+            const before = prev.slice(0, start);
+            return `${before}${before && !/\s$/.test(before) ? " " : ""}${token}${prev.slice(end)}`;
+          });
+          onAppended?.();
+          added = t(image ? "pane.imageAdded" : "pane.fileAdded");
+        } else {
+          fail(res.error);
+        }
+      } catch (err) {
+        fail(boardErrorMessage(err));
+      } finally {
+        setInFlight((prev) => prev.filter((x) => x !== n));
       }
-    } catch (err) {
-      setStatus(boardErrorMessage(err), "error");
-    } finally {
-      setInFlight((prev) => prev.filter((x) => x !== n));
     }
+    if (failed.length > 0) setStatus(failed.join(" · "), "error");
+    else if (added) setStatus(added, "success");
+  }
+
+  function uploadImage(file: File) {
+    if (!disabled) setPending(null);
+    return add([file]);
   }
 
   function onPaste(e: ClipboardEvent<HTMLElement>) {
@@ -164,19 +184,20 @@ export function useImageUpload({
       .filter((item) => item.kind === "file")
       .map((item) => item.getAsFile())
       .filter((f): f is File => f !== null);
-    const file = upload ? files.find(isImage) : files[0];
-    if (!file) return;
+    const taken = upload ? files.filter(isImage) : files;
+    if (taken.length === 0) return;
     // A file copied in a file manager comes with its name or path as text; any other text is what was copied.
     const lines = (e.clipboardData.getData?.("text/plain") ?? "").split(/\r?\n/).filter((l) => l.trim());
     if (!lines.every((l) => files.some((f) => f.name === l.trim().split(/[/\\]/).pop()))) return;
     e.preventDefault();
-    pick(file);
+    pick(taken);
   }
 
-  function pick(file: File) {
-    if (disabled) return;
-    if (upload || isImage(file)) setPending(file);
-    else void uploadImage(file);
+  function pick(files: File[]) {
+    if (disabled || files.length === 0) return;
+    const [file] = files;
+    if (files.length === 1 && (upload || isImage(file!))) setPending(file!);
+    else void add(files);
   }
 
   function remove(n: number) {

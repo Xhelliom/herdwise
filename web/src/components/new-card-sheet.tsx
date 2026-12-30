@@ -156,7 +156,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
   const repoPath = manual ? manualPath.trim() : (selected?.path ?? "");
 
   async function create() {
-    if (!title || creating) return;
+    if (!title || creating || upload.uploading) return;
     setCreating(true);
     setError(null);
     const body = upload.expand(text).trim(); // each [Image #N] / [File #N] token becomes its path
@@ -214,7 +214,7 @@ export function NewCardSheet({ open, onClose, onCreate, tags, repoPath: scope }:
           <Button
             variant="brand"
             onClick={create}
-            disabled={!title || creating}
+            disabled={!title || creating || upload.uploading}
             className="h-12 w-full rounded-xl text-sm font-semibold"
           >
             {t("newcard.add")}
