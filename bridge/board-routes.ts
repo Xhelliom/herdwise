@@ -104,7 +104,7 @@ import { handleMembersRoute } from "./members.ts";
 import { handleBoardRepoRoute } from "./board-repo.ts";
 import { handleProjectRoute } from "./project-routes.ts";
 import { GOAL_JOURNAL, goalView, handleGoalRoute, recordStartGauge, weekPercent } from "./goal-routes.ts";
-import { isOrchestratorAgent } from "./orchestrator.ts";
+import { isOrchestratorAgent, plannerRepoOf } from "./orchestrator.ts";
 import { BUDGET_HOLD } from "./autonomy.ts";
 import { goalOfOrchestrator, openGoalOf, recordCheckpoint } from "./goal-mode.ts";
 import { handleRecetteRoute, parseRecetteBody } from "./recette.ts";
@@ -1214,8 +1214,10 @@ async function route(
     if (goal?.held && planned !== true) return ctx.text(BUDGET_HOLD, 403);
     if (phaseId !== undefined && phaseId !== null && (typeof phaseId !== "string" || ctx.db.getPhase(phaseId)?.repoPath !== repoPath))
       return ctx.text("phaseId: no such phase in this repo", 400);
+    const pane = req.headers.get(PANE_HEADER)?.trim();
     const run = ctx.db.createRun({
       repoPath,
+      plannerRepo: pane ? plannerRepoOf(ctx.engine.current(), pane, repoPath) : null,
       cardIds: cardIds as string[],
       foldInCap,
       leadAgent: typeof leadAgent === "string" ? leadAgent.trim() : null,

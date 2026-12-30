@@ -1996,6 +1996,8 @@ export class BoardDb {
       { table: "run", column: "created_by", ddl: "TEXT" },
       { table: "run", column: "created_pair", ddl: "TEXT" },
       { table: "run", column: "finished_at", ddl: "INTEGER" },
+      // The repo whose orchestrator prepared another repo's lot. A path of this machine: not in SHARED, not in Run.
+      { table: "run", column: "planner_repo", ddl: "TEXT" },
       // ADR 0025: a validated phase is a milestone. Null closed_at = still the work in progress.
       { table: "phase", column: "closed_at", ddl: "INTEGER" },
       { table: "phase", column: "closed_note", ddl: "TEXT NOT NULL DEFAULT ''" },
@@ -2468,6 +2470,7 @@ export class BoardDb {
     position?: number;
     maxParallel?: number | null;
     integration?: Integration;
+    plannerRepo?: string | null;
   }): Run {
     const id = crypto.randomUUID();
     const shared = !!this.repoShare(input.repoPath);
@@ -2475,8 +2478,8 @@ export class BoardDb {
       const ts = this.now();
       this.db
         .query(
-          `INSERT INTO run (id, repo_path, created_at, fold_in_cap, lead_agent, phase_id, name, position, launched_at, max_parallel, integration, created_by, created_pair)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO run (id, repo_path, created_at, fold_in_cap, lead_agent, phase_id, name, position, launched_at, max_parallel, integration, created_by, created_pair, planner_repo)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -2493,6 +2496,7 @@ export class BoardDb {
           // Derived, like a card's (ADR 0048 §5/§7): the pair creating it, when its repo is shared.
           shared ? (this.peerIdentities.get(input.repoPath) ?? null) : null,
           shared ? this.localPair : null,
+          input.plannerRepo ?? null,
         );
       const join = this.db.query("UPDATE card SET run_id = ? WHERE id = ? AND repo_path = ?");
       for (const cardId of input.cardIds) {
@@ -2503,6 +2507,11 @@ export class BoardDb {
       }
     })();
     return this.getRun(id)!;
+  }
+
+  /** The other repo whose orchestrator prepared this lot, or null. Local only: never in a {@link Run}. */
+  plannerRepo(runId: string): string | null {
+    return this.db.query<{ p: string | null }, [string]>("SELECT planner_repo AS p FROM run WHERE id = ?").get(runId)?.p ?? null;
   }
 
   /** The lot branch and its base, written once when the first card of a `lot` run starts. */

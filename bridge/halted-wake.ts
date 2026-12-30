@@ -9,10 +9,10 @@
 import type { BoardDb, Card, Run } from "./db.ts";
 import type { Mux } from "./mux/mux.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
-import { findOrchestrator } from "./orchestrator.ts";
+import { lotRecipient } from "./orchestrator.ts";
 import { promptAndConfirm } from "./cards.ts";
 import { heldHalts } from "./run.ts";
-import { cardRef, resumeAdvice } from "./orchestrator-nudge.ts";
+import { cardRef, plannerLot, PLANNER_NO_RIGHT, resumeAdvice } from "./orchestrator-nudge.ts";
 import { MAX_SENTENCE, terminalLine } from "./paste.ts";
 
 /** A lot still halted is recalled at most this often. */
@@ -22,13 +22,13 @@ const SCAN_MS = 30_000;
 
 const hhmm = (ts: number) => new Date(ts).toISOString().slice(11, 16);
 
-/** The wake for a lot halted on `held`. Pure. */
-export function haltMessage(run: Run, held: { card: Card; reason: string; ts: number }[]): string {
+/** The wake for a lot halted on `held`; `planner`: for the orchestrator of another repo that prepared it. Pure. */
+export function haltMessage(run: Run, held: { card: Card; reason: string; ts: number }[], planner = false): string {
   const since = Math.min(...held.map((h) => h.ts));
   return [
-    `Le lot « ${terminalLine(run.name) || "sans nom"} » (${terminalLine(run.id)}) est arrêté depuis ${hhmm(since)} UTC et personne ne l'a repris :`,
+    `Le lot ${planner ? plannerLot(run) : `« ${terminalLine(run.name) || "sans nom"} » (${terminalLine(run.id)})`} est arrêté depuis ${hhmm(since)} UTC et personne ne l'a repris :`,
     ...held.map((h) => `- ${cardRef(h.card)} : ${terminalLine(h.reason, MAX_SENTENCE)}`),
-    resumeAdvice(run.id),
+    ...(planner ? ["Tu l'avais préparé : parles-en à l'opérateur, ton travail qui en dépend attend.", PLANNER_NO_RIGHT] : [resumeAdvice(run.id)]),
   ].join("\n");
 }
 
@@ -56,8 +56,9 @@ export class HaltedWaker {
       const told = this.db.lastHaltTold(run.id);
       // Due: never heard, a halt newer than the last hearing, or the reminder's time.
       if (told && halts.every((h) => h.id < told.id) && now - told.ts < REMIND_MS) continue;
-      const paneId = findOrchestrator(snap, run.repoPath);
-      if (!paneId) continue; // the bell, as for any stop nobody can hear
+      const to = lotRecipient(snap, this.db, run);
+      if (!to) continue;
+      const { paneId, planner } = to; // the bell, as for any stop nobody can hear
       // Ready = at rest: a pane being relaunched (unknown) or busy is asked again on a later scan.
       const status = snap.agents.find((a) => a.paneId === paneId)?.status;
       if (status !== "idle" && status !== "done") continue;
@@ -66,7 +67,7 @@ export class HaltedWaker {
         return card ? [{ card, reason: (h.payload as { reason?: string }).reason ?? "le lead n'a pas pu la mener au bout", ts: h.ts }] : [];
       });
       this.inFlight.add(run.id);
-      void this.confirm(this.herdr, paneId, haltMessage(run, held))
+      void this.confirm(this.herdr, paneId, haltMessage(run, held, planner))
         .then((ok) => ok && this.db.recordRunEvent(null, "run.halt_told", { runId: run.id }))
         .catch((err) => console.warn(`[orchestrator] halted-lot wake failed: ${(err as Error).message}`))
         .finally(() => this.inFlight.delete(run.id));

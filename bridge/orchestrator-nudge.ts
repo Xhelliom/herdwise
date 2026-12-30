@@ -3,9 +3,10 @@
 // its pane — as the run coordinator already does to a worker. No new poll: a journal tailer hung off
 // `engine.onUpdate`, cursored in memory like board-notify.ts (a restart replays nothing).
 
-import type { BoardDb, BoardEvent, Card } from "./db.ts";
+import { basename } from "node:path";
+import type { BoardDb, BoardEvent, Card, Run } from "./db.ts";
 import type { Mux } from "./mux/mux.ts";
-import { chiefRights, findOrchestrator } from "./orchestrator.ts";
+import { chiefRights, findOrchestrator, lotRecipient } from "./orchestrator.ts";
 import { promptAndConfirm } from "./cards.ts";
 import { MAX_SENTENCE, terminalLine } from "./paste.ts";
 import type { EngineSnapshot } from "./state-engine.ts";
@@ -66,6 +67,24 @@ export function lotMessage(name: string | null, cards: Card[], blocked: Set<stri
             : ["L'autonomie est coupée sur ce dépôt : le bridge te refusera un lancement. Propose le lot suivant à l'opérateur — ou l'autonomie, s'il veut que tu enchaînes. Ne valide rien toi-même."]),
     ...chiefRights(autonomy),
     ...(goal && !(auto && !auto.go) ? goalLines(goal, repoPath ?? "<repo>", !auto) : []),
+  ].join("\n");
+}
+
+/** A lot as the orchestrator that prepared it, in another repo, is told of it. */
+export const plannerLot = (run: Pick<Run, "name" | "repoPath">) => `« ${terminalLine(run.name) || "sans nom"} » du projet « ${terminalLine(basename(run.repoPath))} »`;
+/** Closes every message to it: news, never a right over that repo. */
+export const PLANNER_NO_RIGHT = "Ce projet n'est pas le tien : ne lance ni ne reprends aucun de ses lots, n'y valide aucune phase.";
+
+/** The end of a lot, for the orchestrator that prepared it. `why`: per unmerged card. Pure. */
+export function plannerLotMessage(run: Pick<Run, "name" | "repoPath">, cards: Card[], merged: (c: Card) => boolean, why: (c: Card) => string): string {
+  const ok = cards.filter(merged);
+  const ko = cards.filter((c) => !merged(c));
+  return [
+    `Le lot ${plannerLot(run)} est terminé.`,
+    ...(ok.length ? ["Mergées :", ...ok.map((c) => `- ${cardRef(c)}`)] : []),
+    ...(ko.length ? ["Non mergées :", ...ko.map((c) => `- ${cardRef(c)} : ${terminalLine(why(c), MAX_SENTENCE)}`)] : []),
+    "Tu l'avais préparé, reprends ton travail qui en dépendait.",
+    PLANNER_NO_RIGHT,
   ].join("\n");
 }
 
@@ -219,17 +238,25 @@ export class OrchestratorNudger {
       void this.messageFor(e)
         .then((msg) => {
           if (!msg) return;
-          const paneId = findOrchestrator(snap, msg.repoPath);
-          // No living orchestrator: nothing to say to, and nothing to complain about.
-          if (!paneId) this.db.armAutonomy(msg.repoPath, false); // no orchestrator to be woken: nobody holds the grant
-          else return promptAndConfirm(this.herdr, paneId, msg.text);
+          let to: { paneId: string; planner: boolean } | null;
+          if (msg.run) to = lotRecipient(snap, this.db, msg.run);
+          else {
+            const paneId = findOrchestrator(snap, msg.repoPath);
+            to = paneId ? { paneId, planner: false } : null;
+          }
+          // No orchestrator of its own to be woken: nobody holds the grant.
+          if (!to || to.planner) this.db.armAutonomy(msg.repoPath, false);
+          // No living recipient: nothing to say to, and nothing to complain about.
+          const text = to?.planner ? msg.planner : msg.text;
+          if (to && text) return promptAndConfirm(this.herdr, to.paneId, text);
         })
         .catch((err) => console.warn(`[orchestrator] nudge failed: ${(err as Error).message}`));
     }
   }
 
   // Sync up to the first await: the `told` guard and cursor stay race-free.
-  private async messageFor(e: BoardEvent): Promise<{ repoPath: string; text: string } | null> {
+  // `run`: a lot's wake, which may go to whoever prepared it (`planner` is what that one reads).
+  private async messageFor(e: BoardEvent): Promise<{ repoPath: string; text: string | null; run?: Run; planner?: string } | null> {
     const p = (e.payload ?? {}) as { runId?: string; reason?: string; merged?: boolean; wait?: boolean; phaseId?: string; moveOpenTo?: string | null };
     // A phase gesture: journaled by project-routes.ts, which refuses an agent pane — so never the orchestrator's own.
     if (e.type === "phase.closed" || e.type === "phase.sealed" || e.type === "phase.reopened") {
@@ -268,8 +295,13 @@ export class OrchestratorNudger {
         ? null
         : (v.why ?? (stop === "claimed" ? "objectif déclaré atteint — en attente de l'opérateur" : stop === "plan" ? "objectif pas atteint — l'orchestrateur planifie la suite" : this.db.autonomyOf(run.repoPath).enabled ? "aucun lot planifié" : "l'autonomie est coupée"));
       this.db.recordRunEvent(null, "run.chain", { runId: run.id, go: v.go, why, next: v.go ? v.next.id : null });
+      const lastWhy = (c: Card) => {
+        const last = this.db.listEvents(c.id, 200).filter((x) => (x.type === "run.halted" || x.type === "run.merge") && (x.payload as { runId?: string; reason?: string } | null)?.runId === run.id).sort((a, b) => b.id - a.id)[0];
+        return (last?.payload as { reason?: string } | undefined)?.reason ?? c.status;
+      };
+      const planner = plannerLotMessage(run, cards, (c) => merged.has(c.id) || (FILED.has(c.status) && !blocked.has(c.id)), lastWhy);
       // ADR 0056: a claimed objective is a full stop until the operator answers — not even the end-of-lot wake.
-      if (stop === "claimed") return null;
+      if (stop === "claimed") return { repoPath: run.repoPath, text: null, run, planner };
       // A bound pauses the objective; the pause moving from active is what makes the operator hear it once.
       const tell = !v.go && !!v.why && (stop !== "pause" || this.db.setGoalStatus(v.goal!.id, ["active"], "paused"));
       if (tell && !v.go && v.goal?.budget) this.db.holdGoal(v.goal.id);
@@ -282,7 +314,7 @@ export class OrchestratorNudger {
       // Under an objective the phases are not validated one by one: the end of a phase is not proposed.
       const endPhase = ends && phase && !goal ? { name: phase.name, open: inPhase.filter((c) => !FILED.has(c.status)) } : null;
       const text = lotMessage(run.name, cards, blocked, merged, endPhase, run.repoPath, auto, goal, this.db.autonomyOf(run.repoPath), consumedLine(this.db.runQuota(run.id)));
-      return { repoPath: run.repoPath, text: openGoalOf(this.db, run.repoPath) ? `${text}\n${GOAL_LOT_LINE}` : text };
+      return { repoPath: run.repoPath, text: openGoalOf(this.db, run.repoPath) ? `${text}\n${GOAL_LOT_LINE}` : text, run, planner };
     }
     if (e.type === "goal.created" || e.type === "goal.resumed") {
       // The operator set the objective, or took it back (a refused claim, after a pause): with no lot of
@@ -316,6 +348,8 @@ export class OrchestratorNudger {
     const card = this.db.getCard(e.cardId);
     if (!card || this.told.has(key)) return null;
     this.told.add(key);
-    return { repoPath: run.repoPath, text: cardMessage(card, p.reason ?? "le lead n'a pas pu la mener au bout", run.id) };
+    const why = p.reason ?? "le lead n'a pas pu la mener au bout";
+    const planner = [`La carte ${cardRef(card)} du lot ${plannerLot(run)} n'est pas mergée : ${terminalLine(why, MAX_SENTENCE)}`, "Tu l'avais préparé : tiens-en compte dans ton travail qui en dépend.", PLANNER_NO_RIGHT].join("\n");
+    return { repoPath: run.repoPath, text: cardMessage(card, why, run.id), run, planner };
   }
 }
