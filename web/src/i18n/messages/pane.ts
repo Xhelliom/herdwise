@@ -12,6 +12,7 @@ export const pane = defineMessages({
   "pane.artifacts": { en: "Artifacts", fr: "Artefacts" },
   "pane.attach": { en: "Attach image", fr: "Joindre une image" },
   "pane.attachFile": { en: "Attach a file", fr: "Joindre un fichier" },
+  "pane.file": { en: "File", fr: "Fichier" },
   "pane.fileAdded": { en: "File added", fr: "Fichier ajouté" },
   "file.token": { en: "[File #{n}]", fr: "[Fichier #{n}]" },
   "file.remove": { en: "Remove {name}", fr: "Retirer {name}" },

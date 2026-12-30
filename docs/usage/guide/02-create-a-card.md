@@ -6,7 +6,7 @@ A card is a task that outlives the pane working on it.
 
 1. **Cards** tab → **New card**.
 2. Pick the **Repo** (long press to hide one).
-3. Write — or **Dictate** ([10](./10-dictation-read-aloud.md)) — in “What needs doing (dictate away)”. **Attach a file** if useful: photo, PDF, text, archive… (25 MB max). It is kept until the card is done.
+3. Write — or **Dictate** ([10](./10-dictation-read-aloud.md)) — in “What needs doing (dictate away)”. Attach if useful: **Image** opens your photos, **File** takes anything — PDF, text, archive… (25 MB max). It is kept until the card is done.
 4. Optional: **Tag**, **Agent** (harness), **Base ref**, the “Non-code work” box (delivers a document, no gate or CI).
 5. **Add to backlog**.
 

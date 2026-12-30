@@ -136,7 +136,7 @@ describe("Composer — floating pill", () => {
     const user = userEvent.setup();
     renderComposer({ onSwitchPane: vi.fn() });
     await user.click(screen.getByRole("button", { name: "More reply tools" }));
-    for (const name of ["Attach a file", "Keys", "Quick", "Agent", "Switch pane", "Copy terminal buffer", "Increase font size", "Decrease font size"]) {
+    for (const name of ["Image", "File", "Keys", "Quick", "Agent", "Switch pane", "Copy terminal buffer", "Increase font size", "Decrease font size"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: /^Raw terminal/ })).toBeInTheDocument();
@@ -863,10 +863,17 @@ describe("Composer — reload-guard hold (no-SW self-update safety gate)", () =>
 });
 
 describe("Composer — quick keys / image attach", () => {
-  it("offers Attach a file in the « + » sheet", async () => {
+  it("offers Image then File in the « + » sheet, each opening its own picker", async () => {
     const user = userEvent.setup();
     renderComposer();
-    await fromPlus(user, "Attach a file"); // clickable without throwing (opens the hidden file input)
+    const accepts: string[] = [];
+    const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+      if (this.type === "file") accepts.push(this.accept);
+    });
+    await fromPlus(user, "Image");
+    await fromPlus(user, "File");
+    expect(accepts).toEqual(["image/*", ""]);
+    click.mockRestore();
   });
 
   it("does not render digit shortcut buttons in the composer (they live on the Keys dock's 123 tab)", () => {
