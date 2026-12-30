@@ -166,6 +166,8 @@ export default defineConfig({
           // only — an installer picking it would crop the mark. Sources: docs/media/README.md.)
           { src: "/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
           { src: "/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+          // One tint, for launchers that theme icons to the wallpaper.
+          { src: "/icon-monochrome-512x512.png", sizes: "512x512", type: "image/png", purpose: "monochrome" },
         ],
       },
       injectManifest: {
@@ -174,6 +176,8 @@ export default defineConfig({
         // injectManifest hands routing to the custom SW rather than generating it here.
         // Not the manifest: the bridge names it per machine (bridge/machine-name.ts), so a precached copy would pin the old name.
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        // The other dogs' icons: only the one picked for this machine is ever read (bridge/machine-name.ts).
+        globIgnores: ["icons/**"],
       },
       // vite-plugin-pwa precaches the manifest by itself, whatever globPatterns say: take it out.
       integration: {

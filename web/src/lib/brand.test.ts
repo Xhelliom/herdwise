@@ -42,6 +42,20 @@ describe("Herdwise identity", () => {
     }
   });
 
+  it.each(["corgi", "beauceron", "bobtail", "bouvier"])("the %s has its own icons, at the sizes the kelpie's have", (dog) => {
+    const dir = `web/public/icons/${dog}`;
+    for (const [f, size] of [["favicon-96x96", 96], ["apple-touch-icon", 180], ["web-app-manifest-192x192", 192], ["web-app-manifest-512x512", 512]] as const) {
+      expect(pngSize(`${dir}/${f}.png`)).toBe(`${size}x${size}`);
+      if (size > 96) expect(readFileSync(resolve(root, `${dir}/${f}.png`))[25]).toBe(2);
+    }
+  });
+
+  it.each(["", "icons/corgi/", "icons/beauceron/", "icons/bobtail/", "icons/bouvier/"])("%s monochrome icon is a cut-out: grey + alpha", (dir) => {
+    const rel = `web/public/${dir}icon-monochrome-512x512.png`;
+    expect(pngSize(rel)).toBe("512x512");
+    expect(readFileSync(resolve(root, rel))[25]).toBe(4);
+  });
+
   it.each([
     "web/public/favicon.svg",
     "docs/media/herdwise-wordmark.svg",

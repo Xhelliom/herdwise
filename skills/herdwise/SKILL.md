@@ -472,10 +472,11 @@ and why, a blocker, a question only someone else can answer, a hand-off. **When 
 answer; never to inform. **Don't chatter**: no step-by-step progress, no “done” (finishing says
 it), nothing the journal or the bilan already records. One comment per fact; read the thread first.
 
-## This machine's short name
+## This machine's short name and icon
 
-`GET /api/machine-name` → `{"shortName":"Atelier"}` (`""` when none): the display name shown in the header and on the installed
-app. It is not the pairing name. Writing it (`POST /api/machine-name`) is the operator's, in Settings → Peers — 403 with
+`GET /api/machine-name` → `{"shortName":"Atelier","icon":"corgi"}`: the display name (`""` when none) shown in the header and on
+the installed app, and the dog of that app's icon — `kelpie` (default), `corgi`, `beauceron`, `bobtail` or `bouvier`, nothing else.
+It is not the pairing name. Writing either (`POST /api/machine-name`) is the operator's, in Settings → Peers — 403 with
 `x-herdwise-pane`.
 
 ## Notify the user's phone

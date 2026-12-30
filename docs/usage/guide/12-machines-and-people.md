@@ -16,12 +16,13 @@
 - A card running on a peer does not change environment: **End the session on {peer}** first.
 
 ## Name your machines
-1. **Settings → Peers → Short name of this machine** (12 characters at most, empty to erase) → **Save**.
-2. Do it on each machine: every name is its own.
+1. **Settings → Peers → Short name of this machine** (12 characters at most, empty to erase).
+2. **Icon of the installed app**: pick one of the five dogs → **Save**.
+3. Do it on each machine: every name and every dog is its own.
 
-**What you should see**: once a machine is linked, either way, the name in the header, phone included; the installed app is called “Herdwise <name>”. Pairing names do not change.
+**What you should see**: once a machine is linked, either way, the name in the header, phone included; the installed app is called “Herdwise <name>” and wears the dog you picked, as does the browser tab. Inside the app the mascot stays the kelpie. Pairing names do not change.
 
-**Trap**: an app already installed may ask you to confirm the new name, or need to be reinstalled.
+**Trap**: an app already installed may ask you to confirm the new name or icon, or need to be reinstalled.
 
 ## Join a shared project
 1. **Add a project → Join a project**: paste the invitation, or the repository's address.
