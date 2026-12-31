@@ -176,6 +176,22 @@ describe("ProjectRoute", () => {
     expect(within(next).queryByRole("listitem", { name: "P2" })).toBeNull();
   });
 
+  it("says a begun phase is « Started » and how far, ahead of the ready ones and those to split", async () => {
+    setPreference("fr");
+    const done = Array.from({ length: 13 }, (_, i) => card({ id: `d${i}`, status: "done", phaseId: "P3" }));
+    mount(
+      [card({ id: "now", phaseId: "P0", status: "working" }), card({ id: "r", phaseId: "P2" }), ...done, card({ id: "t1", phaseId: "P3" }), card({ id: "t2", phaseId: "P3" })],
+      { phases: [phase("P0", 0), phase("P1", 1), phase("P2", 2), phase("P3", 3)] },
+    );
+    const next = await screen.findByRole("region", { name: "Phases suivantes" });
+    const rows = within(next).getAllByRole("listitem");
+    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["P3", "P2", "P1"]);
+    expect(rows[0]).toHaveTextContent(/Commencée.*P3.*13 sur 15 faites/);
+    expect(rows[0].querySelector("i")).not.toBeNull();
+    expect(rows[1]).toHaveTextContent(/Prête.*P2/);
+    expect(rows[2]).toHaveTextContent(/À découper.*P1/);
+  });
+
   it("shows a running lot with no phase beside the phase at work: its own cards and figures, no phase gesture", async () => {
     mount(
       [

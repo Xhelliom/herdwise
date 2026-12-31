@@ -925,6 +925,11 @@ export const project = defineMessages({
   "project.next.summary": { en: "Roadmap summary and exports", fr: "Résumé et exports de la roadmap" },
   "project.next.summaryHide": { en: "Hide the roadmap summary", fr: "Masquer le résumé de la roadmap" },
   "project.next.tag.ready": { en: "Ready", fr: "Prête" },
+  "project.next.tag.started": { en: "Started", fr: "Commencée" },
+  "project.next.done": {
+    en: { one: "{done} of {count} done", other: "{done} of {count} done" },
+    fr: { one: "{done} sur {count} faite", other: "{done} sur {count} faites" },
+  },
   "project.next.tag.cut": { en: "To split", fr: "À découper" },
   "project.next.tag.validate": { en: "To validate", fr: "À valider" },
   "project.next.lots": { en: { one: "{count} lot", other: "{count} lots" }, fr: { one: "{count} lot", other: "{count} lots" } },

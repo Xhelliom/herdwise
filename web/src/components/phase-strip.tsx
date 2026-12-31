@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 
 import { useT } from "@/i18n";
-import { toValidate, type ProjectPhase } from "@/lib/project";
+import { hasStarted, toValidate, type ProjectPhase } from "@/lib/project";
 import { cn } from "@/lib/utils";
 
 // The phases at a glance, above the blocks: validated (one count when there are many), the one in
@@ -52,10 +52,22 @@ export function PhaseStrip({
           onClick={() => onPhase(p, false)}
           className={cn(
             CHIP,
-            toValidate(p) ? "border-status-review/50 bg-status-review/15 text-status-review" : "border-dashed text-muted-foreground",
+            toValidate(p)
+              ? "border-status-review/50 bg-status-review/15 text-status-review"
+              : hasStarted(p)
+                ? "border-status-working/50 text-status-working"
+                : "border-dashed text-muted-foreground",
           )}
         >
           {p.title || t("project.noPhase")}
+          {!toValidate(p) && hasStarted(p) && (
+            <>
+              <span className="sr-only">{t("project.next.tag.started")}</span>
+              <span className="tabular-nums">
+                {p.done}/{p.steps.length}
+              </span>
+            </>
+          )}
         </button>
       ))}
     </nav>

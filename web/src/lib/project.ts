@@ -191,6 +191,9 @@ const unfinished = (p: ProjectPhase) => p.steps.some((s) => s.status !== "done")
 /** Work is going on in it: one of its lots is launched, or one of its cards is in flight. */
 export const busy = (p: ProjectPhase, live: ReadonlySet<string>) => p.lots.some((l) => live.has(l.lot.id)) || p.steps.some((s) => stepGroup(s) === "flight");
 
+/** Something of it has begun: a step past « to start », or a lot already launched. */
+export const hasStarted = (p: ProjectPhase) => p.steps.some((s) => stepGroup(s) !== "todo") || p.lots.some((l) => l.lot.launchedAt != null);
+
 const started = (c: CardView) => stepGroup(c) === "flight" || stepGroup(c) === "waiting";
 /** The "no phase" section holds the project's whole phaseless history: this keeps its unfinished lots and
  *  its started cards (in flight or waiting on the operator), null when nothing of it is going on. */
