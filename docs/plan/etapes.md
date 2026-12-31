@@ -974,9 +974,9 @@ Un agent par phase garde son contexte sur elle, sous l’orchestrateur ; l’op�
 
 On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et Herdwise clone, ajoute le projet et branche le partage. Par git d'abord.
 
-### Lot — Rejoindre un projet (planned, one at a time)
+### Lot — Rejoindre un projet (launched, one at a time)
 
-- **Écran « Rejoindre un projet » : coller, vérifier, accepter** — backlog
+- **Écran « Rejoindre un projet » : coller, vérifier, accepter** — done
   - after: Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage
 
   Le parcours de l'invité, dans l'app, au-dessus des routes de la carte précédente.
@@ -996,12 +996,12 @@ On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et 
   
   Téléphone d'abord, clavier et lecteur d'écran, feuilles et composants existants, textes en/fr, démo si elle montre l'ajout d'un projet, guide d'usage (`docs/usage/guide/12-machines-and-people.md`). Captures des trois écrans publiées sur la carte, avec des données inventées. Fragment.
 
-  - [ ] On va de l'adresse collée au projet ouvert sans commande git ni réglage
-  - [ ] Rien n'est cloné ni partagé avant « Accepter »
-  - [ ] Accès au code refusé, board absent, dossier déjà pris et échec réseau ont chacun leur message et leur suite
-  - [ ] Quitter puis revenir montre l'avancement réel
-  - [ ] Captures publiées ; textes en/fr ; guide à jour ; tests web verts
-- **Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage** — backlog
+  - [x] On va de l'adresse collée au projet ouvert sans commande git ni réglage
+  - [x] Rien n'est cloné ni partagé avant « Accepter »
+  - [x] Accès au code refusé, board absent, dossier déjà pris et échec réseau ont chacun leur message et leur suite
+  - [x] Quitter puis revenir montre l'avancement réel
+  - [x] Captures publiées ; textes en/fr ; guide à jour ; tests web verts
+- **Rejoindre un projet : vérifier une adresse, cloner, ajouter, brancher le partage** — done
 
   Aujourd'hui, rejoindre un projet partagé se fait à la main : cloner, ajouter le dossier, ouvrir les réglages, activer le partage. Cette carte fait la partie bridge d'un parcours unique, en mode git.
   
@@ -1026,10 +1026,271 @@ On invite quelqu'un en un geste : il colle l'invitation, vérifie un écran, et 
   Le partage n'est activé que par le geste final, jamais parce qu'une branche de board existe (ADR 0048 § 1). Un accès refusé ou un dépôt introuvable donne une phrase claire, distincte de « hors ligne ».
   
   Écrire l'ADR de la partie git (parcours unique, invitation sans secret, code et board montrés séparément), SECURITY.md et SKILL.md (route de l'opérateur). Fragment minor. Hors périmètre : l'écran, inviter ou retirer un membre, le relais.
+  
+  Depuis l'ADR 0092, changer de dépôt de partage exige un choix (« à partir de maintenant » ou « tout l'historique »). Si un clone déjà présent était partagé ailleurs, l'aperçu le dit et le rejoindre demande ce choix ; ne jamais choisir à la place de la personne.
 
-  - [ ] Une adresse valide donne un aperçu complet sans rien écrire sur le disque
-  - [ ] Rejoindre clone, ajoute le projet et branche le board, avec un board dans le même dépôt puis dans un dépôt à part, vérifié sur de vrais dépôts git locaux par les tests
-  - [ ] Un clone déjà présent est réutilisé, jamais recloné ni modifié
-  - [ ] Un échec à chaque étape est dit clairement, ne laisse pas de reste et se reprend
-  - [ ] Chaque règle de sécurité listée a son test ; un pane reçoit 403
-  - [ ] ADR, SECURITY.md, SKILL.md et fragment ; bun run check et tests verts
+  - [x] Une adresse valide donne un aperçu complet sans rien écrire sur le disque
+  - [x] Rejoindre clone, ajoute le projet et branche le board, avec un board dans le même dépôt puis dans un dépôt à part, vérifié sur de vrais dépôts git locaux par les tests
+  - [x] Un clone déjà présent est réutilisé, jamais recloné ni modifié
+  - [x] Un échec à chaque étape est dit clairement, ne laisse pas de reste et se reprend
+  - [x] Chaque règle de sécurité listée a son test ; un pane reçoit 403
+  - [x] ADR, SECURITY.md, SKILL.md et fragment ; bun run check et tests verts
+
+### Lot — Membres et invitation GitHub (launched, 2 at a time)
+
+- **Créer un dépôt privé à part pour le board** — done
+  - after: Écran « Membres » : voir, inviter, retirer
+
+  Étude à lire d'abord : `GET /api/cards/685a1763-97cd-4fc7-bade-d5723e7f1b87/deliverables/etude-inviter-sur-un-projet.md` (sections 2 et 6). Les choix y sont validés.
+  
+  Quand le code est public (ou que sa visibilité est inconnue), partager le board doit proposer d'abord un dépôt privé à part, créé par `gh` après confirmation. Partager dans le dépôt public reste possible avec la case actuelle ; coller l'adresse d'un dépôt existant aussi.
+  
+  - Avant de créer : montrer le compte ou l'organisation, le nom proposé et « privé ». Un nom déjà pris est signalé, jamais réutilisé d'office.
+  - Après la création : relire la visibilité ; si elle n'est pas privée, s'arrêter sans rien pousser et le dire.
+  - Puis ajouter le remote et brancher le partage par le chemin existant (`/api/repos/share`, ADR 0092), sans doubler ses règles.
+  - Une étape ratée laisse un état clair et reprenable ; Herdwise ne supprime jamais un dépôt.
+  
+  Création réservée à l'opérateur : 403 à tout pane.
+  
+  Fichiers : nouveau `bridge/board-repo.ts`, `bridge/git.ts`, `bridge/board-routes.ts`, `web/src/routes/repo-settings.tsx`, `web/src/lib/board.ts`, `skills/herdwise/SKILL.md`, `SECURITY.md`, guide.
+  
+  **Interdit pendant le travail** : inviter ou retirer une vraie personne, créer un vrai dépôt, changer un réglage GitHub. `gh` est simulé dans les tests ; dire dans le bilan ce qui n'a pas été essayé en vrai.
+
+  - [x] Code public : le dépôt privé à part est le premier choix proposé
+  - [x] La création est refusée à un agent et demande une confirmation qui montre compte, nom et visibilité
+  - [x] Dépôt créé mais non privé : rien n'est poussé
+  - [x] Un échec après la création se reprend sans créer un second dépôt
+- **Écran « Membres » : voir, inviter, retirer** — done
+  - after: Membres d'un projet : voir, inviter et retirer par GitHub (côté serveur)
+
+  Étude à lire d'abord : `GET /api/cards/685a1763-97cd-4fc7-bade-d5723e7f1b87/deliverables/etude-inviter-sur-un-projet.md` (sections 2 et 6). Les choix y sont validés.
+  
+  L'écran des routes livrées par la carte précédente, dans Projet → Réglages.
+  
+  1. **Membres** : une ligne par personne (nom, droit, accès au code et au board), les invitations en attente avec **Annuler**, et **Inviter** en haut.
+  2. **Inviter** : identifiant GitHub, puis ce qui va se passer en clair : « Inviter sur le dépôt du code », « Inviter sur le dépôt du board » s'il est à part. Prévenir que les membres du code voient ce que les agents publient.
+  3. **Envoie-lui ceci** : le message prêt, avec **Copier** et **Partager**. Herdwise n'envoie pas de courriel, le dire.
+  4. **Retirer** : la liste de ce qui sera coupé et de ce qui reste à faire, avec un lien vers Réglages → Pairs, puis confirmation.
+  
+  Chaque état a son écran : chargement, personne d'autre, projet non partagé, `gh` non connecté, hébergeur autre que GitHub (lien vers la page du projet), droit insuffisant, succès partiel. Toute action est un bouton visible. Réutiliser les composants et l'écran « Rejoindre un projet » (`web/src/components/join-project.tsx`). Textes en français et en anglais, page du guide `docs/usage/guide/` en anglais.
+  
+  Fichiers : nouveau `web/src/components/project-members.tsx`, `web/src/routes/repo-settings.tsx`, `web/src/lib/board.ts`.
+  
+  **Interdit pendant le travail** : inviter ou retirer une vraie personne, créer un vrai dépôt, changer un réglage GitHub. `gh` est simulé dans les tests ; dire dans le bilan ce qui n'a pas été essayé en vrai.
+
+  - [x] Les quatre écrans marchent à 390 px de large, captures publiées sur la carte
+  - [x] Chaque cas d'erreur listé a son message et une sortie
+  - [x] Rien n'est envoyé avant la confirmation, et le retrait liste ce qui reste ouvert
+  - [x] Des tests couvrent l'invitation, le succès partiel et le retrait
+- **Membres d'un projet : voir, inviter et retirer par GitHub (côté serveur)** — done
+  - after: Board hors du dépôt du code : rien n'y fuit
+
+  Étude à lire d'abord : `GET /api/cards/685a1763-97cd-4fc7-bade-d5723e7f1b87/deliverables/etude-inviter-sur-un-projet.md` (sections 2 et 6). Les choix y sont validés.
+  
+  Routes pour gérer les personnes d'un projet partagé sur GitHub, avec `gh` lancé seulement depuis `bridge/git.ts` (ADR 0072).
+  
+  - Lire : membres, droit, invitations en attente, sur le dépôt du code et sur celui du board s'il est à part ; rapprocher des identités du board quand c'est sûr, sinon ne pas deviner.
+  - Inviter par **identifiant GitHub**, sur le code, le board, ou les deux ; annuler une invitation ; retirer. Un succès partiel (un dépôt sur deux) est rendu tel quel.
+  - Préparer le message à envoyer : l'invitation que « Rejoindre un projet » sait lire (`bridge/project-join.ts`, `parseInvitation`).
+  - Avant un retrait, rendre ce qui sera coupé et ce qui reste : machine encore appairée, cartes assignées ou tenues, copies privées supprimées par GitHub, ce qui est déjà téléchargé.
+  - « Lit seulement » : proposé seulement pour un dépôt d'organisation.
+  - Autre hébergeur que GitHub, ou droit insuffisant : une réponse claire, sans erreur brute.
+  - Accès retiré : le partage dit « Tu n'as plus accès, ou le dépôt a disparu » au lieu de « Hors ligne » (`journalFailure`).
+  
+  **Écritures réservées à l'opérateur** : 403 à tout pane. Identifiant et dépôt validés ; le dépôt vient du projet, jamais du corps de la requête. Jamais retirer le propriétaire ni soi-même.
+  
+  Fichiers : nouveau `bridge/members.ts`, `bridge/git.ts`, une accroche dans `bridge/board-routes.ts`, `skills/herdwise/SKILL.md`, `SECURITY.md`, un ADR.
+  
+  **Interdit pendant le travail** : inviter ou retirer une vraie personne, créer un vrai dépôt, changer un réglage GitHub. `gh` est simulé dans les tests ; dire dans le bilan ce qui n'a pas été essayé en vrai.
+
+  - [x] Inviter, annuler et retirer sont refusés à un agent (403)
+  - [x] Un identifiant invalide, un dépôt autre que ceux du projet, le propriétaire et soi-même sont refusés
+  - [x] Une invitation acceptée sur un dépôt et refusée sur l'autre est rendue comme partielle
+  - [x] Le message préparé est relu par « Rejoindre un projet » dans un test
+  - [x] Un accès retiré est distingué d'une panne réseau, en ssh comme en https
+- **Board hors du dépôt du code : rien n'y fuit** — done
+
+  Étude à lire d'abord : `GET /api/cards/685a1763-97cd-4fc7-bade-d5723e7f1b87/deliverables/etude-inviter-sur-un-projet.md` (sections 2 et 6). Les choix y sont validés.
+  
+  Quand le board est partagé sur un autre dépôt que celui du code, Herdwise écrit encore dans le dépôt du code : la PR « docs(plan) » (roadmap, décisions, bilans) et la description des PR (demande entière et critères).
+  
+  **À faire**, dans ce cas seulement :
+  - PR de plan coupée par défaut. Un choix déjà fait par l'opérateur est gardé. La remettre demande une confirmation si le dépôt du code est public, ou si sa visibilité est inconnue. L'écran dit pourquoi elle est coupée et que le plan se télécharge depuis l'app.
+  - Description de PR réduite à « Carte Herdwise » et son numéro court. Chercher tous les endroits qui écrivent un corps de PR : carte, lot, mise en prod (titres seuls, sans nom de phase).
+  - À la création d'une carte, un rappel court : « Ce titre sera visible dans le dépôt ».
+  - Consigne de départ de l'agent : ne rien citer d'une discussion dans un commit ou une PR.
+  
+  Board non partagé, ou partagé dans le dépôt du code : rien ne change. Comparer les adresses des dépôts, pas seulement le nom du remote. En cas de doute, choisir le côté qui ne publie pas.
+  
+  Fichiers : `bridge/plan-export.ts`, `bridge/integrate.ts`, `bridge/promote.ts`, `bridge/db.ts` (`planExportOf`), `bridge/board-routes.ts`, `web/src/routes/repo-settings.tsx`. Un ADR, `SECURITY.md` et `skills/herdwise/SKILL.md` à jour.
+  
+  **Interdit pendant le travail** : inviter ou retirer une vraie personne, créer un vrai dépôt, changer un réglage GitHub. `gh` est simulé dans les tests ; dire dans le bilan ce qui n'a pas été essayé en vrai.
+
+  - [x] Board sur un autre dépôt et aucun choix fait : une fin de lot n'ouvre aucune PR de plan
+  - [x] Un choix explicite de l'opérateur est conservé, et la remise en route sur un dépôt public demande confirmation
+  - [x] Aucune description de PR ne contient la demande ni les critères quand le board est à part, y compris pour la PR d'un lot
+  - [x] Board non partagé ou partagé dans le dépôt du code : comportement inchangé, couvert par un test
+- **Consignes d’agent : citer comme un texte reçu ce qui vient d’un autre membre** — done
+
+  Suite de « Avis de mention : seulement des noms sûrs ». Deux textes longs peuvent venir d’un autre membre du board et sont repris tels quels dans la consigne d’un agent : les notes de relecture de la carte précédente, et la consigne gardée pour un renvoi après un démarrage raté. Les présenter comme une citation attribuée et bornée en longueur, ou pour le renvoi, reconstruire la consigne sur cette machine au lieu de relire la valeur reçue. Chercher d’abord les appelants et réutiliser ce qui cite déjà une relecture GitHub.
+  
+  Fichiers : `bridge/pipeline.ts` (`stepPrompt`), `bridge/start-prompt.ts` (consigne gardée pour un renvoi), `bridge/pr-review.ts` (`reviewPrompt`, la citation à réutiliser).
+
+  - [x] Les notes de relecture d’une carte précédente apparaissent citées, attribuées et bornées dans la consigne suivante
+  - [x] Un renvoi après démarrage raté n’utilise jamais une consigne venue d’une autre machine
+  - [x] Des tests couvrent les deux cas
+
+## Phase 77 — Mieux prendre en charge OpenCode
+
+Un agent OpenCode se lit et se pilote dans Herdwise aussi bien qu'un agent Claude, dès son lancement.
+
+### Lot — OpenCode : lisible dès l'ouverture (launched, 3 at a time)
+
+- **OpenCode : lancer les agents dans l'interface « mini » ?** — done
+
+  Question : les agents OpenCode lancés PAR Herdwise doivent-ils utiliser `opencode mini` ? Vu le 29/12 en 2.6.7 : pas de fenêtre centrée ni d'onglets, l'état (au travail, au repos) est bien suivi sous herdr-core, et `--model` y est accepté (l'interface complète le refuse, d'où l'`opencode.json` écrit par `bridge/model-file.ts`).
+  
+  À vérifier, dans un OpenCode isolé (`XDG_*` temporaires et port à part) : une demande d'autorisation et une question sont-elles vues comme « attend quelqu'un », et répond-on depuis Herdwise ? Reprise d'une conversation, consigne longue au lancement, commandes `/`, versions qui n'ont pas `mini`. Dire aussi comment Herdwise pourrait prévenir quand deux OpenCode de versions différentes sont installés : ils se disputent le même service d'arrière-plan, et l'un coupe l'autre.
+  
+  Livrable : une recommandation courte (oui, non, ou au choix dans les réglages), ce que ça simplifie, ce qu'on perd. Pas de code.
+
+  - [x] Chaque point est essayé en vrai ou marqué non vérifié
+  - [x] Une recommandation nette, avec le découpage si c'est oui
+- **OpenCode : un écran centré se voit dès l'ouverture** — done
+
+  Constat du 29/12 : l'accueil d'OpenCode est centré dans un terminal de 200 colonnes sur 120 lignes. La vue terminal s'ouvre en bas de l'écran, sur du vide ; il faut remonter, et défiler sur le côté sur un téléphone. En mode lecture, une session toute neuve dit seulement qu'aucun fichier de transcription n'existe.
+  
+  À faire :
+  - Vue terminal (`web/src/components/agent-chat.tsx`, `web/src/components/ansi-output.tsx`) : pour un écran plein cadre dont le contenu est entouré de vide, retirer à l'affichage les lignes vides du haut et du bas et la marge gauche commune, pour que le contenu utile soit visible à l'ouverture. Règle sur la forme de l'écran, pas sur les mots d'OpenCode. Ne rien changer pour Claude ni pour un shell ; ne jamais masquer un caractère visible. La saisie et l'envoi ne changent pas.
+  - Mode lecture (`web/src/components/reading-view.tsx`, textes dans `web/src/i18n/messages/pane.ts`) : pour un OpenCode vivant sans message, un état vide clair (« Nouvelle conversation, écris ton premier message ») avec la zone de saisie, au lieu de la phrase sur le fichier. Un agent dont l'historique est vraiment introuvable garde le message actuel.
+  
+  Pour essayer un vrai OpenCode, l'isoler : `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` dans un dossier temporaire, puis `opencode service set port <port libre>` dans ce même environnement. Ne jamais toucher au service partagé de la machine.
+
+  - [x] À l'ouverture d'un OpenCode neuf, sa zone de saisie est visible sans défiler, sur téléphone et sur ordinateur
+  - [x] Un OpenCode neuf en mode lecture invite à écrire le premier message
+  - [x] L'affichage de Claude et d'un shell est inchangé, tests à l'appui
+  - [x] Captures avant et après, publiées sur la carte
+- **OpenCode : le mode lecture montre de nouveau les réponses** — done
+
+  Bug mesuré le 29/12 sur OpenCode 2.6.7. Le mode lecture n'affiche que les questions : toutes les réponses manquent.
+  
+  Cause : `session_message.data.content` est maintenant `[]` pour un message `assistant`. Ses blocs sont dans une table `session_part` (`message_id`, `session_id`, `ordinal`, `type`, `call_id`, `time_created`, `time_updated`, `data`), à lire dans l'ordre de `ordinal`. `data` a la même forme qu'avant : `{type:"reasoning",text}`, `{type:"text",text}`, `{type:"tool",id,name,state:{status,input,content:[{type:"text",text}]}}`.
+  
+  Une même base MÉLANGE les deux : les messages écrits avant la mise à jour gardent leur contenu dans `data.content`, les nouveaux non. Une même conversation peut donc contenir les deux formes. Une base restée en 2.0.12 n'a pas la table.
+  
+  À corriger une seule fois dans `messageRows` (`bridge/opencode-store.ts`), pour que l'historique (`bridge/opencode-transcript.ts`), la jauge (`bridge/opencode-usage.ts`) et le choix de conversation d'après l'écran en profitent. Un raisonnement n'est plus vide sur certains fournisseurs : vérifier qu'il s'affiche comme celui de Claude. Des lignes `type:"idle"` existent aussi : elles restent ignorées. Les images d'un outil peuvent être rangées ailleurs (`blob`, `blob_ref`) : regarder, et le dire si ce n'est pas traité.
+  
+  ATTENTION : n'utilise jamais la vraie base ni le vrai service de la machine pour essayer. Deux versions d'OpenCode s'arrêtent l'une l'autre et couperaient une conversation en cours. Lance-le avec `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME` et `XDG_CACHE_HOME` dans un dossier temporaire, puis `opencode service set port <port libre>` dans ce même environnement. Mettre à jour les commentaires de forme (`opencode-store.ts`, `opencode-transcript.ts`, `adapters/agents.toml`).
+
+  - [x] Une conversation 2.6.7 montre questions, réponses, outils et leurs résultats, dans l'ordre
+  - [x] Une conversation qui mélange messages anciens et nouveaux est complète
+  - [x] Une base 2.0.12 sans la table et une base 1.x se lisent comme avant
+  - [x] La jauge de contexte reste juste
+  - [x] Des tests couvrent les trois formes de base
+
+### Lot — OpenCode : suites et tests propres (launched, 3 at a time)
+
+- **Ne jamais accepter une autorisation avec un texte forcé** — done
+  - after: OpenCode : une conversation rouverte s'affiche, pas « Nouvelle conversation »
+
+  Constat 4 de `docs/revues/opencode-mini.md`. `POST /api/pane/:id/reply` avec `force: true` (`bridge/server.ts`, `sendReplySteps`, `sendPaneLine`) envoie le texte puis Entrée, même si l'agent attend une autorisation. OpenCode ignore le texte et l'Entrée valide « Allow once » : envoyer « non » a autorisé la commande.
+  
+  Refuser `force` quand l'agent attend une AUTORISATION, avec une phrase qui dit quoi faire (répondre avec les touches ou les boutons). Une question reste ouverte à la réponse libre (`web/src/lib/free-text-action.ts`). Le motif d'un refus, tapé après Échap, doit encore passer. Regarder comment herdr-core distingue autorisation et question (`bridge/mux/hc.ts`), et ne pas casser les réponses de Claude. Pour essayer un vrai OpenCode : `HOME` et `XDG_*` dans un dossier temporaire et `opencode service set port <port libre>` dans ce même environnement ; jamais le service de la machine.
+
+  - [x] Un texte forcé vers un agent qui attend une autorisation est refusé et rien n'est tapé
+  - [x] La réponse libre à une question marche toujours, pour Claude et OpenCode
+  - [x] Donner un motif après avoir refusé marche toujours
+  - [x] Des tests couvrent ces trois cas
+- **OpenCode : une conversation rouverte s'affiche, pas « Nouvelle conversation »** — done
+
+  Limite connue de la carte « un écran centré se voit dès l'ouverture » : une conversation reprise (`opencode --session <id>`, `--continue`, ou choisie dans la liste d'OpenCode) a été créée avant le démarrage du processus. `resolveOpenCodeSession` (`bridge/opencode-store.ts`) l'écarte, et le mode lecture annonce « Nouvelle conversation, écris ton premier message » alors que la conversation est pleine.
+  
+  Preuves à utiliser, de la plus sûre à la moins sûre : l'identifiant passé dans les arguments du processus (`-s`, `--session`, lu par `foreground.argv` sous herdr-core, `bridge/mux/hc.ts`) ; à défaut le titre que l'agent annonce (`status.title`), s'il désigne UNE seule conversation du dossier ; à défaut l'écran, comme aujourd'hui. Attention : `-s` dit la conversation d'ouverture, l'utilisateur peut en changer ensuite ; si le titre annoncé en désigne une autre, c'est le titre qui compte. Dans le doute, dire que la conversation n'a pas été reconnue, jamais « Nouvelle conversation » ni une autre conversation. Historique et jauge passent par la même règle. Pour essayer un vrai OpenCode : `HOME` et `XDG_*` dans un dossier temporaire et `opencode service set port <port libre>` dans ce même environnement ; jamais le service de la machine.
+
+  - [x] `opencode --session <id>` montre toute la conversation en mode lecture
+  - [x] Changer de conversation dans OpenCode change celle qui est affichée
+  - [x] Un OpenCode vraiment neuf garde son invitation
+  - [x] Deux conversations de même titre : pas de choix au hasard
+  - [x] Des tests couvrent chaque cas
+- **Les tests ne laissent plus de dossiers dans le dossier temporaire** — done
+
+  Constat du 29/12 : `bun run test` laisse ses dossiers `mkdtemp` derrière lui. Sur une machine où plusieurs agents lancent les tests, des milliers de dossiers se sont accumulés dans `/tmp`, dont environ 26 Mo à chaque passage pour `bridge/docs-image.test.ts`. Le disque temporaire (16 Go, en mémoire) est arrivé à saturation, et les commandes des agents ont échoué.
+  
+  Corriger à un seul endroit : dans `bridge/test-preload.ts`, chargé avant chaque `bun test`, créer UN dossier par exécution, en faire le dossier temporaire du processus (`TMPDIR`, et `TEMP`/`TMP` sous Windows) avant tout import qui le lit, puis le supprimer à la fin, échec compris. Regarder si les tests de `web/` et de `scripts/` ont le même défaut. Attention aux tests qui comparent un chemin à `tmpdir()`, à la longueur des chemins de sockets et aux verrous de fichiers sous Windows. Ne jamais supprimer un dossier que cette exécution n'a pas créé.
+
+  - [x] Après `bun run test`, le nombre de dossiers laissés dans le dossier temporaire n'augmente pas (mesure avant et après dans le bilan)
+  - [x] Même chose quand un test échoue
+  - [x] Toute la suite passe, CI Windows comprise
+
+### Lot — OpenCode en version mini (launched, 2 at a time)
+
+- **Répondre à OpenCode avec des boutons** — done
+
+  Étude à lire d'abord : `docs/revues/opencode-mini.md`. L'opérateur a décidé : `mini` par défaut sous herdr-core, sans réglage.
+  
+  Constat 5 de l'étude. Aujourd'hui seul Claude a ses boutons de réponse (`web/src/lib/harness/`) ; pour OpenCode il faut les touches du terminal. Sur l'écran de `mini` :
+  
+  - **Autorisation** : « Autoriser une fois », « Toujours autoriser », « Refuser » avec un motif facultatif. La commande demandée est montrée au-dessus.
+  - **Question** : la liste des choix, et la réponse libre. Un texte libre doit d'abord choisir « Type your own answer », sinon l'Entrée prend l'option en surbrillance.
+  - Écran non reconnu ou changé entre-temps : aucun bouton, les touches restent. Relire l'écran juste avant d'envoyer, comme pour Claude. Ne jamais accorder par défaut.
+  
+  Reprendre le modèle, les composants et les tests de Claude ; captures d'écran réelles de `mini` 2.6.7 comme données de test. Questions multiples et plusieurs questions d'un coup : les essayer, sinon laisser les touches.
+  
+  Fichiers : `web/src/lib/harness/` (nouveau fichier OpenCode), `web/src/lib/free-text-action.ts`.
+  
+  **Essais avec un vrai OpenCode** : toujours dans un bac isolé. `HOME` et tous les `XDG_*` dans un dossier temporaire, et `opencode service set port <port libre>` avant tout lancement : sans ce port, l'essai coupe la session OpenCode de l'opérateur. Jamais son service ni sa base. Faux modèle local, comme dans l'étude. Arrêter à la fin ce qui a été lancé.
+
+  - [x] Les trois réponses à une autorisation et le choix d'une question marchent avec un vrai `mini`
+  - [x] Refuser n'exécute jamais la commande, avec ou sans motif
+  - [x] Un écran inconnu ou périmé ne montre aucun bouton et n'envoie rien
+  - [x] Captures à 390 px publiées sur la carte
+- **Prévenir quand deux OpenCode se gênent sur la même machine** — done
+
+  Étude à lire d'abord : `docs/revues/opencode-mini.md`. L'opérateur a décidé : `mini` par défaut sous herdr-core, sans réglage.
+  
+  Constat 3 de l'étude. Deux versions installées partagent un seul service d'arrière-plan et se coupent l'une l'autre. Ajouter une ligne « OpenCode » dans Réglages → À propos (`bridge/about.ts`) quand le conflit est avéré : les deux versions, les chemins trouvés et le geste « Gardez-en une seule ».
+  
+  - Lecture seule, à l'ouverture de la page : programmes du PATH et de `~/.opencode/bin` (liens suivis), puis fin du journal d'OpenCode (deux versions dans la dernière heure). Lecture bornée, jamais le journal entier.
+  - Deux fichiers différents sans preuve dans le journal : pas d'alerte. Journal absent ou format inconnu : la ligne disparaît.
+  - Aucun processus lancé, aucune boucle, aucune notification.
+  
+  Fichiers : `bridge/about.ts`, un nouveau `bridge/opencode-conflict.ts`, `web/src/i18n/messages/about.ts`.
+  
+  **Essais avec un vrai OpenCode** : toujours dans un bac isolé. `HOME` et tous les `XDG_*` dans un dossier temporaire, et `opencode service set port <port libre>` avant tout lancement : sans ce port, l'essai coupe la session OpenCode de l'opérateur. Jamais son service ni sa base. Faux modèle local, comme dans l'étude. Arrêter à la fin ce qui a été lancé.
+
+  - [x] Deux versions vues dans la dernière heure : la ligne donne versions, chemins et geste
+  - [x] Une seule version, un lien vers le même fichier, ou un journal illisible : aucune alerte
+  - [x] Aucun processus n'est lancé
+- **OpenCode trop ancien : dire pourquoi l'agent ne démarre pas** — done
+  - after: OpenCode : lancer les agents en version « mini »
+
+  Étude à lire d'abord : `docs/revues/opencode-mini.md`. L'opérateur a décidé : `mini` par défaut sous herdr-core, sans réglage.
+  
+  Constat 2 de l'étude. Une version trop ancienne ne dit pas son état à herdr-core, ou ne connaît pas `mini` : Herdwise attend 60 s puis affiche « agent did not become ready ». Le remplacer par la cause et le geste : « Cette version d'OpenCode est trop ancienne pour Herdwise : mettez-la à jour », avec le chemin du programme trouvé. Ne l'affirmer que si l'écran ou l'état le montre ; sinon garder un message neutre. Aucun nouveau lancement de processus (ADR 0072).
+  
+  Fichiers : `bridge/cards.ts` (`waitForAgentReady`), `bridge/mux/hc.ts`.
+  
+  **Essais avec un vrai OpenCode** : toujours dans un bac isolé. `HOME` et tous les `XDG_*` dans un dossier temporaire, et `opencode service set port <port libre>` avant tout lancement : sans ce port, l'essai coupe la session OpenCode de l'opérateur. Jamais son service ni sa base. Faux modèle local, comme dans l'étude. Arrêter à la fin ce qui a été lancé.
+
+  - [x] Un OpenCode qui ne dit pas son état donne un message en clair, avec le geste à faire
+  - [x] Une autre cause d'échec n'est pas présentée comme une version trop ancienne
+  - [x] Des tests couvrent les deux cas
+- **OpenCode : lancer les agents en version « mini »** — done
+
+  Étude à lire d'abord : `docs/revues/opencode-mini.md`. L'opérateur a décidé : `mini` par défaut sous herdr-core, sans réglage.
+  
+  Sous herdr-core, tout OpenCode lancé par Herdwise démarre par `opencode mini --model <fournisseur/modèle#variante>` : carte, « Nouvel agent », orchestrateur, renouvellement et reprise d'une conversation. Chercher tous les chemins de lancement.
+  
+  - Le modèle réglé pour le dépôt passe par `--model`, fournisseur et variante compris (`modelArgs`, `bridge/templates.ts`). Sans réglage, aucun drapeau. Sous herdr-core, ne plus écrire l'`opencode.json` à côté des worktrees (`bridge/model-file.ts`), et retirer celui déjà posé seulement s'il porte la marque du board : sinon il contredirait le drapeau.
+  - **Dans la même livraison**, la liste des commandes `/` (`web/src/lib/agent-commands.ts`, constat 1). Dans `mini`, une commande absente en lance une autre : `/sessions` compacte la conversation. Ne garder que ce qui marche dans `mini`.
+  - Sous herdr 0.9 : comportement inchangé (interface complète et `opencode.json`), car `mini` n'y a pas été essayé. `bridge/model-file.ts` reste donc pour l'instant.
+  - Vérifier le mode lecture, la jauge, l'état et la consigne longue avec `mini` : le rapprochement écran → conversation lit le titre du terminal, à confirmer ici.
+  
+  Fichiers : `adapters/agents.toml`, `bridge/templates.ts`, `bridge/model-file.ts`, `web/src/lib/agent-commands.ts`, guide et `skills/herdwise/SKILL.md` si besoin.
+  
+  **Essais avec un vrai OpenCode** : toujours dans un bac isolé. `HOME` et tous les `XDG_*` dans un dossier temporaire, et `opencode service set port <port libre>` avant tout lancement : sans ce port, l'essai coupe la session OpenCode de l'opérateur. Jamais son service ni sa base. Faux modèle local, comme dans l'étude. Arrêter à la fin ce qui a été lancé.
+
+  - [x] Sous herdr-core, une carte, « Nouvel agent » et l'orchestrateur OpenCode s'ouvrent en `mini`, avec le modèle et la variante réglés
+  - [x] Aucune commande proposée au téléphone n'en déclenche une autre dans `mini`
+  - [x] Le mode lecture montre la conversation d'un agent lancé en `mini`, neuve comme reprise
+  - [x] Sous herdr 0.9 et pour les autres agents, le lancement est inchangé, couvert par un test
