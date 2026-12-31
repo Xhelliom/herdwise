@@ -9,6 +9,28 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.6.0] - 2026-12-31
+
+### Added
+
+- Each machine can pick the dog of its app icon among five (Settings → Peers): installed app, iOS icon and browser tab (db6d204)
+- Every dog has a monochrome icon, for phones that tint icons to the wallpaper (db6d204)
+- Each machine can be given a short name (Settings → Peers), shown in the header and on the installed app (680c240)
+- The header shows the machine on a machine that is only driven, and its short name on phones (680c240)
+- « Image » and « File » take several at once, picked or pasted: they go straight up in order, each removable; one that fails is named and the others are kept. (83b82dc)
+- Project page and cards page: a chip names the other machine a card runs on. (60d2a41)
+
+### Changed
+
+- Sending waits for attachments still uploading. (83b82dc)
+- A halted lot reminds its orchestrator less and less often: 30 min, 1 h, 2 h, 4 h, 8 h, then once a day (a270241)
+
+### Fixed
+
+- The app's own mark and the "Not connected" screen show the dog picked for this machine, not always the kelpie. (8a7d1de)
+- A lot prepared by another repo's orchestrator now wakes it when the lot's repo has none. (089b654)
+- An « Image » entry opens the phone's photos directly, next to « File », in an agent's chat, the orchestrator's and the new card. (f303ab2)
+
 ## [1.5.0] - 2026-12-30
 
 ### Added
