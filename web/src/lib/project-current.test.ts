@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CardView, Lot, Phase } from "@/lib/board";
-import { currentPhases, type ProjectPhase } from "@/lib/project";
+import { currentPhases, hasStarted, type ProjectPhase } from "@/lib/project";
 
 const step = (status: string) => ({ id: status, status }) as CardView;
 const phase = (key: string, statuses: string[], lotIds: string[] = []): ProjectPhase => ({
@@ -38,5 +38,21 @@ describe("currentPhases", () => {
     expect(keys(currentPhases([phase("v", ["done"]), b], new Set()))).toEqual(["b"]);
     expect(keys(currentPhases([phase("v", ["done"])], new Set()))).toEqual(["v"]);
     expect(currentPhases([], new Set())).toEqual([]);
+  });
+});
+
+describe("hasStarted", () => {
+  it("one step past « to start », or a launched lot, starts the phase", () => {
+    for (const s of ["done", "working", "review", "blocked"]) expect(hasStarted(phase("p", [s, "ready"]))).toBe(true);
+    const launched = phase("p", ["ready"], ["l"]);
+    launched.lots[0].lot.launchedAt = 1;
+    expect(hasStarted(launched)).toBe(true);
+  });
+
+  it("nothing begun: only steps to start and lots not launched", () => {
+    const planned = phase("p", ["ready", "backlog"], ["l"]);
+    planned.lots[0].lot.launchedAt = null;
+    expect(hasStarted(planned)).toBe(false);
+    expect(hasStarted(phase("p", []))).toBe(false);
   });
 });

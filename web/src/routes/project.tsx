@@ -21,6 +21,7 @@ import { ProjectOpen } from "@/components/project-open";
 import { MigrateAllHc } from "@/components/migrate-hc-button";
 import { MachineSwitcher } from "@/components/machine-switcher";
 import { DeliverableLinks, recentDeliverables } from "@/components/card-deliverables";
+import { PhaseBar } from "@/components/home-dashboard";
 import { PhaseChief } from "@/components/phase-chief";
 import { PhaseSheet } from "@/components/phase-sheet";
 import { PhaseTemplate } from "@/components/phase-template";
@@ -37,7 +38,7 @@ import { boardErrorMessage, CARD_STATUS_LABEL, cardPath, deletePhase, fetchAuton
 import { autonomyLevel, LEVEL_NAME } from "@/lib/autonomy-level";
 import { forgetProjectSettled, type ProjectData } from "@/lib/board-loaders";
 import { getLocale, useT, type MessageKey } from "@/i18n";
-import { busy, currentPhases, nextLot, projectOf, proposeMilestoneName, stepGroup, toValidate, type ProjectPhase, type StepGroup } from "@/lib/project";
+import { busy, currentPhases, hasStarted, nextLot, projectOf, proposeMilestoneName, stepGroup, toValidate, type ProjectPhase, type StepGroup } from "@/lib/project";
 import { lotHold } from "@/lib/lot-hold";
 import { haltSentence } from "@/lib/halt-sentence";
 import { saveLastProject } from "@/lib/quick-access";
@@ -249,10 +250,11 @@ export function ProjectRoute() {
   // The phases in progress: every one a lot runs in or a card works in, else the first with work left.
   const live = new Set(running.map((l) => l.lot.id));
   const currents = currentPhases(sections, live, loose);
-  // The phases to validate wait in « what waits for you »; the next ones keep the rest, Ready before To split.
+  // The phases to validate wait in « what waits for you »; the next ones keep the rest: Started, Ready, To split.
+  const rank = (p: ProjectPhase) => (hasStarted(p) ? 0 : p.steps.length + p.lots.length > 0 ? 1 : 2);
   const following = sections
     .filter((p) => !currents.includes(p) && !toValidate(p))
-    .sort((a, b) => Number(b.steps.length + b.lots.length > 0) - Number(a.steps.length + a.lots.length > 0));
+    .sort((a, b) => rank(a) - rank(b));
   // A list that leaves cards out (`counts`) is not the one to walk: the facts name every card with a deliverable.
   const deliverables = useMemo(() => {
     const named = data.counts && Object.values(data.facts ?? {}).flatMap((f) => (f.title ? [{ id: f.cardId, title: f.title }] : []));
@@ -439,7 +441,9 @@ export function ProjectRoute() {
     </div>
   );
   const nextTag = (p: ProjectPhase) =>
-    p.steps.length + p.lots.length > 0 ? (
+    hasStarted(p) ? (
+      <span className={cn(TAG, "bg-status-working/15 text-status-working")}>{t("project.next.tag.started")}</span>
+    ) : p.steps.length + p.lots.length > 0 ? (
       <span className={cn(TAG, "bg-status-done/15 text-status-done")}>{t("project.next.tag.ready")}</span>
     ) : (
       <span className={cn(TAG, "bg-muted text-muted-foreground")}>{t("project.next.tag.cut")}</span>
@@ -791,10 +795,17 @@ export function ProjectRoute() {
                               <span className={TEXT}>
                                 <b className="font-semibold">{p.title || t("project.noPhase")}</b>{" "}
                                 <span className="text-muted-foreground">
-                                  {p.steps.length + p.lots.length > 0
+                                  {hasStarted(p)
+                                    ? t("project.next.done", { done: p.done, count: p.steps.length })
+                                    : p.steps.length + p.lots.length > 0
                                     ? `${t("project.next.lots", { count: p.lots.length })}, ${t("lot.cards", { count: p.steps.length })}`
                                     : t("project.next.noLot")}
                                 </span>
+                                {hasStarted(p) && (
+                                  <span className="mt-1.5 block">
+                                    <PhaseBar steps={p.steps} />
+                                  </span>
+                                )}
                               </span>
                               <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
                             </button>
