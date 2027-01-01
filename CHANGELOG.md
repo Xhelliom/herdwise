@@ -9,6 +9,12 @@ inherited from upstream Collie (AltanS/collie); the fork starts at 0.18.0. The f
 [`changes/`](./changes/) — a branch never cuts an entry here ([ADR 0074](./.adr/0074-une-version-par-jour-et-non-par-fusion.md)).
 See [`CLAUDE.md`](./CLAUDE.md) → *Versioning* for the bump policy.
 
+## [1.6.1] - 2027-01-01
+
+### Fixed
+
+- Project page: a begun phase reads « Started » with its progress, not « Ready ». (6fa87b1)
+
 ## [1.6.0] - 2026-12-31
 
 ### Added
